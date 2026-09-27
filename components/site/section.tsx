@@ -20,7 +20,7 @@ export function Section({
 }) {
   const headingId = id ? `${id}-heading` : undefined;
   return (
-    <section id={id} aria-labelledby={headingId} className={cn("mx-auto max-w-6xl px-4 py-14 sm:py-20", className)}>
+    <section id={id} aria-labelledby={headingId} className={cn("mx-auto max-w-6xl scroll-mt-16 px-4 py-14 sm:py-20", className)}>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           {eyebrow && <p className="text-sm font-medium uppercase tracking-widest text-brand-green">{eyebrow}</p>}

@@ -1,11 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { CalculationMethod, Coordinates, Madhab, PrayerTimes, Qibla } from "adhan";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Mosque01Icon } from "@hugeicons/core-free-icons";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { TIME_ZONE, formatTime } from "@/lib/format";
+import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
 // LAUTECH, Ogbomoso (PRD §3.1).
@@ -26,15 +26,6 @@ const PRAYERS = [
 ] as const;
 
 type PrayerKey = (typeof PRAYERS)[number]["key"];
-
-// A once-per-second clock. The server snapshot is null so the countdown never
-// causes a hydration mismatch; it appears as soon as the page hydrates.
-function subscribe(onTick: () => void) {
-  const id = setInterval(onTick, 1000);
-  return () => clearInterval(id);
-}
-const getSnapshot = () => Math.floor(Date.now() / 1000);
-const getServerSnapshot = () => null;
 
 // adhan reads the calendar date from the Date's local fields, so build it from
 // the Lagos calendar date rather than the device's.
@@ -57,8 +48,7 @@ function formatCountdown(ms: number) {
 }
 
 export function PrayerTimesCard({ className }: { className?: string }) {
-  const seconds = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const now = seconds === null ? null : new Date(seconds * 1000);
+  const now = useNow();
   const today = new PrayerTimes(OGBOMOSO, lagosDay(now ?? new Date()), params);
 
   let next: { key: PrayerKey; label: string; at: Date; tomorrow: boolean } | null = null;
