@@ -1,51 +1,22 @@
 import Link from "next/link";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import {
-  ArrowRight01Icon,
-  Calendar03Icon,
-  ComputerIcon,
-  HandHelpingIcon,
-  Megaphone01Icon,
-  Mic01Icon,
-  Moon02Icon,
-  Mortarboard01Icon,
-  News01Icon,
-  PenTool01Icon,
-  WomanIcon,
-} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { ContentCard } from "@/components/site/content-card";
+import { ProgramsGrid } from "@/components/site/programs-grid";
+import { PostCard } from "@/components/site/post-card";
 import { HeroSlider } from "@/components/site/hero-slider";
 import { PrayerTimesCard } from "@/components/site/prayer-times";
 import { Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  about,
-  directorates,
-  heroSlides,
-  heroVerse,
-  latestNews,
-  programs,
-  type ProgramGroup,
-} from "@/lib/content/home";
-import { formatDate } from "@/lib/format";
+import { directorateIcons } from "@/lib/content/directorate-icons";
+import { directorates } from "@/lib/content/directorates";
+import { about, heroSlides, heroVerse } from "@/lib/content/home";
+import { getPosts } from "@/lib/content/press";
 import { cn } from "@/lib/utils";
 
-const programIcons: Record<ProgramGroup["icon"], IconSvgElement> = {
-  weekly: Calendar03Icon,
-  semester: Mortarboard01Icon,
-  annual: Moon02Icon,
-};
+export default async function HomePage() {
+  const latestNews = (await getPosts()).slice(0, 3);
 
-const directorateIcons: Record<string, IconSvgElement> = {
-  dawah: Mic01Icon,
-  "sisters-circle": WomanIcon,
-  welfare: HandHelpingIcon,
-  pr: Megaphone01Icon,
-  editorial: PenTool01Icon,
-  "ict-media": ComputerIcon,
-};
-
-export default function HomePage() {
   return (
     <>
       <HeroSlider slides={heroSlides} verse={heroVerse} />
@@ -67,20 +38,7 @@ export default function HomePage() {
       </div>
 
       <Section id="programs" eyebrow="What we do" title="Programmes & activities">
-        <div className="grid gap-5 md:grid-cols-3">
-          {programs.map((group) => (
-            <ContentCard key={group.cadence} media={{ kind: "icon", icon: programIcons[group.icon] }} title={group.cadence}>
-              <ul className="space-y-2 text-sm">
-                {group.items.map((item) => (
-                  <li key={item} className="flex gap-2">
-                    <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-green" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </ContentCard>
-          ))}
-        </div>
+        <ProgramsGrid />
       </Section>
 
       <div className="bg-brand-tint">
@@ -97,7 +55,7 @@ export default function HomePage() {
                 media={
                   d.image
                     ? { kind: "image", ...d.image }
-                    : { kind: "placeholder", icon: directorateIcons[d.slug] ?? News01Icon }
+                    : { kind: "placeholder", icon: directorateIcons[d.icon] }
                 }
                 title={d.name}
                 description={d.summary}
@@ -131,13 +89,7 @@ export default function HomePage() {
       <Section id="news" eyebrow="MSSN Press" title="News & updates" link={{ href: "/press", label: "All news" }}>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {latestNews.map((post) => (
-            <ContentCard
-              key={post.slug}
-              media={post.image ? { kind: "image", ...post.image } : { kind: "placeholder", icon: News01Icon }}
-              title={post.title}
-              description={post.excerpt}
-              meta={<time dateTime={post.date}>{formatDate(post.date)}</time>}
-            />
+            <PostCard key={post.slug} post={post} />
           ))}
         </div>
       </Section>

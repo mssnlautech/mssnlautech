@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Location01Icon, Ticket01Icon } from "@hugeicons/core-free-icons";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { eventCategories, type MssnEvent } from "@/lib/content/events";
+import { dateTile, formatEventWhen } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+/** Event row with a date tile. Same card surface as ContentCard, laid out for dates. */
+export function EventCard({ event, past = false }: { event: MssnEvent; past?: boolean }) {
+  const tile = dateTile(event.startsAt);
+
+  return (
+    <Card className={cn("relative flex-row items-start gap-4 p-5 shadow-xs transition hover:shadow-md hover:ring-primary/30", past && "opacity-75")}>
+      <div
+        className={cn(
+          "grid size-16 shrink-0 place-content-center rounded-lg text-center",
+          past ? "bg-muted text-muted-foreground" : "bg-brand-deep text-white",
+        )}
+      >
+        <span className="font-heading text-2xl font-semibold leading-none">{tile.day}</span>
+        <span className={cn("text-xs font-medium uppercase", !past && "text-brand-lime")}>{tile.month}</span>
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary">{eventCategories[event.category]}</Badge>
+          {event.requiresRegistration && !past && (
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <HugeiconsIcon icon={Ticket01Icon} size={14} />
+              Registration required
+            </span>
+          )}
+        </div>
+        <h3 className="mt-2 font-heading text-lg font-semibold leading-snug text-primary">
+          <Link href={`/events/${event.slug}`} className="after:absolute after:inset-0 hover:underline">
+            {event.title}
+          </Link>
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">{formatEventWhen(event.startsAt, event.endsAt)}</p>
+        <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
+          <HugeiconsIcon icon={Location01Icon} size={14} className="shrink-0" />
+          {event.venue}
+        </p>
+      </div>
+    </Card>
+  );
+}

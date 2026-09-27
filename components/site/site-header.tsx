@@ -4,12 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Menu01Icon } from "@hugeicons/core-free-icons";
+import { MenuTwoLineIcon, MultiplicationSignIcon } from "@hugeicons/core-free-icons";
 import { buttonVariants } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "@/components/site/logo";
 import { mainNav } from "@/lib/site";
 import { cn } from "@/lib/utils";
+
+// Round outlined icon button shared by the menu and close controls (matches the hero arrows).
+const roundButton =
+  "grid size-10 place-items-center rounded-full border border-white/30 text-white transition hover:border-brand-lime hover:bg-white/10 hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -53,14 +57,18 @@ export function SiteHeader() {
 
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
-              className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), "text-white hover:bg-white/10 hover:text-white lg:hidden")}
+              className={cn(roundButton, "lg:hidden")}
               aria-label="Open menu"
             >
-              <HugeiconsIcon icon={Menu01Icon} size={22} />
+              <HugeiconsIcon icon={MenuTwoLineIcon} size={20} strokeWidth={1.8} />
             </SheetTrigger>
-            <SheetContent side="right" className="bg-primary text-primary-foreground">
-              <SheetHeader>
-                <SheetTitle className="text-white">Menu</SheetTitle>
+            <SheetContent side="right" showCloseButton={false} className="border-white/10 bg-primary text-primary-foreground">
+              {/* Same height and padding as the header, so the close button sits where the menu button was */}
+              <SheetHeader className="h-16 flex-row items-center justify-between px-4 py-0">
+                <SheetTitle className="font-heading text-lg text-white">Menu</SheetTitle>
+                <SheetClose className={roundButton} aria-label="Close menu">
+                  <HugeiconsIcon icon={MultiplicationSignIcon} size={20} strokeWidth={1.8} />
+                </SheetClose>
               </SheetHeader>
               <nav aria-label="Main" className="px-4">
                 <ul className="space-y-1">

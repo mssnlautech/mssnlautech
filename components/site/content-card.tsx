@@ -10,7 +10,7 @@ type Media =
   | { kind: "placeholder"; icon: IconSvgElement }; // stands in for a photo until one is supplied
 
 /**
- * The one card used for Programs, Directorates and News (docs/DESIGN_REFERENCE.md §4 —
+ * The one card used for Programs, Directorates, Executives and News (docs/DESIGN_REFERENCE.md §4:
  * no bespoke card styles per section).
  */
 export function ContentCard({
@@ -20,6 +20,7 @@ export function ContentCard({
   description,
   href,
   meta,
+  mediaAspect = "wide",
   children,
   className,
 }: {
@@ -29,6 +30,8 @@ export function ContentCard({
   description?: string;
   href?: string;
   meta?: React.ReactNode;
+  /** "square" suits portraits (executive headshots). */
+  mediaAspect?: "wide" | "square";
   children?: React.ReactNode;
   className?: string;
 }) {
@@ -42,12 +45,12 @@ export function ContentCard({
       )}
     >
       {media?.kind === "image" && (
-        <div className="relative aspect-[16/10]">
+        <div className={cn("relative", mediaAspect === "square" ? "aspect-square" : "aspect-16/10")}>
           <Image src={media.src} alt={media.alt} fill className="object-cover" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
         </div>
       )}
       {media?.kind === "placeholder" && (
-        <div aria-hidden className="grid aspect-[16/10] place-items-center bg-brand-deep text-brand-lime">
+        <div aria-hidden className={cn("grid place-items-center bg-brand-deep text-brand-lime", mediaAspect === "square" ? "aspect-square" : "aspect-16/10")}>
           <HugeiconsIcon icon={media.icon} size={40} strokeWidth={1.5} />
         </div>
       )}

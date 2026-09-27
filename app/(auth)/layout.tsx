@@ -1,0 +1,57 @@
+import Link from "next/link";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowLeft01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Logo } from "@/components/site/logo";
+import { heroVerse } from "@/lib/content/home";
+
+// What members get from the portal (PRD §4), shown beside the sign-in and sign-up forms.
+const benefits = [
+  "Practise with timed CBT tutorials and Madrasah tests",
+  "Register for events and keep your QR tickets",
+  "Pay dues and download your receipts",
+  "Plan your GPA and track your progress",
+];
+
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid min-h-dvh flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-linear-to-br from-brand-deep via-brand-deep to-brand-green/70 p-12 text-white lg:flex">
+        <Logo tone="light" className="h-12" />
+
+        <div>
+          <p lang="ar" dir="rtl" className="w-fit font-arabic text-3xl leading-loose text-brand-neon">
+            {heroVerse.arabic}
+          </p>
+          <p className="mt-1 text-sm text-white/70">
+            {heroVerse.translation} <span className="text-white/50">({heroVerse.reference})</span>
+          </p>
+
+          <h2 className="mt-10 max-w-md font-heading text-4xl font-semibold leading-tight">Your MSSN LAUTECH member portal</h2>
+          <ul className="mt-8 space-y-4">
+            {benefits.map((b) => (
+              <li key={b} className="flex gap-3 text-white/85">
+                <HugeiconsIcon icon={CheckmarkCircle02Icon} size={22} className="shrink-0 text-brand-lime" />
+                {b}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="text-sm text-white/60">Muslim Students&apos; Society of Nigeria, LAUTECH Branch</p>
+      </aside>
+
+      <div className="flex flex-col">
+        <header className="flex h-16 items-center justify-between px-4 sm:px-8">
+          <Logo className="h-9 lg:invisible" />
+          <Link href="/" className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary">
+            <HugeiconsIcon icon={ArrowLeft01Icon} size={16} />
+            Back to site
+          </Link>
+        </header>
+        <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:px-8 sm:pt-0">
+          <div className="w-full max-w-md">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}
