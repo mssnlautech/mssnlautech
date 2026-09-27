@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Menu01Icon } from "@hugeicons/core-free-icons";
+import { buttonVariants } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Logo } from "@/components/site/logo";
+import { mainNav } from "@/lib/site";
+import { cn } from "@/lib/utils";
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+  return (
+    <header className="sticky top-0 z-40 bg-primary text-primary-foreground">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
+        <Logo tone="light" preload className="h-10" />
+
+        <nav aria-label="Main" className="hidden lg:block">
+          <ul className="flex items-center gap-1">
+            {mainNav.map((item) => (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                  className={cn(
+                    "rounded-md px-3 py-2 text-sm font-medium transition hover:bg-white/10",
+                    isActive(item.href) ? "text-brand-neon" : "text-white/85",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <Link
+            href="/login"
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "hidden bg-brand-lime px-4 text-brand-deep hover:bg-brand-neon sm:inline-flex",
+            )}
+          >
+            Member portal
+          </Link>
+
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger
+              className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), "text-white hover:bg-white/10 hover:text-white lg:hidden")}
+              aria-label="Open menu"
+            >
+              <HugeiconsIcon icon={Menu01Icon} size={22} />
+            </SheetTrigger>
+            <SheetContent side="right" className="bg-primary text-primary-foreground">
+              <SheetHeader>
+                <SheetTitle className="text-white">Menu</SheetTitle>
+              </SheetHeader>
+              <nav aria-label="Main" className="px-4">
+                <ul className="space-y-1">
+                  {mainNav.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={() => setOpen(false)}
+                        aria-current={isActive(item.href) ? "page" : undefined}
+                        className={cn(
+                          "block rounded-md px-3 py-3 text-base font-medium hover:bg-white/10",
+                          isActive(item.href) && "text-brand-neon",
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  href="/login"
+                  onClick={() => setOpen(false)}
+                  className={cn(buttonVariants({ size: "lg" }), "mt-6 w-full bg-brand-lime text-brand-deep hover:bg-brand-neon")}
+                >
+                  Member portal
+                </Link>
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </div>
+    </header>
+  );
+}

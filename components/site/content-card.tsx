@@ -1,0 +1,78 @@
+import Image from "next/image";
+import Link from "next/link";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { cn } from "@/lib/utils";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+type Media =
+  | { kind: "image"; src: string; alt: string }
+  | { kind: "icon"; icon: IconSvgElement }
+  | { kind: "placeholder"; icon: IconSvgElement }; // stands in for a photo until one is supplied
+
+/**
+ * The one card used for Programs, Directorates and News (docs/DESIGN_REFERENCE.md §4 —
+ * no bespoke card styles per section).
+ */
+export function ContentCard({
+  media,
+  eyebrow,
+  title,
+  description,
+  href,
+  meta,
+  children,
+  className,
+}: {
+  media?: Media;
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  href?: string;
+  meta?: React.ReactNode;
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <Card
+      className={cn(
+        "relative h-full gap-4 py-5 shadow-xs transition",
+        href && "hover:shadow-md hover:ring-primary/30",
+        media && media.kind !== "icon" && "pt-0",
+        className,
+      )}
+    >
+      {media?.kind === "image" && (
+        <div className="relative aspect-[16/10]">
+          <Image src={media.src} alt={media.alt} fill className="object-cover" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
+        </div>
+      )}
+      {media?.kind === "placeholder" && (
+        <div aria-hidden className="grid aspect-[16/10] place-items-center bg-brand-deep text-brand-lime">
+          <HugeiconsIcon icon={media.icon} size={40} strokeWidth={1.5} />
+        </div>
+      )}
+
+      <CardHeader className="px-5">
+        {media?.kind === "icon" && (
+          <span aria-hidden className="mb-2 grid size-11 place-items-center rounded-lg bg-brand-tint text-primary">
+            <HugeiconsIcon icon={media.icon} size={22} strokeWidth={1.8} />
+          </span>
+        )}
+        {eyebrow && <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{eyebrow}</p>}
+        <CardTitle className="text-lg font-semibold text-primary">
+          {href ? (
+            <Link href={href} className="after:absolute after:inset-0 hover:underline">
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
+        </CardTitle>
+        {description && <CardDescription className="text-sm leading-relaxed">{description}</CardDescription>}
+      </CardHeader>
+
+      {children && <CardContent className="px-5">{children}</CardContent>}
+      {meta && <CardContent className="mt-auto px-5 text-xs text-muted-foreground">{meta}</CardContent>}
+    </Card>
+  );
+}
