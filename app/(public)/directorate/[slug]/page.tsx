@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon, UserIcon } from "@hugeicons/core-free-icons";
+import { HostelCta } from "@/components/site/hostel-cta";
 import { PageHero } from "@/components/site/page-hero";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { directorateIcons } from "@/lib/content/directorate-icons";
@@ -55,6 +56,8 @@ export default async function DirectoratePage({ params }: PageProps<"/directorat
               </li>
             ))}
           </ul>
+
+          {directorate.slug === "welfare" && <HostelCta variant="page" className="mt-12" />}
         </div>
 
         <aside className="space-y-6">

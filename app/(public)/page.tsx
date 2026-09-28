@@ -5,6 +5,7 @@ import { ContentCard } from "@/components/site/content-card";
 import { ProgramsGrid } from "@/components/site/programs-grid";
 import { PostCard } from "@/components/site/post-card";
 import { HeroSlider } from "@/components/site/hero-slider";
+import { HostelCta } from "@/components/site/hostel-cta";
 import { PrayerTimesCard } from "@/components/site/prayer-times";
 import { Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
@@ -40,6 +41,10 @@ export default async function HomePage() {
       <Section id="programs" eyebrow="What we do" title="Programmes & activities">
         <ProgramsGrid />
       </Section>
+
+      <div className="mx-auto max-w-6xl px-4 pb-14 sm:pb-20">
+        <HostelCta />
+      </div>
 
       <div className="bg-brand-tint">
         <Section

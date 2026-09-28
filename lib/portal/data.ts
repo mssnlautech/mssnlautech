@@ -127,6 +127,23 @@ export async function getGpaSummary(_member: Member): Promise<GpaSummary> {
   return { cgpa: 3.62, target: 4.0, scale: 5, unitsCompleted: 96 };
 }
 
+export type HostelRequest = {
+  reference: string;
+  submittedAt: string; // YYYY-MM-DD
+  preferredArea: string;
+  roomType: string;
+  budgetLabel: string;
+  status: "submitted" | "reviewing" | "matched" | "closed";
+  /** Filled in by Welfare once the member is matched. */
+  match?: { hostelName: string; area: string; contact: string };
+};
+
+/** The member's latest hostel request, if any. TODO(backend): read from Welfare's request queue. */
+export async function getHostelRequest(_member: Member): Promise<HostelRequest | null> {
+  void _member;
+  return null;
+}
+
 /** Everything the dashboard home shows. */
 export async function getDashboard(member: Member): Promise<Dashboard> {
   const [dues, tickets, gpa] = await Promise.all([getDues(member), getTickets(member), getGpaSummary(member)]);

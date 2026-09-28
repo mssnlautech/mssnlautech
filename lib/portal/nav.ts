@@ -1,6 +1,7 @@
 import type { IconSvgElement } from "@hugeicons/react";
 import {
   AiBrain01Icon,
+  BedBunkIcon,
   Calculator01Icon,
   ChampionIcon,
   FireIcon,
@@ -42,6 +43,11 @@ export const portalNav: PortalNavItem[] = [
     label: "Dues & payments",
     shortLabel: "Dues",
     icon: Wallet01Icon,
+  },
+  {
+    slug: "hostel",
+    label: "Hostel",
+    icon: BedBunkIcon,
   },
   {
     slug: "gpa",

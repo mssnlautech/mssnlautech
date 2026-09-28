@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
   ArrowRight01Icon,
+  BedBunkIcon,
   Calculator01Icon,
   CheckmarkCircle02Icon,
   QrCodeIcon,
@@ -17,7 +18,7 @@ import { StatTile } from "@/components/portal/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { getPosts, pressCategories } from "@/lib/content/press";
 import { dateTile, formatDate, formatEventWhen } from "@/lib/format";
-import { getCurrentMember, getDashboard, type Ticket, type UpcomingTest } from "@/lib/portal/data";
+import { getCurrentMember, getDashboard, getHostelRequest, type Ticket, type UpcomingTest } from "@/lib/portal/data";
 import { formatGpa } from "@/lib/portal/gpa";
 import { comingSoonNav } from "@/lib/portal/nav";
 
@@ -29,6 +30,7 @@ const shortDay = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "nume
 export default async function DashboardPage() {
   const member = await getCurrentMember();
   const { dues, tests, tickets, gpa } = await getDashboard(member);
+  const hostel = await getHostelRequest(member);
   const news = (await getPosts()).slice(0, 2);
   const nextTest = tests[0];
   const nextTicket = tickets[0];
@@ -110,6 +112,27 @@ export default async function DashboardPage() {
         <div className="space-y-6">
           <Panel title="GPA progress" action={<GpaEyeToggle />} link={{ href: "/portal/gpa", label: "Planner" }}>
             <GpaMeter gpa={gpa} />
+          </Panel>
+
+          <Panel title="Hostel" link={{ href: "/portal/hostel", label: hostel ? "View request" : "Request" }}>
+            {hostel ? (
+              <p className="text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">{hostel.preferredArea}</span> · {hostel.roomType}
+                <span className="mt-1 block">
+                  {hostel.status === "matched" ? "You've been matched. See the details." : hostel.status === "closed" ? "Request closed." : "Welfare is working on your request."}
+                </span>
+              </p>
+            ) : (
+              <Link href="/portal/hostel" className="group flex items-center gap-4">
+                <div aria-hidden className="grid size-12 shrink-0 place-items-center rounded-lg bg-brand-tint text-primary">
+                  <HugeiconsIcon icon={BedBunkIcon} size={24} />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  <span className="block font-medium text-foreground group-hover:text-primary group-hover:underline">Need a place to stay?</span>
+                  Welfare can match you with a verified hostel near campus.
+                </p>
+              </Link>
+            )}
           </Panel>
 
           <Panel title="From MSSN Press" link={{ href: "/press", label: "All news" }}>

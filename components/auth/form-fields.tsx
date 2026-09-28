@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon, CheckmarkCircle02Icon, InformationCircleIcon, ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/auth/form-state";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +43,34 @@ export function TextField({
         aria-describedby={description ? `${id}-description` : undefined}
         className={cn(controlClass, className)}
         {...inputProps}
+      />
+      {description && <FieldDescription id={`${id}-description`}>{description}</FieldDescription>}
+      <FieldError errors={errors} />
+    </Field>
+  );
+}
+
+export function TextAreaField({
+  name,
+  label,
+  state,
+  description,
+  className,
+  ...textareaProps
+}: BaseProps & Omit<React.ComponentProps<"textarea">, "name">) {
+  const errors = errorsFor(state, name);
+  const id = `field-${name}`;
+  return (
+    <Field data-invalid={!!errors || undefined}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Textarea
+        id={id}
+        name={name}
+        defaultValue={state.values?.[name]}
+        aria-invalid={!!errors || undefined}
+        aria-describedby={description ? `${id}-description` : undefined}
+        className={cn("min-h-24 rounded-lg bg-card px-3 py-2.5 text-base md:text-base", className)}
+        {...textareaProps}
       />
       {description && <FieldDescription id={`${id}-description`}>{description}</FieldDescription>}
       <FieldError errors={errors} />
