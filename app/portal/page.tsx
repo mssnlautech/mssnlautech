@@ -12,6 +12,7 @@ import {
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import { GpaMeter } from "@/components/portal/gpa-meter";
+import { GpaEyeToggle, GpaValue } from "@/components/portal/gpa-privacy";
 import { StatTile } from "@/components/portal/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { getPosts, pressCategories } from "@/lib/content/press";
@@ -65,7 +66,13 @@ export default async function DashboardPage() {
           value={String(tickets.length)}
           detail={nextTicket ? `Next: ${shortDay.format(new Date(nextTicket.startsAt))}` : "No upcoming events"}
         />
-        <StatTile label="CGPA" icon={Calculator01Icon} value={formatGpa(gpa.cgpa)} detail={`Target ${formatGpa(gpa.target)}`} />
+        <StatTile
+          label="CGPA"
+          icon={Calculator01Icon}
+          value={<GpaValue value={gpa.cgpa} />}
+          labelAction={<GpaEyeToggle className="-my-1.5 -mr-1.5" />}
+          detail={`Target ${formatGpa(gpa.target)}`}
+        />
       </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -101,7 +108,7 @@ export default async function DashboardPage() {
         </div>
 
         <div className="space-y-6">
-          <Panel title="GPA progress" link={{ href: "/portal/gpa", label: "Planner" }}>
+          <Panel title="GPA progress" action={<GpaEyeToggle />} link={{ href: "/portal/gpa", label: "Planner" }}>
             <GpaMeter gpa={gpa} />
           </Panel>
 
@@ -139,7 +146,17 @@ export default async function DashboardPage() {
   );
 }
 
-function Panel({ title, link, children }: { title: string; link?: { href: string; label: string }; children: React.ReactNode }) {
+function Panel({
+  title,
+  action,
+  link,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  link?: { href: string; label: string };
+  children: React.ReactNode;
+}) {
   const id = `panel-${title.toLowerCase().replaceAll(/[^a-z]+/g, "-")}`;
   return (
     <section aria-labelledby={id} className="rounded-xl bg-card p-5 shadow-xs ring-1 ring-foreground/10">
@@ -147,12 +164,15 @@ function Panel({ title, link, children }: { title: string; link?: { href: string
         <h2 id={id} className="font-heading text-lg font-semibold text-primary">
           {title}
         </h2>
-        {link && (
-          <Link href={link.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-            {link.label}
-            <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          {action}
+          {link && (
+            <Link href={link.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              {link.label}
+              <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
+            </Link>
+          )}
+        </div>
       </div>
       {children}
     </section>

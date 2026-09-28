@@ -13,20 +13,26 @@ export function StatTile({
   status,
   detail,
   action,
+  labelAction,
 }: {
   label: string;
   icon: IconSvgElement;
-  value?: string;
+  value?: React.ReactNode;
   status?: TileStatus;
   detail?: string;
   action?: { href: string; label: string };
+  /** Small control beside the label, e.g. the GPA eye toggle. */
+  labelAction?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col rounded-xl bg-card p-5 shadow-xs ring-1 ring-foreground/10">
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <HugeiconsIcon icon={icon} size={18} className="text-brand-green" />
-        {label}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <HugeiconsIcon icon={icon} size={18} className="text-brand-green" />
+          {label}
+        </p>
+        {labelAction}
+      </div>
 
       {status ? (
         <p
