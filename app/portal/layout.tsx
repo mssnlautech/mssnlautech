@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
-import { PortalBottomNav, PortalSidebar } from "@/components/portal/portal-nav";
+import { PortalBottomNav, PortalMobileMenu, PortalSidebar } from "@/components/portal/portal-nav";
 import { Logo } from "@/components/site/logo";
 import { IS_PREVIEW, getCurrentMember } from "@/lib/portal/data";
 
@@ -18,14 +18,18 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
     .map((w) => w[0])
     .slice(0, 2)
     .join("");
+  const memberMeta = `${member.level} Level · ${member.department}`;
 
   return (
     <div className="flex min-h-dvh flex-1 bg-muted">
-      <PortalSidebar memberName={member.fullName} memberMeta={`${member.level} Level · ${member.department}`} />
+      <PortalSidebar memberName={member.fullName} memberMeta={memberMeta} />
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border bg-card/95 px-4 backdrop-blur lg:px-8">
-          <Logo className="h-8 lg:hidden" />
+          <div className="flex items-center gap-2 lg:hidden">
+            <PortalMobileMenu memberName={member.fullName} memberMeta={memberMeta} />
+            <Logo className="h-8" />
+          </div>
           <Link
             href="/"
             className="hidden items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary lg:inline-flex"
