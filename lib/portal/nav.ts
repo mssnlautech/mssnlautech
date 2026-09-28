@@ -1,0 +1,68 @@
+import type { IconSvgElement } from "@hugeicons/react";
+import {
+  AiBrain01Icon,
+  Calculator01Icon,
+  ChampionIcon,
+  FireIcon,
+  Home01Icon,
+  Mosque01Icon,
+  TaskDone01Icon,
+  Ticket01Icon,
+  UserCircleIcon,
+  Wallet01Icon,
+} from "@hugeicons/core-free-icons";
+
+export type PortalNavItem = {
+  slug: string; // "" for the dashboard home
+  label: string;
+  shortLabel?: string; // for the mobile bottom bar
+  icon: IconSvgElement;
+};
+
+const href = (slug: string) => (slug ? `/portal/${slug}` : "/portal");
+export const portalHref = href;
+
+/** Month-1 MVP sections (PRD §2 Phase 1). */
+export const portalNav: PortalNavItem[] = [
+  { slug: "", label: "Dashboard", shortLabel: "Home", icon: Home01Icon },
+  {
+    slug: "cbt",
+    label: "CBT tests",
+    shortLabel: "CBT",
+    icon: TaskDone01Icon,
+  },
+  {
+    slug: "tickets",
+    label: "Events & tickets",
+    shortLabel: "Tickets",
+    icon: Ticket01Icon,
+  },
+  {
+    slug: "dues",
+    label: "Dues & payments",
+    shortLabel: "Dues",
+    icon: Wallet01Icon,
+  },
+  {
+    slug: "gpa",
+    label: "GPA planner",
+    icon: Calculator01Icon,
+  },
+  {
+    slug: "profile",
+    label: "Profile",
+    shortLabel: "Profile",
+    icon: UserCircleIcon,
+  },
+];
+
+/** Phase 2 features, listed so members know what's coming (PRD §2 Phase 2). */
+export const comingSoonNav = [
+  { label: "AI study tools", icon: AiBrain01Icon },
+  { label: "Daily Dribbles", icon: FireIcon },
+  { label: "Leaderboard", icon: ChampionIcon },
+  { label: "Mutaba'ah tracker", icon: Mosque01Icon },
+];
+
+/** Items in the mobile bottom bar (max five). */
+export const mobileNav = portalNav.filter((i) => i.shortLabel);

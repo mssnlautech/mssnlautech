@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 type Media =
   | { kind: "image"; src: string; alt: string }
   | { kind: "icon"; icon: IconSvgElement }
-  | { kind: "placeholder"; icon: IconSvgElement }; // stands in for a photo until one is supplied
+  // Stands in for a photo until one is supplied. "lime" suits cards shown on deep green.
+  | { kind: "placeholder"; icon: IconSvgElement; tone?: "deep" | "lime" };
 
 /**
  * The one card used for Programs, Directorates, Executives and News (docs/DESIGN_REFERENCE.md §4:
@@ -50,7 +51,9 @@ export function ContentCard({
         </div>
       )}
       {media?.kind === "placeholder" && (
-        <div aria-hidden className={cn("grid place-items-center bg-brand-deep text-brand-lime", mediaAspect === "square" ? "aspect-square" : "aspect-16/10")}>
+        <div aria-hidden className={cn(
+            "grid place-items-center",
+            media.tone === "lime" ? "bg-brand-lime text-brand-deep" : "bg-brand-deep text-brand-lime", mediaAspect === "square" ? "aspect-square" : "aspect-16/10")}>
           <HugeiconsIcon icon={media.icon} size={40} strokeWidth={1.5} />
         </div>
       )}

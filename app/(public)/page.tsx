@@ -86,13 +86,27 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <Section id="news" eyebrow="MSSN Press" title="News & updates" link={{ href: "/press", label: "All news" }}>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {latestNews.map((post) => (
-            <PostCard key={post.slug} post={post} />
-          ))}
+      {/* News sits on a deep-green panel so it stands out. A rounded panel, not a full-width
+          band, so it doesn't merge into the deep-green footer below. */}
+      <div className="px-4 pt-14 pb-14 sm:pt-20 sm:pb-20">
+        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-3xl bg-linear-to-br from-brand-deep via-brand-deep to-brand-green">
+          <div aria-hidden className="absolute -top-24 -right-24 -z-10 size-72 rounded-full bg-brand-lime/15 blur-3xl" />
+          <Section
+            id="news"
+            tone="dark"
+            eyebrow="MSSN Press"
+            title="News & updates"
+            link={{ href: "/press", label: "All news" }}
+            className="px-5 py-12 sm:px-10 sm:py-14"
+          >
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {latestNews.map((post) => (
+                <PostCard key={post.slug} post={post} />
+              ))}
+            </div>
+          </Section>
         </div>
-      </Section>
+      </div>
     </>
   );
 }

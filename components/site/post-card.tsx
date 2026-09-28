@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/format";
 export function PostCard({ post }: { post: Post }) {
   return (
     <ContentCard
-      media={post.image ? { kind: "image", ...post.image } : { kind: "placeholder", icon: News01Icon }}
+      media={post.image ? { kind: "image", ...post.image } : { kind: "placeholder", icon: News01Icon, tone: "lime" }}
       eyebrow={pressCategories[post.category].label}
       title={post.title}
       description={post.excerpt}

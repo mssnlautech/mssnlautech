@@ -1,7 +1,7 @@
 "use server";
 
-import { z } from "zod";
 import { forgotPasswordSchema, registerSchema, signInSchema } from "@/lib/auth/schemas";
+import { invalid, keepValues } from "@/lib/auth/action-helpers";
 import type { FormState } from "@/lib/auth/form-state";
 
 // Member accounts are not connected yet: the auth provider and database are still
@@ -9,26 +9,6 @@ import type { FormState } from "@/lib/auth/form-state";
 // will, then report that accounts are not live. Replace each TODO when auth lands.
 
 const NOT_LIVE = "Member accounts are not open yet. Your details are valid, but nothing has been saved. Please check back soon.";
-
-/** Form values to send back so fields keep their input. Passwords are never echoed. */
-function keepValues(formData: FormData) {
-  const values: Record<string, string> = {};
-  for (const [key, value] of formData) {
-    if (typeof value === "string" && !key.toLowerCase().includes("password") && !key.startsWith("$")) {
-      values[key] = value;
-    }
-  }
-  return values;
-}
-
-function invalid(error: z.ZodError, formData: FormData): FormState {
-  return {
-    status: "error",
-    message: "Please fix the highlighted fields.",
-    fieldErrors: z.flattenError(error).fieldErrors,
-    values: keepValues(formData),
-  };
-}
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = signInSchema.safeParse(Object.fromEntries(formData));
