@@ -15,6 +15,7 @@ import {
 import { GpaMeter } from "@/components/portal/gpa-meter";
 import { GpaEyeToggle, GpaValue } from "@/components/portal/gpa-privacy";
 import { StatTile } from "@/components/portal/stat-tile";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Badge } from "@/components/ui/badge";
 import { getPosts, pressCategories } from "@/lib/content/press";
 import { dateTile, formatDate, formatEventWhen } from "@/lib/format";
@@ -149,7 +150,8 @@ export default async function DashboardPage() {
             </ul>
           </Panel>
 
-          <section aria-labelledby="coming-next" className="rounded-xl bg-brand-deep p-5 text-white">
+          <section aria-labelledby="coming-next" className="relative isolate overflow-hidden rounded-xl bg-brand-deep p-5 text-white">
+            <HeroBackdrop size="card" />
             <h2 id="coming-next" className="font-heading text-lg font-semibold">
               Coming next
             </h2>

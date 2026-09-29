@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Alert02Icon, ArrowLeft01Icon, CancelCircleIcon, CheckmarkCircle02Icon, RefreshIcon } from "@hugeicons/core-free-icons";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Button } from "@/components/ui/button";
 import type { CbtResult, CbtTestSummary } from "@/lib/cbt/types";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,8 @@ export function CbtResults({ test, result, onRetake }: { test: CbtTestSummary; r
 
   return (
     <div className="space-y-6">
-      <section aria-labelledby="score-heading" className="rounded-xl bg-brand-deep p-6 text-white sm:p-8">
+      <section aria-labelledby="score-heading" className="relative isolate overflow-hidden rounded-xl bg-brand-deep p-6 text-white sm:p-8">
+        <HeroBackdrop size="card" />
         <p className="text-sm text-white/70">{test.courseCode ? `${test.courseCode} ${test.title}` : test.title}</p>
         <h1 id="score-heading" className="sr-only">
           Your result

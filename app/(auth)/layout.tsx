@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Logo } from "@/components/site/logo";
 import { heroVerse } from "@/lib/content/home";
 
@@ -15,7 +16,8 @@ const benefits = [
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-linear-to-br from-brand-deep via-brand-deep to-brand-green/70 p-12 text-white lg:flex">
+      <aside className="relative isolate hidden flex-col justify-between overflow-hidden bg-brand-deep p-12 text-white lg:flex">
+        <HeroBackdrop size="compact" />
         <Logo tone="light" className="h-12" />
 
         <div>

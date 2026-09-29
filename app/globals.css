@@ -146,3 +146,12 @@
     @apply font-sans;
   }
 }
+/* Timer fill for auto-advancing carousels (components/site/mobile-carousel.tsx). */
+@keyframes carousel-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

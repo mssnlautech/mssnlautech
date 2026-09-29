@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, BedBunkIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { buttonVariants } from "@/components/ui/button";
 import { hostelAreas, hostelCta } from "@/lib/content/hostels";
 import { cn } from "@/lib/utils";
@@ -14,13 +15,7 @@ export function HostelCta({ variant = "home", className }: { variant?: "home" | 
       aria-labelledby={headingId}
       className={cn("relative isolate scroll-mt-20 overflow-hidden rounded-2xl bg-brand-deep p-8 text-white sm:p-12", className)}
     >
-      <HugeiconsIcon
-        icon={BedBunkIcon}
-        size={220}
-        strokeWidth={1}
-        aria-hidden
-        className="absolute -right-10 -bottom-12 -z-10 text-brand-lime/10"
-      />
+      <HeroBackdrop size="card" />
       <p className="text-sm font-medium uppercase tracking-widest text-brand-lime">{hostelCta.eyebrow}</p>
       <h2 id={headingId} className="mt-1 max-w-2xl font-heading text-3xl font-semibold sm:text-4xl">
         {hostelCta.title}

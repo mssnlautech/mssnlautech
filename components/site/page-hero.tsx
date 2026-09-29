@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 
 /** Deep-green title band used at the top of every inner page. */
 export function PageHero({
@@ -17,7 +18,8 @@ export function PageHero({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="bg-linear-to-br from-brand-deep via-brand-deep to-brand-green/70 text-white">
+    <header className="relative isolate overflow-hidden bg-brand-deep text-white">
+      <HeroBackdrop size="compact" />
       <div className="mx-auto max-w-6xl px-4 py-14 sm:py-20">
         {back && (
           <Link href={back.href} className="mb-6 inline-flex items-center gap-1 text-sm text-white/75 hover:text-white">

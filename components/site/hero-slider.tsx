@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { buttonVariants } from "@/components/ui/button";
 import type { HeroSlide } from "@/lib/content/home";
 import { cn } from "@/lib/utils";
@@ -51,7 +52,11 @@ export function HeroSlider({
           className="-z-10 object-cover opacity-35"
         />
       )}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-br from-brand-deep via-brand-deep/95 to-brand-green/60" />
+      {slide.image ? (
+        <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-br from-brand-deep via-brand-deep/95 to-brand-green/60" />
+      ) : (
+        <HeroBackdrop />
+      )}
 
       <div className="mx-auto flex min-h-128 max-w-6xl flex-col justify-center px-4 py-16 sm:min-h-144">
         <p lang="ar" dir="rtl" className="w-fit font-arabic text-3xl leading-loose text-brand-neon sm:text-4xl">

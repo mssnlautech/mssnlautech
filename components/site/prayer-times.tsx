@@ -3,6 +3,7 @@
 import { CalculationMethod, Coordinates, Madhab, PrayerTimes, Qibla } from "adhan";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Mosque01Icon } from "@hugeicons/core-free-icons";
+import { QiblaCompass } from "@/components/site/qibla-compass";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { TIME_ZONE, formatTime } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -99,18 +100,7 @@ export function PrayerTimesCard({ className }: { className?: string }) {
           })}
         </ul>
 
-        <div className="flex items-center gap-3 rounded-lg bg-brand-tint px-4 py-3">
-          <svg viewBox="0 0 40 40" className="size-10 shrink-0" role="img" aria-label={`Qibla: ${QIBLA_BEARING}° from north`}>
-            <circle cx="20" cy="20" r="18" fill="none" className="stroke-border" strokeWidth="2" />
-            <text x="20" y="9" textAnchor="middle" className="fill-muted-foreground text-[6px] font-semibold">N</text>
-            <path d="M20 7 L23.5 22 L20 19.5 L16.5 22 Z" className="fill-brand-green" transform={`rotate(${QIBLA_BEARING} 20 20)`} />
-            <circle cx="20" cy="20" r="1.8" className="fill-primary" />
-          </svg>
-          <p className="text-sm">
-            <span className="font-semibold text-primary">Qibla {QIBLA_BEARING}°</span>
-            <span className="block text-muted-foreground">from north (north-east)</span>
-          </p>
-        </div>
+        <QiblaCompass bearing={QIBLA_BEARING} />
       </CardContent>
     </Card>
   );

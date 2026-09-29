@@ -5,6 +5,7 @@ import { ContentCard } from "@/components/site/content-card";
 import { ProgramsGrid } from "@/components/site/programs-grid";
 import { PostCard } from "@/components/site/post-card";
 import { HeroSlider } from "@/components/site/hero-slider";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { HostelCta } from "@/components/site/hostel-cta";
 import { PrayerTimesCard } from "@/components/site/prayer-times";
 import { Section } from "@/components/site/section";
@@ -94,8 +95,8 @@ export default async function HomePage() {
       {/* News sits on a deep-green panel so it stands out. A rounded panel, not a full-width
           band, so it doesn't merge into the deep-green footer below. */}
       <div className="px-4 pt-14 pb-14 sm:pt-20 sm:pb-20">
-        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-3xl bg-linear-to-br from-brand-deep via-brand-deep to-brand-green">
-          <div aria-hidden className="absolute -top-24 -right-24 -z-10 size-72 rounded-full bg-brand-lime/15 blur-3xl" />
+        <div className="relative isolate mx-auto max-w-6xl overflow-hidden rounded-3xl bg-brand-deep">
+          <HeroBackdrop size="compact" />
           <Section
             id="news"
             tone="dark"

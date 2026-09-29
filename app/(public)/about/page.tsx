@@ -12,6 +12,7 @@ import {
   UserGroupIcon,
 } from "@hugeicons/core-free-icons";
 import { ContentCard } from "@/components/site/content-card";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { ProgramsGrid } from "@/components/site/programs-grid";
 import { PageHero } from "@/components/site/page-hero";
 import { Section } from "@/components/site/section";
@@ -58,7 +59,8 @@ export default function AboutPage() {
       </Section>
 
       <section aria-labelledby="structure-heading" className="mx-auto max-w-6xl px-4 pb-20">
-        <div className="flex flex-col gap-6 rounded-2xl bg-brand-deep p-8 text-white sm:p-12 md:flex-row md:items-center md:justify-between">
+        <div className="relative isolate flex flex-col gap-6 overflow-hidden rounded-2xl bg-brand-deep p-8 text-white sm:p-12 md:flex-row md:items-center md:justify-between">
+          <HeroBackdrop size="card" />
           <div className="max-w-xl">
             <h2 id="structure-heading" className="font-heading text-3xl font-semibold">How the society is run</h2>
             <p className="mt-3 text-white/80">

@@ -12,6 +12,7 @@ import {
   YoutubeIcon,
 } from "@hugeicons/core-free-icons";
 import { Logo } from "@/components/site/logo";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { contact, mainNav, socials, supportNav } from "@/lib/site";
 
 const socialIcons: Record<(typeof socials)[number]["network"], { icon: IconSvgElement; label: string }> = {
@@ -25,7 +26,8 @@ const socialIcons: Record<(typeof socials)[number]["network"], { icon: IconSvgEl
 
 export function SiteFooter() {
   return (
-    <footer className="bg-brand-deep text-white/80">
+    <footer className="relative isolate overflow-hidden bg-brand-deep text-white/80">
+      <HeroBackdrop size="compact" />
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Logo tone="light" className="h-14" />
@@ -72,7 +74,7 @@ export function SiteFooter() {
             {contact.phone && (
               <li className="flex gap-2">
                 <HugeiconsIcon icon={Call02Icon} size={18} className="shrink-0" />
-                <a href={`tel:${contact.phone}`} className="hover:text-white">{contact.phone}</a>
+                <a href={`tel:${contact.phone.replaceAll(" ", "")}`} className="hover:text-white">{contact.phone}</a>
               </li>
             )}
           </ul>

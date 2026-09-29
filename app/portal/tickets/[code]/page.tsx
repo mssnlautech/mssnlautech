@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, Calendar03Icon, Location01Icon } from "@hugeicons/core-free-icons";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { formatEventWhen } from "@/lib/format";
 import { getCurrentMember, getTicket } from "@/lib/portal/data";
 import { ticketQrSvg } from "@/lib/portal/qr";
@@ -24,7 +25,8 @@ export default async function TicketPage({ params }: PageProps<"/portal/tickets/
       </Link>
 
       <article className="overflow-hidden rounded-2xl bg-card shadow-md ring-1 ring-foreground/10">
-        <header className="bg-brand-deep p-6 text-white">
+        <header className="relative isolate overflow-hidden bg-brand-deep p-6 text-white">
+          <HeroBackdrop size="card" />
           <p className="text-xs font-medium uppercase tracking-widest text-brand-lime">MSSN LAUTECH · Event ticket</p>
           <h1 className="mt-2 font-heading text-2xl font-semibold leading-tight">{ticket.eventTitle}</h1>
           <p className="mt-3 flex items-center gap-1.5 text-sm text-white/80">

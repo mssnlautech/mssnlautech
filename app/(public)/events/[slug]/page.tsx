@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { Calendar03Icon, Location01Icon, Tag01Icon, Ticket01Icon } from "@hugeicons/core-free-icons";
 import { PageHero } from "@/components/site/page-hero";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { eventCategories, events, getEvent } from "@/lib/content/events";
 import { formatEventWhen } from "@/lib/format";
 
@@ -48,7 +49,8 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
 
           {event.requiresRegistration && (
             // Registration and QR tickets arrive with member accounts (PRD §3.3).
-            <div className="rounded-xl bg-brand-deep p-6 text-white">
+            <div className="relative isolate overflow-hidden rounded-xl bg-brand-deep p-6 text-white">
+              <HeroBackdrop size="card" />
               <p className="flex items-center gap-2 font-heading text-lg font-semibold">
                 <HugeiconsIcon icon={Ticket01Icon} size={20} className="text-brand-lime" />
                 Registration required

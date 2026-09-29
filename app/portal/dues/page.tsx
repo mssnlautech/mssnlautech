@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Alert02Icon, CheckmarkCircle02Icon, FavouriteIcon, Wallet01Icon } from "@hugeicons/core-free-icons";
 import { PortalPageHeader } from "@/components/portal/page-header";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import { getCurrentMember, getDues } from "@/lib/portal/data";
@@ -50,7 +51,8 @@ export default async function DuesPage() {
           )}
         </section>
 
-        <section aria-labelledby="sadaqah-heading" className="rounded-xl bg-brand-deep p-6 text-white">
+        <section aria-labelledby="sadaqah-heading" className="relative isolate overflow-hidden rounded-xl bg-brand-deep p-6 text-white">
+          <HeroBackdrop size="card" />
           <p className="flex items-center gap-2 text-sm text-white/75">
             <HugeiconsIcon icon={FavouriteIcon} size={18} className="text-brand-lime" />
             <span id="sadaqah-heading">Sadaqah</span>

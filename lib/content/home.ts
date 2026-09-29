@@ -47,7 +47,7 @@ export type ProgramGroup = {
   items: string[];
 };
 
-// SAMPLE — confirm the programme list with the Da'wah directorate.
+// SAMPLE — confirm the programme list with the Da'wah dixrectorate.
 export const programs: ProgramGroup[] = [
   {
     cadence: "Weekly",
