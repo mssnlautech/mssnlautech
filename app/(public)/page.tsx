@@ -12,7 +12,7 @@ import { Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { directorateIcons } from "@/lib/content/directorate-icons";
 import { directorates } from "@/lib/content/directorates";
-import { about, heroSlides, heroVerse } from "@/lib/content/home";
+import { about, heroSlides } from "@/lib/content/home";
 import { getPosts } from "@/lib/content/press";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <HeroSlider slides={heroSlides} verse={heroVerse} />
+      <HeroSlider slides={heroSlides} />
 
       {/* About strip, with the prayer times card lifted over the hero on large screens */}
       <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-12 lg:grid-cols-[1fr_360px] lg:pt-0">

@@ -38,10 +38,10 @@ export const directorates: Directorate[] = [
     name: "Madrasah & Tahfeedh",
     summary: "Islamic studies classes and Qur'an memorisation.",
     description: [
-      "The Madrasah & Tahfeedh Directorate teaches members the foundations of the deen through structured Madrasah classes in Arabic, Fiqh, Tawheed and Hadith, with Madrasah tests on the member portal.",
+      "The Madrasah & Tahfeedh Directorate teaches members the foundations of the deen through structured Madrasah classes in Arabic, Fiqh, Tawheed and Hadith, with regular Madrasah tests.",
       "Its Tahfeedh programme supports members to memorise and revise the Qur'an with correct Tajweed.",
     ],
-    activities: ["Madrasah classes", "Qur'an memorisation (Tahfeedh)", "Tajweed and recitation", "Madrasah tests on the portal"],
+    activities: ["Madrasah classes", "Qur'an memorisation (Tahfeedh)", "Tajweed and recitation", "Regular Madrasah tests"],
     icon: "madrasah",
   },
   {

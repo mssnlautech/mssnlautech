@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Logo } from "@/components/site/logo";
 import { heroVerse } from "@/lib/content/home";
+import { features } from "@/lib/features";
 
 // What members get from the portal (PRD §4), shown beside the sign-in and sign-up forms.
 const benefits = [
@@ -14,6 +16,9 @@ const benefits = [
 ];
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
+  // Sign-in, sign-up and password reset launch with the member portal (see lib/features.ts).
+  if (!features.memberPortal) notFound();
+
   return (
     <div className="grid min-h-dvh flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <aside className="relative isolate hidden flex-col justify-between overflow-hidden bg-brand-deep p-12 text-white lg:flex">

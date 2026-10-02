@@ -12,13 +12,7 @@ import { cn } from "@/lib/utils";
 
 const INTERVAL_MS = 7000;
 
-export function HeroSlider({
-  slides,
-  verse,
-}: {
-  slides: HeroSlide[];
-  verse: { arabic: string; translation: string; reference: string };
-}) {
+export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = slides.length;
@@ -59,12 +53,27 @@ export function HeroSlider({
       )}
 
       <div className="mx-auto flex min-h-128 max-w-6xl flex-col justify-center px-4 py-16 sm:min-h-144">
-        <p lang="ar" dir="rtl" className="w-fit font-arabic text-3xl leading-loose text-brand-neon sm:text-4xl">
-          {verse.arabic}
-        </p>
-        <p className="mt-1 text-sm text-white/75">
-          {verse.translation} <span className="text-white/50">— {verse.reference}</span>
-        </p>
+        {/* Every slide's verse sits in the same grid cell, so the block is always as tall as
+            the longest verse and the content below never jumps when the verse changes. */}
+        <div className="grid max-w-3xl">
+          {slides.map((s, i) => (
+            <figure
+              key={s.verse.reference}
+              aria-hidden={i !== index}
+              className={cn(
+                "col-start-1 row-start-1 transition-opacity duration-500 motion-reduce:transition-none",
+                i === index ? "opacity-100" : "invisible opacity-0",
+              )}
+            >
+              <blockquote lang="ar" dir="rtl" className="w-fit font-arabic text-3xl leading-loose text-brand-neon sm:text-4xl">
+                {s.verse.arabic}
+              </blockquote>
+              <figcaption className="mt-1 text-sm text-white/75">
+                {s.verse.translation} <span className="text-white/50">— {s.verse.reference}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
 
         <div
           key={index}

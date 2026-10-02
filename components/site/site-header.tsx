@@ -8,10 +8,29 @@ import { MenuTwoLineIcon, MultiplicationSignIcon } from "@hugeicons/core-free-ic
 import { buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Logo } from "@/components/site/logo";
+import { features } from "@/lib/features";
 import { mainNav } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 // Round outlined icon button shared by the menu and close controls (matches the hero arrows).
+/** The lime "Member portal" button, or a non-clickable "Coming soon" version until the portal launches. */
+function PortalButton({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
+  const base = cn(buttonVariants({ size: "lg" }), "bg-brand-lime px-4 text-brand-deep", className);
+  if (!features.memberPortal) {
+    return (
+      <span aria-disabled="true" className={cn(base, "cursor-default gap-2 hover:bg-brand-lime")}>
+        Member portal
+        <span className="rounded-full bg-brand-deep px-2 py-0.5 text-[11px] font-semibold text-brand-lime">Coming soon</span>
+      </span>
+    );
+  }
+  return (
+    <Link href="/login" onClick={onNavigate} className={cn(base, "hover:bg-brand-neon")}>
+      Member portal
+    </Link>
+  );
+}
+
 const roundButton =
   "grid size-10 place-items-center rounded-full border border-white/30 text-white transition hover:border-brand-lime hover:bg-white/10 hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime";
 
@@ -45,15 +64,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Link
-            href="/login"
-            className={cn(
-              buttonVariants({ size: "lg" }),
-              "hidden bg-brand-lime px-4 text-brand-deep hover:bg-brand-neon sm:inline-flex",
-            )}
-          >
-            Member portal
-          </Link>
+          <PortalButton className="hidden sm:inline-flex" />
 
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger
@@ -89,13 +100,7 @@ export function SiteHeader() {
                     </li>
                   ))}
                 </ul>
-                <Link
-                  href="/login"
-                  onClick={() => setOpen(false)}
-                  className={cn(buttonVariants({ size: "lg" }), "mt-6 w-full bg-brand-lime text-brand-deep hover:bg-brand-neon")}
-                >
-                  Member portal
-                </Link>
+                <PortalButton className="mt-6 w-full" onNavigate={() => setOpen(false)} />
               </nav>
             </SheetContent>
           </Sheet>

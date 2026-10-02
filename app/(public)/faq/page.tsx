@@ -6,17 +6,20 @@ import { PageHero } from "@/components/site/page-hero";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { buttonVariants } from "@/components/ui/button";
 import { faqGroups } from "@/lib/content/faq";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
+
+const topics = features.memberPortal ? "membership, the member portal, events and welfare" : "membership, events and welfare";
 
 export const metadata: Metadata = {
   title: "FAQ",
-  description: "Answers to common questions about membership, the member portal, events and welfare at MSSN LAUTECH.",
+  description: `Answers to common questions about ${topics} at MSSN LAUTECH.`,
 };
 
 export default function FaqPage() {
   return (
     <>
-      <PageHero eyebrow="Help" title="Frequently asked questions" description="Membership, the member portal, events and welfare." />
+      <PageHero eyebrow="Help" title="Frequently asked questions" description={`${topics[0].toUpperCase()}${topics.slice(1)}.`} />
 
       <div className="mx-auto max-w-3xl px-4 py-14 sm:py-20">
         <nav aria-label="Topics" className="flex flex-wrap gap-2">

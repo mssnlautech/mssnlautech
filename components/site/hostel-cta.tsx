@@ -4,6 +4,7 @@ import { ArrowRight01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-ic
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { buttonVariants } from "@/components/ui/button";
 import { hostelAreas, hostelCta } from "@/lib/content/hostels";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 /** Hostel finder banner. `variant="page"` drops the "How it works" link and lists the areas covered. */
@@ -38,13 +39,24 @@ export function HostelCta({ variant = "home", className }: { variant?: "home" | 
       )}
 
       <div className="mt-8 flex flex-wrap items-center gap-4">
-        <Link
-          href={hostelCta.action.href}
-          className={cn(buttonVariants({ size: "lg" }), "h-11 bg-brand-lime px-6 text-base text-brand-deep hover:bg-brand-neon")}
-        >
-          {hostelCta.action.label}
-          <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" />
-        </Link>
+        {features.memberPortal ? (
+          <Link
+            href={hostelCta.action.href}
+            className={cn(buttonVariants({ size: "lg" }), "h-11 bg-brand-lime px-6 text-base text-brand-deep hover:bg-brand-neon")}
+          >
+            {hostelCta.action.label}
+            <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" />
+          </Link>
+        ) : (
+          // Requests are made in the member portal, which isn't released yet.
+          <span
+            aria-disabled="true"
+            className={cn(buttonVariants({ size: "lg" }), "h-11 cursor-default gap-2 bg-brand-lime px-6 text-base text-brand-deep hover:bg-brand-lime")}
+          >
+            {hostelCta.action.label}
+            <span className="rounded-full bg-brand-deep px-2 py-0.5 text-[11px] font-semibold text-brand-lime">Coming soon</span>
+          </span>
+        )}
         {variant === "home" && (
           <Link href={hostelCta.learnMore.href} className="font-medium text-brand-lime hover:underline">
             {hostelCta.learnMore.label}

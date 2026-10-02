@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { PortalBottomNav, PortalMobileMenu, PortalSidebar } from "@/components/portal/portal-nav";
 import { Logo } from "@/components/site/logo";
+import { features } from "@/lib/features";
 import { IS_PREVIEW, getCurrentMember } from "@/lib/portal/data";
 
 export const metadata: Metadata = {
@@ -12,6 +14,8 @@ export const metadata: Metadata = {
 };
 
 export default async function PortalLayout({ children }: LayoutProps<"/portal">) {
+  // Not released yet: every /portal page 404s (see lib/features.ts).
+  if (!features.memberPortal) notFound();
   const member = await getCurrentMember();
   const initials = member.fullName
     .split(" ")
