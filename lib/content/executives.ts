@@ -49,7 +49,7 @@ export const executiveGroups: ExecutiveGroup[] = [
       { office: "Financial Secretary", name: "Toheeb Abolanle", department: "ACC", level: "400", phone: "08061525369", gender: "brother" },
       { office: "Accommodation Officer I", name: "Abdullah Muhammad Hadi", department: "EEE", level: "400", phone: "08109042520", directorate: "welfare", gender: "brother" },
       { office: "Accommodation Officer II", name: "Yusuf Fawaz", department: "CVE", level: "300", phone: "07063142816", directorate: "welfare", gender: "brother" },
-      { office: "Al-Halal Chairman", name: "Lamidi Abdulbasit", department: "SOC", level: "300", phone: "07053955505", directorate: "al-halal", gender: "brother" },
+      { office: "Al-Hilal Chairman", name: "Lamidi Abdulbasit", department: "SOC", level: "300", phone: "07053955505", directorate: "al-hilal", gender: "brother" },
       { office: "Madrasah Coordinator", name: "Naheem Oyebamiji A.", department: "PSG", level: "400", phone: "09017005610", directorate: "madrasah", gender: "brother" },
       { office: "Tahfeedh Coordinator", name: "Lawal Umar", department: "BUD", level: "300", phone: "07048147005", directorate: "madrasah", gender: "brother" },
       { office: "ICT / Media Chairman", name: "Surajudeen M. Awwal", department: "CYB", level: "300", phone: "08076041327", directorate: "ict-media", gender: "brother" },

@@ -1,4 +1,4 @@
-// Directorates named in PRD §3.1, plus Academics, Madrasah & Tahfeedh and Al-Halal from
+// Directorates named in PRD §3.1, plus Academics, Madrasah & Tahfeedh and Al-Hilal from
 // the 2026/2027 executives flyer. All descriptive copy is SAMPLE text for each
 // directorate to review and replace.
 
@@ -26,11 +26,12 @@ export const directorates: Directorate[] = [
   {
     slug: "academics",
     name: "Academics",
-    summary: "Tutorials and mock CBT to help members excel in their courses.",
+    summary: "Tutorials, mock CBT and an academic library to help members excel in their courses.",
     description: [
       "The Academics Directorate, led by the Director of Studies, helps members excel in their courses as part of their service to the Ummah. It runs tutorials for key courses, timed mock CBT examinations and study support ahead of each semester's exams.",
+      "It also keeps an academic library for members, with course materials and past questions.",
     ],
-    activities: ["Course tutorials", "Mock CBT examinations", "Exam preparation sessions", "Academic mentoring"],
+    activities: ["Course tutorials", "Mock CBT examinations", "Course materials", "Past questions", "Academic library", "Exam preparation sessions", "Academic mentoring"],
     icon: "academics",
   },
   {
@@ -65,13 +66,13 @@ export const directorates: Directorate[] = [
     icon: "welfare",
   },
   {
-    slug: "al-halal",
-    name: "Al-Halal",
-    summary: "Guidance on living halal as a student.",
+    slug: "al-hilal",
+    name: "Al-Hilal",
+    summary: "The society's business venture, selling foodstuffs to members and the community.",
     description: [
-      "The Al-Halal Directorate helps members live by what is halal in their everyday lives as students, from food and earning to conduct and transactions.",
+      "Al-Hilal is the society's business venture. It sells foodstuffs to members and the wider campus community, and its proceeds support the society's work.",
     ],
-    activities: ["Halal awareness programmes", "Guidance on halal food and earning", "Q&A sessions with scholars", "Member enquiries"],
+    activities: ["Sale of foodstuffs", "Affordable food for members", "Bulk orders", "Supporting the society's projects"],
     icon: "halal",
   },
   {
