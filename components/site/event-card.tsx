@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Location01Icon, Ticket01Icon } from "@hugeicons/core-free-icons";
+import { Location01Icon, RepeatIcon, Ticket01Icon } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { eventCategories, type MssnEvent } from "@/lib/content/events";
+import { eventCategories, type MssnEvent, type WeeklyProgramme } from "@/lib/content/events";
 import { dateTile, formatEventWhen } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +43,32 @@ export function EventCard({ event, past = false }: { event: MssnEvent; past?: bo
           <HugeiconsIcon icon={Location01Icon} size={14} className="shrink-0" />
           {event.venue}
         </p>
+      </div>
+    </Card>
+  );
+}
+
+/** Card for a recurring programme: a "weekly" tile in place of a date. */
+export function WeeklyProgrammeCard({ programme }: { programme: WeeklyProgramme }) {
+  return (
+    <Card className="flex-row items-start gap-4 p-5 shadow-xs">
+      <div className="grid size-16 shrink-0 place-content-center justify-items-center rounded-lg bg-brand-deep text-center text-white">
+        <HugeiconsIcon icon={RepeatIcon} size={22} className="text-brand-lime" />
+        <span className="mt-1 text-xs font-medium uppercase">{programme.day ? programme.day.slice(0, 3) : "Weekly"}</span>
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <Badge variant="secondary">{programme.category ? eventCategories[programme.category] : "Weekly"}</Badge>
+        <h3 className="mt-2 font-heading text-lg font-semibold leading-snug text-primary">{programme.title}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {programme.day ? `Every ${programme.day}` : "Weekly"} · {programme.time}
+        </p>
+        {programme.venue && (
+          <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
+            <HugeiconsIcon icon={Location01Icon} size={14} className="shrink-0" />
+            {programme.venue}
+          </p>
+        )}
       </div>
     </Card>
   );

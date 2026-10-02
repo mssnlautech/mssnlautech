@@ -101,10 +101,7 @@ export async function getDues(_member: Member): Promise<{ current: DuesStatus; h
 export async function getTickets(_member: Member): Promise<Ticket[]> {
   void _member;
   // Event slug -> ticket code issued at registration.
-  const registered: Record<string, string> = {
-    "annual-public-lecture-2026": "MSSN-APL26-4K7Q",
-    "inter-faculty-football-2026": "MSSN-IFF26-9TXD",
-  };
+  const registered: Record<string, string> = {};
   return events
     .filter((e) => e.slug in registered)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))

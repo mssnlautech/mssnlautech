@@ -23,55 +23,41 @@ export type MssnEvent = {
   requiresRegistration?: boolean;
 };
 
-export const events: MssnEvent[] = [
+/** A programme that runs every week, so it has a day and time instead of a date. */
+export type WeeklyProgramme = {
+  slug: string;
+  title: string;
+  category?: EventCategory;
+  day?: string; // e.g. "Wednesday"; omitted when the day isn't published
+  time: string; // e.g. "16:00 to 17:30" or "After Solatul Zuhr"
+  venue?: string;
+  summary: string;
+};
+
+export const weeklyProgrammes: WeeklyProgramme[] = [
   {
-    slug: "weekly-usrah-2026-10-03",
+    slug: "weekly-usrah",
     title: "Weekly Usrah",
     category: "usrah",
-    startsAt: "2026-10-03T16:00:00+01:00",
-    endsAt: "2026-10-03T17:30:00+01:00",
+    time: "16:00 to 17:30",
     venue: "Central Mosque, LAUTECH",
     summary: "The weekly study circle for all members.",
   },
   {
-    slug: "mth101-mock-cbt-2026",
-    title: "MTH101 Mock CBT",
-    category: "tutorial",
-    startsAt: "2026-10-05T10:00:00+01:00",
-    endsAt: "2026-10-05T12:00:00+01:00",
-    venue: "Online, Member Portal",
-    summary: "A timed mock examination for 100 level students ahead of the harmattan semester exams.",
-    requiresRegistration: true,
-  },
-  {
-    slug: "inter-faculty-football-2026",
-    title: "Inter-Faculty Football Tournament",
-    category: "sports",
-    startsAt: "2026-10-11T15:30:00+01:00",
-    venue: "LAUTECH Sports Complex",
-    summary: "Faculty teams compete for the MSSN Cup. Teams register through their Faculty Amir.",
-    requiresRegistration: true,
-  },
-  {
-    slug: "annual-public-lecture-2026",
-    title: "Annual Public Lecture",
-    category: "lecture",
-    startsAt: "2026-10-18T10:00:00+01:00",
-    endsAt: "2026-10-18T13:00:00+01:00",
-    venue: "LAUTECH Main Auditorium",
-    summary: "The branch's annual public lecture with a guest scholar, followed by questions and answers.",
-    requiresRegistration: true,
-  },
-  {
-    slug: "jihad-week-2026",
-    title: "Jihad Week 2026",
-    category: "jihad-week",
-    startsAt: "2026-11-16T09:00:00+01:00",
-    endsAt: "2026-11-22T18:00:00+01:00",
-    venue: "Various venues, LAUTECH",
-    summary: "A week of lectures, competitions and community programmes.",
+    slug: "kith-and-kin",
+    title: "Kith and Kin",
+    day: "Wednesday",
+    time: "After Solatul Zuhr",
+    venue: "Central Mosque, LAUTECH",
+    summary: "A weekly gathering of members every Wednesday after Solatul Zuhr.",
   },
 ];
+
+export function weeklyProgrammesIn(category?: EventCategory) {
+  return category ? weeklyProgrammes.filter((p) => p.category === category) : weeklyProgrammes;
+}
+
+export const events: MssnEvent[] = [];
 
 export function getEvent(slug: string) {
   return events.find((e) => e.slug === slug) ?? null;
