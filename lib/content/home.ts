@@ -39,7 +39,7 @@ export const heroVerse = {
 };
 
 export const about =
-  "MSSN LAUTECH is the LAUTECH branch of the Muslim Students' Society of Nigeria. We bring Muslim students together through Da'wah, learning, welfare and service — supporting members to grow in faith while excelling in their studies.";
+  "MSSN LAUTECH is the LAUTECH branch of the Muslim Students' Society of Nigeria. We bring Muslim students together through Da'wah, learning, welfare and service supporting members to grow in faith while excelling in their studies.";
 
 export type ProgramGroup = {
   cadence: string;

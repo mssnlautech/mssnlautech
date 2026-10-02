@@ -21,6 +21,11 @@ export const contact = {
   address: "Ladoke Akintola University of Technology, Ogbomoso, Oyo State",
 };
 
+// Icons without a url show in the footer but aren't clickable. TODO: X and TikTok links.
 export const socials: { network: "instagram" | "facebook" | "x" | "youtube" | "whatsapp" | "tiktok"; url: string }[] = [
-  // { network: "instagram", url: "https://instagram.com/..." },
+  { network: "instagram", url: "https://www.instagram.com/mssnlautech/" },
+  { network: "facebook", url: "https://www.facebook.com/people/Mssn-Lautech/61557194440979/" },
+  { network: "x", url: "" }, // TODO: the profile link, e.g. https://x.com/<handle>
+  { network: "tiktok", url: "" },
+  { network: "whatsapp", url: "https://whatsapp.com/channel/0029Vb5wrT09Gv7QJlIL3m3G" },
 ];

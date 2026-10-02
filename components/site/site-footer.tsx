@@ -18,7 +18,7 @@ import { contact, mainNav, socials, supportNav } from "@/lib/site";
 const socialIcons: Record<(typeof socials)[number]["network"], { icon: IconSvgElement; label: string }> = {
   instagram: { icon: InstagramIcon, label: "Instagram" },
   facebook: { icon: Facebook01Icon, label: "Facebook" },
-  x: { icon: NewTwitterIcon, label: "X" },
+  x: { icon: NewTwitterIcon, label: "X (Twitter)" },
   youtube: { icon: YoutubeIcon, label: "YouTube" },
   whatsapp: { icon: WhatsappIcon, label: "WhatsApp" },
   tiktok: { icon: TiktokIcon, label: "TikTok" },
@@ -36,19 +36,34 @@ export function SiteFooter() {
           </p>
           {socials.length > 0 && (
             <ul className="mt-5 flex gap-2">
-              {socials.map((s) => (
-                <li key={s.network}>
-                  <a
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={socialIcons[s.network].label}
-                    className="grid size-9 place-items-center rounded-full bg-white/10 text-white transition hover:bg-brand-lime hover:text-brand-deep"
-                  >
-                    <HugeiconsIcon icon={socialIcons[s.network].icon} size={18} />
-                  </a>
-                </li>
-              ))}
+              {socials.map((s) => {
+                const { icon, label } = socialIcons[s.network];
+                return (
+                  <li key={s.network}>
+                    {s.url ? (
+                      <a
+                        href={s.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`MSSN LAUTECH on ${label}`}
+                        className="grid size-9 place-items-center rounded-full bg-white/10 text-white transition hover:bg-brand-lime hover:text-brand-deep"
+                      >
+                        <HugeiconsIcon icon={icon} size={18} />
+                      </a>
+                    ) : (
+                      // No link yet: show the icon, but don't pretend it goes anywhere.
+                      <span
+                        role="img"
+                        aria-label={`${label} (coming soon)`}
+                        title={`${label}: coming soon`}
+                        className="grid size-9 place-items-center rounded-full bg-white/10 text-white/60"
+                      >
+                        <HugeiconsIcon icon={icon} size={18} />
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

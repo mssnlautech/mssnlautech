@@ -72,7 +72,8 @@ export function SiteHeader() {
               </SheetHeader>
               <nav aria-label="Main" className="px-4">
                 <ul className="space-y-1">
-                  {mainNav.map((item) => (
+                  {/* Home only in the drawer; on desktop the logo does this job. */}
+                  {[{ href: "/", label: "Home" }, ...mainNav].map((item) => (
                     <li key={item.href}>
                       <Link
                         href={item.href}
