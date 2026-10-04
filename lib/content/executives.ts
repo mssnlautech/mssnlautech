@@ -70,7 +70,7 @@ export const executiveGroups: ExecutiveGroup[] = [
   },
   {
     id: "faculty",
-    title: "Faculty Amirs",
+    title: "Faculty GCs",
     description: "Representatives who lead the society's work in each faculty.",
     members: [],
   },

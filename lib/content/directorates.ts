@@ -1,7 +1,3 @@
-// Directorates named in PRD §3.1, plus Academics, Madrasah & Tahfeedh and Al-Hilal from
-// the 2026/2027 executives flyer. All descriptive copy is SAMPLE text for each
-// directorate to review and replace.
-
 export type Directorate = {
   slug: string;
   name: string;
@@ -20,7 +16,7 @@ export const directorates: Directorate[] = [
     description: [
       "The Da'wah Directorate leads the society's work of calling to Islam with wisdom and beautiful preaching. It organises the weekly Usrah, public lectures and outreach programmes on campus and in the Ogbomoso community.",
     ],
-    activities: ["Weekly Usrah study circles", "Public lectures and seminars", "Jumu'ah and Ramadan programmes", "Community outreach"],
+    activities: ["Weekly Al Usrah study circles", "Public lectures and seminars", "Jumu'ah and Ramadan programmes", "Community outreach"],
     icon: "dawah",
   },
   {
@@ -98,11 +94,17 @@ export const directorates: Directorate[] = [
   {
     slug: "ict-media",
     name: "ICT & Media",
-    summary: "Digital platforms, live broadcasts and media production.",
+    summary: "Digital platforms, brand, media production and tech skills.",
     description: [
-      "The ICT & Media Directorate builds and runs the society's digital platforms, including this website, and produces photography, design and live broadcasts of Friday Khutbahs and major events.",
+      "The ICT & Media Directorate runs the society's website, EdTech portal and databases, and manages its brand and design. It oversees social media, official broadcasts and MSSN Press, covers events like Al Usrah and Jihad Week with photos, video and live streams, and builds members' tech skills through bootcamps and digital study hubs.",
     ],
-    activities: ["Web platform and member portal", "Live broadcasts", "Photography and design", "Technical support"],
+    activities: [
+      "Digital infrastructure",
+      "Brand and visual design",
+      "Information dissemination",
+      "Media production and archiving",
+      "Tech capacity building",
+    ],
     icon: "ict",
   },
 ];

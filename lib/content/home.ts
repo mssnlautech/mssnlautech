@@ -82,6 +82,6 @@ export const programs: ProgramGroup[] = [
   {
     cadence: "Annual",
     icon: "annual",
-    items: ["Jihad Week", "Annual public lecture", "Inter-faculty sports", "Ramadan programmes"],
+    items: ["Jihad Week", "Annual public lecture", "Inter-faculty sports", "Ramadan programmes", "Orientation Week"],
   },
 ];

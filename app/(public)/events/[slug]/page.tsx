@@ -56,7 +56,7 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
                 Registration required
               </p>
               <p className="mt-2 text-sm text-white/80">
-                Online registration with QR tickets opens with member accounts. Until then, register through your directorate or Faculty Amir.
+                Online registration with QR tickets opens with member accounts. Until then, register through your directorate or Faculty GC.
               </p>
             </div>
           )}

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Executives",
-  description: `The ${executivesSession} Central Executive Council, Faculty Amirs and Departmental Representatives of MSSN LAUTECH.`,
+  description: `The ${executivesSession} Central Executive Council, Faculty GCs and Departmental Representatives of MSSN LAUTECH.`,
 };
 
 /** 09056248487 -> "0905 624 8487" */

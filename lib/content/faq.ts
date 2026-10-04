@@ -20,13 +20,21 @@ const allFaqGroups: FaqGroup[] = [
     title: "Membership",
     items: [
       {
-        q: "Who can join MSSN LAUTECH?",
-        a: "Any Muslim student of Ladoke Akintola University of Technology, from 100 Level to final year, including direct entry and postgraduate students.",
+        q: "Who is eligible to join MSSN LAUTECH? Do I need to belong to a specific group?",
+        a: "MSSN LAUTECH is the central, unifying umbrella body for all Muslim students on campus. We do not operate on sectarian, tribal or factional lines. As long as you are a Muslim student at LAUTECH, this is your home. Our programmes are designed to unite the Ummah upon the foundational teachings of the Qur'an and the Sunnah, fostering brotherhood and sisterhood across the entire campus.",
       },
       {
-        q: "How do I become a member?",
-        a: "Create an account on the member portal with your school email and matric number, then pay the annual dues for the session. Your membership is active once your dues are recorded.",
-        beforePortal: "Online sign-up is coming soon. Until then, speak to any executive (see the Executives page) to register, and pay the annual dues for the session.",
+        q: "What are the core values and teachings of MSSN LAUTECH?",
+        a: "Our core values are rooted in academic excellence, moral uprightness and peaceful coexistence. We strictly promote the pristine Islamic principle of Wasatiyyah (moderation and balance). MSSN LAUTECH is fully recognised by the university administration, and we actively encourage our members to be law-abiding citizens, top-performing students and positive contributors to the university community and society at large.",
+      },
+      {
+        q: "How does the society interact with the rest of the campus community?",
+        a: "Islam teaches excellent character (Akhlaq) towards everyone, and that is what we practise. We pride ourselves on being an open, welcoming and highly supportive community. Whether through our open academic tutorials, welfare assistance or campus-wide community service, our doors and resources are open to help students collaborate, learn and grow together without prejudice.",
+      },
+      {
+        q: "How do I become a member? Are there registration forms I need to buy?",
+        a: "Membership is completely free! There are absolutely no registration forms to buy to become a member. Every Muslim student admitted into LAUTECH is automatically recognised as a member of the society. Simply sign up on our digital portal to create your free member profile and start enjoying access to our EdTech tools, study hubs and welfare programmes. While membership is free, members can voluntarily pay their annual society dues through the portal to support our projects, but this is entirely different from buying a form to join.",
+        beforePortal: "Membership is completely free! There are absolutely no registration forms to buy to become a member. Every Muslim student admitted into LAUTECH is automatically recognised as a member of the society. Online sign-up for your free member profile is coming soon. While membership is free, members can voluntarily pay their annual society dues to support our projects, but this is entirely different from buying a form to join.",
       },
       {
         q: "How much are the annual dues?",
@@ -70,7 +78,7 @@ const allFaqGroups: FaqGroup[] = [
       {
         q: "How do I register for an event?",
         a: "Open the event on the Events page and tap Register. Your QR ticket appears under Events & tickets in the portal. Show it at the entrance.",
-        beforePortal: "Events that need registration say so on their page. Online registration with QR tickets is coming soon; until then, register through your directorate or Faculty Amir.",
+        beforePortal: "Events that need registration say so on their page. Online registration with QR tickets is coming soon; until then, register through your directorate or Faculty GC.",
       },
       {
         q: "Are sisters' programmes separate?",
