@@ -7,6 +7,7 @@ import { getPosts, isPressCategory, pressCategories, type PressCategory } from "
 export const metadata: Metadata = {
   title: "MSSN Press",
   description: "Campus news, Friday Khutbah summaries and world affairs from MSSN LAUTECH.",
+  alternates: { canonical: "/press" },
 };
 
 export default async function PressPage({ searchParams }: PageProps<"/press">) {

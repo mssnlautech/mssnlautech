@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Directorates",
   description: "The directorates that run MSSN LAUTECH's programmes and services.",
+  alternates: { canonical: "/directorate" },
 };
 
 export default function DirectoratesPage() {

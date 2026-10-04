@@ -8,6 +8,7 @@ import { dateTile } from "@/lib/format";
 export const metadata: Metadata = {
   title: "Events",
   description: "Usrah, academic tutorials, lectures, sports and Jihad Week at MSSN LAUTECH.",
+  alternates: { canonical: "/events" },
 };
 
 function isCategory(value: unknown): value is EventCategory {

@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { PageHero } from "@/components/site/page-hero";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
+import { JsonLd } from "@/components/site/json-ld";
 import { buttonVariants } from "@/components/ui/button";
 import { faqGroups } from "@/lib/content/faq";
 import { features } from "@/lib/features";
@@ -14,11 +15,25 @@ const topics = features.memberPortal ? "membership, the member portal, events an
 export const metadata: Metadata = {
   title: "FAQ",
   description: `Answers to common questions about ${topics} at MSSN LAUTECH.`,
+  alternates: { canonical: "/faq" },
+};
+
+const faqJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqGroups.flatMap((g) =>
+    g.items.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+  ),
 };
 
 export default function FaqPage() {
   return (
     <>
+      <JsonLd data={faqJsonLd} />
       <PageHero eyebrow="Help" title="Frequently asked questions" description={`${topics[0].toUpperCase()}${topics.slice(1)}.`} />
 
       <div className="mx-auto max-w-3xl px-4 py-14 sm:py-20">

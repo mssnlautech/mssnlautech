@@ -4,8 +4,10 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { Calendar03Icon, Location01Icon, Tag01Icon, Ticket01Icon } from "@hugeicons/core-free-icons";
 import { PageHero } from "@/components/site/page-hero";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
+import { JsonLd, organization } from "@/components/site/json-ld";
 import { eventCategories, events, getEvent } from "@/lib/content/events";
 import { formatEventWhen } from "@/lib/format";
+import { siteUrl } from "@/lib/site";
 
 export function generateStaticParams() {
   return events.map((e) => ({ slug: e.slug }));
@@ -16,7 +18,7 @@ export const dynamicParams = false;
 export async function generateMetadata({ params }: PageProps<"/events/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const event = getEvent(slug);
-  return event ? { title: event.title, description: event.summary } : {};
+  return event ? { title: event.title, description: event.summary, alternates: { canonical: `/events/${slug}` } } : {};
 }
 
 export default async function EventPage({ params }: PageProps<"/events/[slug]">) {
@@ -24,8 +26,24 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
   const event = getEvent(slug);
   if (!event) notFound();
 
+  const eventJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: event.title,
+    description: event.summary,
+    startDate: event.startsAt,
+    endDate: event.endsAt,
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: { "@type": "Place", name: event.venue, address: organization.address },
+    organizer: organization,
+    image: `${siteUrl}/events/${event.slug}/opengraph-image`,
+    url: `${siteUrl}/events/${event.slug}`,
+  };
+
   return (
     <>
+      <JsonLd data={eventJsonLd} />
       <PageHero
         eyebrow={eventCategories[event.category]}
         title={event.title}

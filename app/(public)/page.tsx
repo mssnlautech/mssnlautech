@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { ContentCard } from "@/components/site/content-card";
+import { JsonLd, organization } from "@/components/site/json-ld";
 import { ProgramsGrid } from "@/components/site/programs-grid";
 import { PostCard } from "@/components/site/post-card";
 import { HeroSlider } from "@/components/site/hero-slider";
@@ -14,13 +16,28 @@ import { directorateIcons } from "@/lib/content/directorate-icons";
 import { directorates } from "@/lib/content/directorates";
 import { about, heroSlides } from "@/lib/content/home";
 import { getPosts } from "@/lib/content/press";
+import { siteName, siteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = {
+  title: { absolute: "MSSN LAUTECH — Muslim Students' Society of Nigeria, LAUTECH Branch" },
+  alternates: { canonical: "/" },
+};
+
+const homeJsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    organization,
+    { "@type": "WebSite", name: siteName, url: siteUrl, publisher: { "@id": organization["@id"] } },
+  ],
+};
 
 export default async function HomePage() {
   const latestNews = (await getPosts()).slice(0, 3);
 
   return (
     <>
+      <JsonLd data={homeJsonLd} />
       <HeroSlider slides={heroSlides} />
 
       {/* About strip, with the prayer times card lifted over the hero on large screens */}

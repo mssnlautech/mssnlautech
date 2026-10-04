@@ -5,6 +5,7 @@ import { privacyPolicy } from "@/lib/content/legal";
 export const metadata: Metadata = {
   title: privacyPolicy.title,
   description: privacyPolicy.summary,
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {

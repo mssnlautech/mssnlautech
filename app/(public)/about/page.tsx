@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "About",
   description: "Who we are: the mission, vision and values of MSSN LAUTECH.",
+  alternates: { canonical: "/about" },
 };
 
 const valueIcons: IconSvgElement[] = [Mosque01Icon, BookOpen01Icon, HandHelpingIcon, UserGroupIcon];

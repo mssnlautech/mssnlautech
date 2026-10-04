@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { JsonLd, organization } from "@/components/site/json-ld";
 import { PageHero } from "@/components/site/page-hero";
 import { PostCard } from "@/components/site/post-card";
 import { Section } from "@/components/site/section";
 import { getPost, getPostSlugs, getPosts, pressCategories } from "@/lib/content/press";
 import { formatDate } from "@/lib/format";
+import { siteName, siteUrl } from "@/lib/site";
 
 export async function generateStaticParams() {
   return (await getPostSlugs()).map((slug) => ({ slug }));
@@ -15,7 +17,22 @@ export const dynamicParams = false;
 export async function generateMetadata({ params }: PageProps<"/press/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const result = await getPost(slug);
-  return result ? { title: result.post.title, description: result.post.excerpt } : {};
+  if (!result) return {};
+  const { post } = result;
+  return {
+    title: post.title,
+    description: post.excerpt,
+    alternates: { canonical: `/press/${slug}` },
+    // Replaces the root openGraph, so siteName is repeated; the image comes from ./opengraph-image.tsx.
+    openGraph: {
+      type: "article",
+      siteName,
+      locale: "en_NG",
+      publishedTime: post.date,
+      authors: [post.author],
+      section: pressCategories[post.category].label,
+    },
+  };
 }
 
 export default async function PressArticlePage({ params }: PageProps<"/press/[slug]">) {
@@ -26,8 +43,22 @@ export default async function PressArticlePage({ params }: PageProps<"/press/[sl
 
   const related = (await getPosts(post.category)).filter((p) => p.slug !== post.slug).slice(0, 3);
 
+  const url = `${siteUrl}/press/${post.slug}`;
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: post.title,
+    description: post.excerpt,
+    datePublished: post.date,
+    author: { "@type": "Person", name: post.author },
+    publisher: organization,
+    image: post.image ? new URL(post.image.src, siteUrl).href : `${url}/opengraph-image`,
+    mainEntityOfPage: url,
+  };
+
   return (
     <>
+      <JsonLd data={articleJsonLd} />
       <PageHero
         eyebrow={pressCategories[post.category].label}
         title={post.title}

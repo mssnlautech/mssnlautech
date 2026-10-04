@@ -1,5 +1,11 @@
 // Site-wide navigation and contact details, shared by the header and footer.
 
+/** Production origin, used for canonical URLs, the sitemap and share images. */
+export const siteUrl = "https://mssnlautech.org";
+export const siteName = "MSSN LAUTECH";
+export const siteDescription =
+  "The Muslim Students' Society of Nigeria, LAUTECH Branch — news, events, welfare and learning for Muslim students at LAUTECH, Ogbomoso.";
+
 export const mainNav = [
   { href: "/about", label: "About" },
   { href: "/press", label: "MSSN Press" },

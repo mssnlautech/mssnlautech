@@ -19,7 +19,7 @@ export const dynamicParams = false;
 export async function generateMetadata({ params }: PageProps<"/directorate/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const d = getDirectorate(slug);
-  return d ? { title: `${d.name} Directorate`, description: d.summary } : {};
+  return d ? { title: `${d.name} Directorate`, description: d.summary, alternates: { canonical: `/directorate/${slug}` } } : {};
 }
 
 export default async function DirectoratePage({ params }: PageProps<"/directorate/[slug]">) {

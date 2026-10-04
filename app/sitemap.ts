@@ -1,0 +1,18 @@
+import type { MetadataRoute } from "next";
+import { directorates } from "@/lib/content/directorates";
+import { events } from "@/lib/content/events";
+import { getPosts } from "@/lib/content/press";
+import { siteUrl } from "@/lib/site";
+
+const staticPaths = ["", "/about", "/press", "/events", "/directorate", "/executives", "/faq", "/privacy", "/terms"];
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const posts = await getPosts();
+
+  return [
+    ...staticPaths.map((path) => ({ url: `${siteUrl}${path}` })),
+    ...posts.map((p) => ({ url: `${siteUrl}/press/${p.slug}`, lastModified: p.date })),
+    ...events.map((e) => ({ url: `${siteUrl}/events/${e.slug}` })),
+    ...directorates.map((d) => ({ url: `${siteUrl}/directorate/${d.slug}` })),
+  ];
+}

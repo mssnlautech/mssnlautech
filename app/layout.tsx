@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { siteDescription, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 // Self-hosted under the ITF Free Font License (app/fonts/ClashDisplay-LICENSE.txt).
@@ -12,12 +13,17 @@ const clashDisplay = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "MSSN LAUTECH",
-    template: "%s · MSSN LAUTECH",
+    default: siteName,
+    template: `%s · ${siteName}`,
   },
-  description:
-    "The Muslim Students' Society of Nigeria, LAUTECH Branch — news, events, welfare and learning for Muslim students at LAUTECH, Ogbomoso.",
+  description: siteDescription,
+  applicationName: siteName,
+  // No title or description here: Next fills them from each page's own title and description.
+  // The image comes from app/opengraph-image.tsx.
+  openGraph: { type: "website", siteName, locale: "en_NG" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

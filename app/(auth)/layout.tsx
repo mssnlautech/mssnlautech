@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -14,6 +15,9 @@ const benefits = [
   "Pay dues and download your receipts",
   "Plan your GPA and track your progress",
 ];
+
+// Sign-in pages have nothing worth ranking.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   // Sign-in, sign-up and password reset launch with the member portal (see lib/features.ts).

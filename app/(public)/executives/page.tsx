@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Executives",
   description: `The ${executivesSession} Central Executive Council, Faculty GCs and Departmental Representatives of MSSN LAUTECH.`,
+  alternates: { canonical: "/executives" },
 };
 
 /** 09056248487 -> "0905 624 8487" */
