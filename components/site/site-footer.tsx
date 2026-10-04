@@ -13,6 +13,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Logo } from "@/components/site/logo";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
+import { NewsletterSignup } from "@/components/site/newsletter-signup";
 import { contact, mainNav, socials, supportNav } from "@/lib/site";
 
 const socialIcons: Record<(typeof socials)[number]["network"], { icon: IconSvgElement; label: string }> = {
@@ -24,11 +25,22 @@ const socialIcons: Record<(typeof socials)[number]["network"], { icon: IconSvgEl
   tiktok: { icon: TiktokIcon, label: "TikTok" },
 };
 
-export function SiteFooter() {
+/**
+ * `newsletterEnabled` comes from newsletterConfig(), which is server-only, so server callers
+ * pass it in. Left out (e.g. by the client-side error page), the newsletter strip isn't shown.
+ */
+export function SiteFooter({ newsletterEnabled }: { newsletterEnabled?: boolean }) {
   return (
     <footer className="relative isolate overflow-hidden bg-brand-deep text-white/80">
       <HeroBackdrop size="compact" />
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      {newsletterEnabled !== undefined && (
+        <div className="mx-auto max-w-6xl px-4 pt-12">
+          <div className="border-b border-white/10 pb-10">
+            <NewsletterSignup enabled={newsletterEnabled} />
+          </div>
+        </div>
+      )}
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Logo tone="light" className="h-14" />
           <p className="mt-5 text-sm leading-relaxed">

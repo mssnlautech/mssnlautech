@@ -16,7 +16,7 @@ export const supportNav = [
 
 // TODO: fill in from the PR directorate. Entries left empty are not rendered.
 export const contact = {
-  email: "",
+  email: "mssnlautech01@gmail.com",
   phone: "+234 816 862 4008", // hotline, from the 2026/2027 executives flyer
   address: "Ladoke Akintola University of Technology, Ogbomoso, Oyo State",
 };
