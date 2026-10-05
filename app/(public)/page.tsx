@@ -7,6 +7,7 @@ import { JsonLd, organization } from "@/components/site/json-ld";
 import { ProgramsGrid } from "@/components/site/programs-grid";
 import { PostCard } from "@/components/site/post-card";
 import { HeroSlider } from "@/components/site/hero-slider";
+import { GoldenInkCta } from "@/components/site/golden-ink-cta";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { HostelCta } from "@/components/site/hostel-cta";
 import { PrayerTimesCard } from "@/components/site/prayer-times";
@@ -14,6 +15,7 @@ import { Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { directorateIcons } from "@/lib/content/directorate-icons";
 import { directorates } from "@/lib/content/directorates";
+import { goldenInkStage } from "@/lib/content/golden-ink";
 import { about, heroSlides } from "@/lib/content/home";
 import { getPosts } from "@/lib/content/press";
 import { siteName, siteUrl } from "@/lib/site";
@@ -55,6 +57,13 @@ export default async function HomePage() {
         </section>
         <PrayerTimesCard className="relative z-10 lg:-mt-24" />
       </div>
+
+      {/* Time-limited, so it sits above the evergreen sections while entries are open */}
+      {goldenInkStage === "open" && (
+        <div className="mx-auto max-w-6xl px-4 pt-14 sm:pt-20">
+          <GoldenInkCta />
+        </div>
+      )}
 
       <Section id="programs" eyebrow="What we do" title="Programmes & activities">
         <ProgramsGrid />

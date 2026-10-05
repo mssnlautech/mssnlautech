@@ -1,0 +1,54 @@
+import Link from "next/link";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowRight01Icon, Award01Icon } from "@hugeicons/core-free-icons";
+import { HeroBackdrop } from "@/components/site/hero-backdrop";
+import { buttonVariants } from "@/components/ui/button";
+import { goldenInk, goldenInkPath, goldenInkStage } from "@/lib/content/golden-ink";
+import { cn } from "@/lib/utils";
+
+const stageLine = {
+  open: `Deadline: ${goldenInk.deadlineLabel}`,
+  judging: "Submissions are closed. Judging is under way.",
+  results: "The results are out.",
+};
+
+/** Golden Ink banner for the homepage and the Events page, linking to the full details. */
+export function GoldenInkCta({ className }: { className?: string }) {
+  return (
+    <section
+      aria-labelledby="golden-ink-heading"
+      className={cn("relative isolate overflow-hidden rounded-2xl bg-brand-deep p-8 text-white sm:p-12", className)}
+    >
+      <HeroBackdrop size="card" />
+      <p className="text-sm font-medium uppercase tracking-widest text-brand-lime">Essay competition</p>
+      <h2 id="golden-ink-heading" className="mt-1 max-w-2xl font-heading text-3xl font-semibold sm:text-4xl">
+        {goldenInk.name}
+      </h2>
+      <p className="mt-4 max-w-2xl text-lg text-white/80">
+        {goldenInk.tagline} Pick one of three questions, write your best argument in 1,000 words, and win up to{" "}
+        {goldenInk.prizes[0].amount}.
+      </p>
+
+      <ul className="mt-6 flex flex-wrap gap-2">
+        {goldenInk.prizes.map((p) => (
+          <li key={p.place} className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
+            <HugeiconsIcon icon={Award01Icon} size={16} className="shrink-0 text-brand-lime" />
+            <span className="text-white/75">{p.place}</span>
+            <span className="font-semibold">{p.amount}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Link
+          href={goldenInkPath}
+          className={cn(buttonVariants({ size: "lg" }), "h-11 bg-brand-lime px-6 text-base text-brand-deep hover:bg-brand-neon")}
+        >
+          {goldenInkStage === "results" ? "See the results" : "Details & questions"}
+          <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" />
+        </Link>
+        <p className="text-sm font-medium text-white/80">{stageLine[goldenInkStage]}</p>
+      </div>
+    </section>
+  );
+}

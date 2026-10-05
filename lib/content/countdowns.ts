@@ -20,6 +20,13 @@ export const countdowns: Countdown[] = [
     todayMessage: "Resumption is today. Welcome back to campus!",
     link: { href: "/events", label: "See events" },
   },
+  {
+    id: "golden-ink-deadline-2026",
+    title: "Golden Ink essay deadline",
+    target: "2026-12-31T23:59:00+01:00", // matches goldenInk.deadline in lib/content/golden-ink.ts
+    todayMessage: "Golden Ink submissions have closed. Judging is under way.",
+    link: { href: "/events/golden-ink", label: "See details" },
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
