@@ -1,4 +1,4 @@
-import { eventCategories, events, getEvent } from "@/lib/content/events";
+import { eventCategories, eventPages, getEvent } from "@/lib/content/events";
 import { formatEventWhen } from "@/lib/format";
 import { ogSize, renderOgImage } from "@/lib/og";
 
@@ -7,7 +7,7 @@ export const size = ogSize;
 export const contentType = "image/png";
 
 export function generateStaticParams() {
-  return events.map((e) => ({ slug: e.slug }));
+  return eventPages.map((e) => ({ slug: e.slug }));
 }
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {

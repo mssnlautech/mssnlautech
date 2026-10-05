@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Location01Icon, RepeatIcon, Ticket01Icon } from "@hugeicons/core-free-icons";
+import { ArrowUpRight01Icon, Location01Icon, RepeatIcon, Ticket01Icon } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { eventCategories, type MssnEvent, type WeeklyProgramme } from "@/lib/content/events";
@@ -29,14 +29,27 @@ export function EventCard({ event, past = false }: { event: MssnEvent; past?: bo
           {event.requiresRegistration && !past && (
             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <HugeiconsIcon icon={Ticket01Icon} size={14} />
-              Registration required
+              {event.externalUrl ? "Tickets on the event site" : "Registration required"}
             </span>
           )}
         </div>
         <h3 className="mt-2 font-heading text-lg font-semibold leading-snug text-primary">
-          <Link href={`/events/${event.slug}`} className="after:absolute after:inset-0 hover:underline">
-            {event.title}
-          </Link>
+          {event.externalUrl ? (
+            <a
+              href={event.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 after:absolute after:inset-0 hover:underline"
+            >
+              {event.title}
+              <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} className="shrink-0" />
+              <span className="sr-only">(opens the event&apos;s website in a new tab)</span>
+            </a>
+          ) : (
+            <Link href={`/events/${event.slug}`} className="after:absolute after:inset-0 hover:underline">
+              {event.title}
+            </Link>
+          )}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">{formatEventWhen(event.startsAt, event.endsAt)}</p>
         <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">

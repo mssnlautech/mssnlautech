@@ -5,12 +5,12 @@ import { Calendar03Icon, Location01Icon, Tag01Icon, Ticket01Icon } from "@hugeic
 import { PageHero } from "@/components/site/page-hero";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { JsonLd, organization } from "@/components/site/json-ld";
-import { eventCategories, events, getEvent } from "@/lib/content/events";
+import { eventCategories, eventPages, getEvent } from "@/lib/content/events";
 import { formatEventWhen } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
 
 export function generateStaticParams() {
-  return events.map((e) => ({ slug: e.slug }));
+  return eventPages.map((e) => ({ slug: e.slug }));
 }
 
 export const dynamicParams = false;

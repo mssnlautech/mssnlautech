@@ -7,6 +7,7 @@ export const eventCategories = {
   sports: "Sports",
   "jihad-week": "Jihad Week",
   lecture: "Lectures",
+  summit: "Summits & Conferences",
 } as const;
 
 export type EventCategory = keyof typeof eventCategories;
@@ -21,6 +22,8 @@ export type MssnEvent = {
   summary: string;
   details?: string[];
   requiresRegistration?: boolean;
+  /** Set for events with their own website: the card links there and no page is built here. */
+  externalUrl?: string;
 };
 
 /** A programme that runs every week, so it has a day and time instead of a date. */
@@ -58,10 +61,27 @@ export function weeklyProgrammesIn(category?: EventCategory) {
   return category ? weeklyProgrammes.filter((p) => p.category === category) : weeklyProgrammes;
 }
 
-export const events: MssnEvent[] = [];
+export const events: MssnEvent[] = [
+  {
+    slug: "muslim-innovators-summit-2027",
+    title: "Muslim Innovators Summit (MIS 1.0)",
+    category: "summit",
+    // PLACEHOLDER date and times: event.mssnlautech.org still shows 21 March 2026. Confirm with the MIS team.
+    startsAt: "2027-03-20T09:00:00+01:00",
+    endsAt: "2027-03-20T18:00:00+01:00",
+    venue: "Ogbomoso (exact venue shared with ticket holders)",
+    summary:
+      "The founding edition of the Muslim Innovators Summit: a day of talks, panels and a buildathon for Muslim founders, engineers and builders in tech. 150 seats, one room.",
+    requiresRegistration: true,
+    externalUrl: "https://event.mssnlautech.org",
+  },
+];
+
+/** Events that get their own page under /events (the rest link to their own websites). */
+export const eventPages = events.filter((e) => !e.externalUrl);
 
 export function getEvent(slug: string) {
-  return events.find((e) => e.slug === slug) ?? null;
+  return eventPages.find((e) => e.slug === slug) ?? null;
 }
 
 export function sortedEvents(category?: EventCategory) {

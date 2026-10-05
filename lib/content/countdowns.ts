@@ -27,6 +27,13 @@ export const countdowns: Countdown[] = [
     todayMessage: "Golden Ink submissions have closed. Judging is under way.",
     link: { href: "/events/golden-ink", label: "See details" },
   },
+  {
+    id: "mis-1-2027",
+    title: "Muslim Innovators Summit",
+    target: "2027-03-20T09:00:00+01:00", // PLACEHOLDER: keep in step with the MIS entry in lib/content/events.ts
+    todayMessage: "The Muslim Innovators Summit is today. See you in Ogbomoso!",
+    link: { href: "https://event.mssnlautech.org", label: "Get tickets" },
+  },
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
