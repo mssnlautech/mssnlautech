@@ -1,0 +1,87 @@
+import { sql } from "drizzle-orm";
+import { check, date, index, integer, pgEnum, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { pk, randomCode, timestamps } from "./_shared";
+
+export const goldenInkSubmissionStatusEnum = pgEnum("golden_ink_submission_status", [
+  "pending_upload",
+  "received",
+  "rejected",
+  "reviewed",
+]);
+export const goldenInkFileKindEnum = pgEnum("golden_ink_file_kind", ["essay", "first_draft"]);
+export const goldenInkCertificateStatusEnum = pgEnum("golden_ink_certificate_status", [
+  "participant",
+  "first_place",
+  "second_place",
+  "third_place",
+]);
+
+/** One entry per person. File bytes live in object storage; only metadata is stored here. */
+export const goldenInkSubmissions = pgTable(
+  "golden_ink_submissions",
+  {
+    id: pk(),
+    name: text("name").notNull(),
+    /** Stored lower-case (checked), so the unique index is case-insensitive. Normalise before insert and lookup. */
+    email: text("email").notNull(),
+    title: text("title").notNull(),
+    status: goldenInkSubmissionStatusEnum("status").notNull().default("pending_upload"),
+    ...timestamps,
+  },
+  (t) => [
+    unique("golden_ink_submissions_email_key").on(t.email),
+    index("golden_ink_submissions_status_idx").on(t.status),
+    check("golden_ink_submissions_email_format", sql`${t.email} = lower(${t.email}) and ${t.email} ~ '^[^[:space:]@]+@[^[:space:]@]+$' and char_length(${t.email}) <= 254`),
+    check("golden_ink_submissions_name_length", sql`char_length(${t.name}) between 2 and 120`),
+    check("golden_ink_submissions_title_length", sql`char_length(${t.title}) between 1 and 200`),
+  ],
+);
+
+/**
+ * The rules ask for the final essay and the first draft, so a submission has up to two
+ * files. Metadata only; the object key points into storage.
+ */
+export const goldenInkFiles = pgTable(
+  "golden_ink_files",
+  {
+    id: pk(),
+    submissionId: uuid("submission_id").notNull().references(() => goldenInkSubmissions.id, { onDelete: "cascade" }),
+    kind: goldenInkFileKindEnum("kind").notNull(),
+    objectKey: text("object_key").notNull(),
+    originalFilename: text("original_filename").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    contentType: text("content_type").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    // submission_id leads, so it also serves the FK.
+    unique("golden_ink_files_submission_kind_key").on(t.submissionId, t.kind),
+    unique("golden_ink_files_object_key_key").on(t.objectKey),
+    // Ceiling is a sanity bound; the upload route enforces the real, lower limit.
+    check("golden_ink_files_size_range", sql`${t.sizeBytes} between 1 and 26214400`),
+    check("golden_ink_files_filename_length", sql`char_length(${t.originalFilename}) between 1 and 255`),
+    check("golden_ink_files_object_key_length", sql`char_length(${t.objectKey}) between 1 and 512`),
+    check("golden_ink_files_content_type_length", sql`char_length(${t.contentType}) between 1 and 127`),
+  ],
+);
+
+/** Public verification. Only name, status and issued date are ever shown. */
+export const goldenInkCertificates = pgTable(
+  "golden_ink_certificates",
+  {
+    id: pk(),
+    /** Printed on the certificate and in its QR code. Random, upper-case: normalise input with upper() before lookup. */
+    verificationCode: text("verification_code").notNull().default(randomCode("GI-", 12)),
+    submissionId: uuid("submission_id").references(() => goldenInkSubmissions.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    status: goldenInkCertificateStatusEnum("status").notNull().default("participant"),
+    issuedOn: date("issued_on").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique("golden_ink_certificates_code_key").on(t.verificationCode),
+    unique("golden_ink_certificates_submission_key").on(t.submissionId),
+    check("golden_ink_certificates_code_format", sql`${t.verificationCode} = upper(${t.verificationCode}) and char_length(${t.verificationCode}) >= 12`),
+    check("golden_ink_certificates_name_length", sql`char_length(${t.name}) between 2 and 120`),
+  ],
+);

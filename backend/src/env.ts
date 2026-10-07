@@ -1,0 +1,104 @@
+import { z } from "zod";
+
+// Validated once at boot. Failure messages name the variable and the rule, never the value.
+
+function isPostgresUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "postgres:" || url.protocol === "postgresql:") && url.hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
+const hostOf = (value: string) => {
+  try {
+    return new URL(value).hostname;
+  } catch {
+    return "";
+  }
+};
+const isNeon = (value: string) => hostOf(value).endsWith(".neon.tech");
+const isPooler = (value: string) => hostOf(value).includes("-pooler");
+
+const postgresUrl = z.string().refine(isPostgresUrl, "must be a postgres:// or postgresql:// connection string");
+
+/** A browser origin: scheme + host (+ port), no path, no wildcard. */
+function isOrigin(value: string) {
+  if (value.includes("*")) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && url.origin === value;
+  } catch {
+    return false;
+  }
+}
+
+/** TRUST_PROXY: "false", a hop count ("3"), or a comma-separated list of proxy IPs/CIDRs. Never plain "true". */
+function parseTrustProxy(value: string): boolean | number | string[] {
+  const v = value.trim().toLowerCase();
+  if (v === "false" || v === "0" || v === "") return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  return value.split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+const runtimeEnvSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    HOST: z.string().min(1).default("0.0.0.0"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(10000),
+    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+    /** Pooled connection string (Neon host contains "-pooler"). */
+    DATABASE_URL: postgresUrl,
+    /** Exact browser origins allowed to call the API cross-origin, comma separated. Empty = same-origin only. */
+    CORS_ALLOWED_ORIGINS: z
+      .string()
+      .default("")
+      .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+    /** How many proxy hops to trust for the client IP. Must be set explicitly in production. */
+    TRUST_PROXY: z.string().optional(),
+    /** Signs cookies when signed cookies are used. At least 32 characters. */
+    COOKIE_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (isNeon(env.DATABASE_URL) && !isPooler(env.DATABASE_URL)) {
+      ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "must be the pooled Neon URL (host contains -pooler)" });
+    }
+    for (const origin of env.CORS_ALLOWED_ORIGINS) {
+      if (!isOrigin(origin)) {
+        ctx.addIssue({ code: "custom", path: ["CORS_ALLOWED_ORIGINS"], message: "every entry must be an exact origin like https://example.org (no wildcard, no path)" });
+        break;
+      }
+      if (env.NODE_ENV === "production" && !origin.startsWith("https://")) {
+        ctx.addIssue({ code: "custom", path: ["CORS_ALLOWED_ORIGINS"], message: "must be https in production" });
+        break;
+      }
+    }
+    if (env.NODE_ENV === "production" && env.TRUST_PROXY === undefined) {
+      ctx.addIssue({ code: "custom", path: ["TRUST_PROXY"], message: "must be set explicitly in production (see backend/README.md)" });
+    }
+  })
+  .transform((env) => ({ ...env, TRUST_PROXY: parseTrustProxy(env.TRUST_PROXY ?? "false") }));
+
+/** What drizzle-kit needs. The direct connection, used for migrations only, never by the running app. */
+export const migrationEnvSchema = z.object({
+  DATABASE_URL_UNPOOLED: postgresUrl.refine(
+    (value) => !isNeon(value) || !isPooler(value),
+    "must be the direct (unpooled) Neon URL, without -pooler in the host",
+  ),
+});
+
+export function parseEnv<T extends z.ZodType>(schema: T, source: Record<string, string | undefined>): z.output<T> {
+  const result = schema.safeParse(source);
+  if (result.success) return result.data;
+  const lines = result.error.issues.map((i) => ` - ${i.path.join(".") || "(root)"}: ${i.message}`);
+  throw new Error(
+    `Invalid environment configuration:\n${lines.join("\n")}\nSet these in backend/.env.local (see .env.example). Values are never printed.`,
+  );
+}
+
+export type Env = z.output<typeof runtimeEnvSchema>;
+
+export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
+  return parseEnv(runtimeEnvSchema, source);
+}
