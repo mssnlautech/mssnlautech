@@ -59,6 +59,21 @@ const runtimeEnvSchema = z
     TRUST_PROXY: z.string().optional(),
     /** Signs cookies when signed cookies are used. At least 32 characters. */
     COOKIE_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+
+    /** Signs and encrypts auth tokens and cookies. Random, at least 32 characters. */
+    BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+    /** Public origin of the site as the browser sees it (the Next app). Used for auth base URL and email links. */
+    APP_URL: z.string().refine(isOrigin, "must be an exact origin like https://example.org (no path)"),
+    /** Origins allowed to make state-changing requests (CSRF check). Must include APP_URL. */
+    TRUSTED_ORIGINS: z.string().transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+    /** Cloudflare Turnstile secret key, verified server-side on sign-up and password reset. */
+    TURNSTILE_SECRET_KEY: z.string().min(1, "is required"),
+    /** Brevo transactional email API key. */
+    BREVO_API_KEY: z.string().min(1, "is required"),
+    MAIL_FROM_ADDRESS: z.email("must be an email address"),
+    MAIL_FROM_NAME: z.string().trim().min(1, "is required").max(100),
+    /** HMAC key for hashing client IPs in the audit log and rate-limit keys. At least 32 characters. */
+    AUDIT_HMAC_SECRET: z.string().min(32, "must be at least 32 characters"),
   })
   .superRefine((env, ctx) => {
     if (isNeon(env.DATABASE_URL) && !isPooler(env.DATABASE_URL)) {
@@ -73,6 +88,30 @@ const runtimeEnvSchema = z
         ctx.addIssue({ code: "custom", path: ["CORS_ALLOWED_ORIGINS"], message: "must be https in production" });
         break;
       }
+    }
+    if (env.TRUSTED_ORIGINS.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["TRUSTED_ORIGINS"], message: "must list at least one origin" });
+    }
+    for (const origin of env.TRUSTED_ORIGINS) {
+      if (!isOrigin(origin)) {
+        ctx.addIssue({ code: "custom", path: ["TRUSTED_ORIGINS"], message: "every entry must be an exact origin like https://example.org (no wildcard, no path)" });
+        break;
+      }
+      if (env.NODE_ENV === "production" && !origin.startsWith("https://")) {
+        ctx.addIssue({ code: "custom", path: ["TRUSTED_ORIGINS"], message: "must be https in production" });
+        break;
+      }
+    }
+    if (isOrigin(env.APP_URL)) {
+      if (!env.TRUSTED_ORIGINS.includes(env.APP_URL)) {
+        ctx.addIssue({ code: "custom", path: ["TRUSTED_ORIGINS"], message: "must include APP_URL" });
+      }
+      if (env.NODE_ENV === "production" && !env.APP_URL.startsWith("https://")) {
+        ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "must be https in production" });
+      }
+    }
+    if (env.BETTER_AUTH_SECRET === env.AUDIT_HMAC_SECRET) {
+      ctx.addIssue({ code: "custom", path: ["AUDIT_HMAC_SECRET"], message: "must differ from BETTER_AUTH_SECRET" });
     }
     if (env.NODE_ENV === "production" && env.TRUST_PROXY === undefined) {
       ctx.addIssue({ code: "custom", path: ["TRUST_PROXY"], message: "must be set explicitly in production (see backend/README.md)" });
