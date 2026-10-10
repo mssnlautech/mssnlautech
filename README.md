@@ -31,6 +31,14 @@ Environment variable names (set values in the Render dashboard, never in the rep
 - `CORS_ALLOWED_ORIGINS`
 - `TRUST_PROXY`
 - `COOKIE_SECRET` (optional until signed cookies are used)
+- `BETTER_AUTH_SECRET`
+- `AUDIT_HMAC_SECRET`
+- `APP_URL`
+- `TRUSTED_ORIGINS`
+- `TURNSTILE_SECRET_KEY`
+- `BREVO_API_KEY`
+- `MAIL_FROM_ADDRESS`
+- `MAIL_FROM_NAME`
 - `LOG_LEVEL` (optional)
 
 `PORT` is provided by Render.
@@ -48,6 +56,8 @@ Environment variable names:
 - `BREVO_API_KEY`
 - `BREVO_LIST_ID`
 - `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`
+- `BACKEND_INTERNAL_URL` (for the `/api/*` rewrite; needed once the frontend is wired to the backend, set at build time)
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (for the sign-up and reset forms; same timing)
 
 `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` is read at build time and baked into the output. Changing it in the dashboard has no effect until the frontend is rebuilt and redeployed.
 
