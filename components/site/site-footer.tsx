@@ -16,7 +16,7 @@ import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { NewsletterSignup } from "@/components/site/newsletter-signup";
 import { contact, mainNav, socials, supportNav } from "@/lib/site";
 
-const socialIcons: Record<(typeof socials)[number]["network"], { icon: IconSvgElement; label: string }> = {
+export const socialIcons: Record<(typeof socials)[number]["network"], { icon: IconSvgElement; label: string }> = {
   instagram: { icon: InstagramIcon, label: "Instagram" },
   facebook: { icon: Facebook01Icon, label: "Facebook" },
   x: { icon: NewTwitterIcon, label: "X (Twitter)" },
