@@ -8,7 +8,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { directorateIcons } from "@/lib/content/directorate-icons";
 import { directorates, getDirectorate } from "@/lib/content/directorates";
-import { executiveGroups } from "@/lib/content/executives";
+import { displayName, executiveGroups } from "@/lib/content/executives";
 
 export function generateStaticParams() {
   return directorates.map((d) => ({ slug: d.slug }));
@@ -77,7 +77,7 @@ export default async function DirectoratePage({ params }: PageProps<"/directorat
                       <HugeiconsIcon icon={UserIcon} size={18} />
                     </span>
                     <div>
-                      <p className="font-medium">{m.name ?? "To be announced"}</p>
+                      <p className="font-medium">{displayName(m) ?? "To be announced"}</p>
                       <p className="text-sm text-muted-foreground">{m.office}</p>
                     </div>
                   </div>

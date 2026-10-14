@@ -19,6 +19,17 @@ export type Executive = {
   gender?: "brother" | "sister";
 };
 
+/**
+ * The name as shown on the site, with "Bro." or "Sis." in front. The title comes from `gender`,
+ * so names above are stored plain and the two can never disagree. Use this wherever a name is shown.
+ */
+export function displayName(member: Executive) {
+  if (!member.name) return undefined;
+  if (member.gender === "sister") return `Sis. ${member.name}`;
+  if (member.gender === "brother") return `Bro. ${member.name}`;
+  return member.name;
+}
+
 export type ExecutiveGroup = {
   id: "central" | "faculty" | "departmental";
   title: string;
@@ -57,8 +68,8 @@ export const executiveGroups: ExecutiveGroup[] = [
       { office: "AMO II", name: "Akinboro Ridwan", department: "EEE", level: "400", phone: "08112951407", gender: "brother" },
       { office: "Ameerah", name: "Haadi Aishah O.", department: "CPE", level: "500", phone: "09135824838", directorate: "sisters-circle", gender: "sister" },
       { office: "Naib Ameerah", name: "Adewusi Khodeejah O.", department: "BCH", level: "500", phone: "09049237021", directorate: "sisters-circle", gender: "sister" },
-      // TODO: the flyer prints this number as "0810431", which is incomplete. Add it once confirmed.
-      { office: "Secretary, Sisters' Circle", name: "Akolawole Semiat", department: "FDE", level: "400", directorate: "sisters-circle", gender: "sister" },
+      // TODO: add the Secretary's phone number once it is supplied.
+      { office: "Secretary, Sisters' Circle", name: "Yusuf Waliyyah Opeyemi", department: "PSG", level: "500", directorate: "sisters-circle", gender: "sister" },
       { office: "PRO I (Female)", name: "Abdulmajeed Nafeesah", department: "PSG", level: "500", phone: "08109886381", directorate: "pr", gender: "sister" },
       { office: "PRO II (Female)", name: "Ibrahim Hiqmah B.", department: "ACC", level: "200", phone: "08055972308", directorate: "pr", gender: "sister" },
       { office: "Treasurer", name: "Abdulrahman Nafeesah", department: "NUD", level: "400", phone: "08163127425", gender: "sister" },

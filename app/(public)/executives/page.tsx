@@ -7,7 +7,7 @@ import { MobileCarousel } from "@/components/site/mobile-carousel";
 import { PageHero } from "@/components/site/page-hero";
 import { Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
-import { executiveGroups, executivesSession, type Executive } from "@/lib/content/executives";
+import { displayName, executiveGroups, executivesSession, type Executive } from "@/lib/content/executives";
 import { contact } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
@@ -86,7 +86,7 @@ function ExecutiveCard({ member: m }: { member: Executive }) {
             m.office
           )}
         </p>
-        <p className="mt-0.5 font-heading text-lg leading-snug font-semibold text-primary">{m.name ?? "To be announced"}</p>
+        <p className="mt-0.5 font-heading text-lg leading-snug font-semibold text-primary">{displayName(m) ?? "To be announced"}</p>
         {m.department && (
           <p className="text-sm text-muted-foreground">
             {m.department}
