@@ -85,8 +85,8 @@ export const executiveGroups: ExecutiveGroup[] = [
       { office: "Treasurer I", name: "Abdulrahman Nafeesah", department: "NUD", level: "400", phone: "08163127425", gender: "sister" },
       { office: "Welfare I (Female)", name: "Salman Muiza", department: "ELS", level: "400", phone: "08052545075", directorate: "welfare", gender: "sister" },
       { office: "Welfare II (Female)", name: "Shittu Aminah", department: "ANA", level: "200", phone: "08147735511", directorate: "welfare", gender: "sister" },
-      { office: "Ex Officio (Male)", name: "Alimi Khaleef", department: "CYB", level: "500", phone: "09135479671", gender: "brother" },
-      { office: "Ex Officio (Female)", name: "Abdulateef Aasiyah", department: "FDE", level: "500", phone: "08021035267", gender: "sister" },
+      { office: "Ex Officio I (Male)", name: "Alimi Khaleef", department: "CYB", level: "500", phone: "09135479671", gender: "brother" },
+      { office: "Ex Officio I (Female)", name: "Abdulateef Aasiyah", department: "FDE", level: "500", phone: "08021035267", gender: "sister" },
     ],
   },
   {
@@ -131,8 +131,8 @@ export const executiveGroups: ExecutiveGroup[] = [
       { office: "Treasurer III", name: "Idowu Maymunah", department: "APH", level: "400", gender: "sister" },
       { office: "Welfare III (Female)", name: "Ogundimu Barakat", department: "FAQ", level: "400", phone: "09065146720", directorate: "welfare", gender: "sister" },
       { office: "Welfare IV (Female)", name: "Akande Hanat", department: "AEC", level: "300", phone: "09044015758", directorate: "welfare", gender: "sister" },
-      { office: "Ex Officio (Male)", name: "Abdullahi Musa", department: "APH", level: "500", phone: "08146361325", gender: "brother" },
-      { office: "Ex Officio (Female)", name: "Ameerah Oseni", gender: "sister" },
+      { office: "Ex Officio II (Male)", name: "Abdullahi Musa", department: "APH", level: "500", phone: "08146361325", gender: "brother" },
+      { office: "Ex Officio II (Female)", name: "Ameerah Oseni", gender: "sister" },
     ],
   },
   {
