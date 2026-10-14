@@ -8,7 +8,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { directorateIcons } from "@/lib/content/directorate-icons";
 import { directorates, getDirectorate } from "@/lib/content/directorates";
-import { displayName, executiveGroups } from "@/lib/content/executives";
+import { directorateLeads, displayName } from "@/lib/content/executives";
 
 export function generateStaticParams() {
   return directorates.map((d) => ({ slug: d.slug }));
@@ -27,7 +27,7 @@ export default async function DirectoratePage({ params }: PageProps<"/directorat
   const directorate = getDirectorate(slug);
   if (!directorate) notFound();
 
-  const leads = executiveGroups.flatMap((g) => g.members).filter((m) => m.directorate === directorate.slug);
+  const leadGroups = directorateLeads(directorate.slug);
   const others = directorates.filter((d) => d.slug !== directorate.slug);
 
   return (
@@ -65,21 +65,31 @@ export default async function DirectoratePage({ params }: PageProps<"/directorat
             <HugeiconsIcon icon={directorateIcons[directorate.icon]} size={72} strokeWidth={1.25} />
           </div>
 
-          {leads.length > 0 && (
+          {leadGroups.length > 0 && (
             <Card className="gap-3 py-5">
               <CardHeader className="px-5">
                 <CardTitle className="font-semibold text-primary">Leadership</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 px-5">
-                {leads.map((m) => (
-                  <div key={m.office} className="flex items-center gap-3">
-                    <span aria-hidden className="grid size-10 place-items-center rounded-full bg-brand-tint text-primary">
-                      <HugeiconsIcon icon={UserIcon} size={18} />
-                    </span>
-                    <div>
-                      <p className="font-medium">{displayName(m) ?? "To be announced"}</p>
-                      <p className="text-sm text-muted-foreground">{m.office}</p>
-                    </div>
+                {leadGroups.map((group) => (
+                  <div key={group.campus ?? "all"} className="space-y-3">
+                    {/* Campus headings only when the directorate has leaders on more than one campus. */}
+                    {leadGroups.length > 1 && group.campus && (
+                      <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {group.campus === "Iseyin" ? "Iseyin campus" : group.campus}
+                      </p>
+                    )}
+                    {group.members.map((m) => (
+                      <div key={m.office} className="flex items-center gap-3">
+                        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-tint text-primary">
+                          <HugeiconsIcon icon={UserIcon} size={18} />
+                        </span>
+                        <div>
+                          <p className="font-medium">{displayName(m) ?? "To be announced"}</p>
+                          <p className="text-sm text-muted-foreground">{m.office}</p>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ))}
                 <Link href="/executives" className="inline-block text-sm font-medium text-primary hover:underline">
