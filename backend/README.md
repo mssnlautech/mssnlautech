@@ -1,6 +1,6 @@
 # backend
 
-Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, and email-and-password authentication with roles. There are no business routes (dues, CBT, hostel, ...) yet. Deployed as its own Render service (settings in the [root README](../README.md)).
+Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, and the newsletter signup (Brevo double opt-in). There are no business routes (dues, CBT, hostel, ...) yet. Deployed as its own Render service (settings in the [root README](../README.md)).
 
 ## Layout
 
@@ -11,8 +11,9 @@ src/
   env.ts           zod env validation (fails fast, never prints values)
   logger.ts        pino with redaction
   auth/            Better Auth setup, registration, rate limiter, Turnstile, mailer, audit, guards
-  admin/           the one-off admin:create logic and CLI
-  routes/          health, auth (public + account), me, admin
+  admin/           the one-off admin:create and mail:test CLIs
+  newsletter/      Brevo double opt-in client
+  routes/          health, auth (public + account), me, admin, newsletter
   lib/             errors (AppError, public error mapping), cookie defaults
   domain/          rules used by validation: academics lists, passwords, email, registration
   db/
@@ -20,7 +21,7 @@ src/
     schema/        one file per domain (auth tables included)
     migrations/    generated SQL (do not edit applied ones), plus hand-written ones
     seed.ts        guarded runner; seed-data.ts holds the fake data
-docs/              auth-api.md, db-roles.md and .sql, matric-conflicts.md
+docs/              auth-api.md, newsletter-api.md, db-roles.md and .sql, matric-conflicts.md
 test/              vitest suites (run on an in-process Postgres)
 drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 ```
@@ -36,7 +37,7 @@ drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 5. `ALLOW_SEED=true npm run db:seed` loads fake data. It refuses to run if `NODE_ENV=production` or `ALLOW_SEED` is not `true`, and is safe to run twice.
 6. `npm run dev`, then `curl localhost:10000/health` and `curl localhost:10000/ready`.
 
-Scripts: `dev`, `build`, `start` (runs `dist/`), `lint`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:studio`, `db:seed`, `admin:create`.
+Scripts: `dev`, `build`, `start` (runs `dist/`), `lint`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:studio`, `db:seed`, `admin:create`, `mail:test`.
 
 Migration `0003` adds a foreign key from `members.user_id` to the new auth `user` table. It fails if `members` already holds rows whose `user_id` is not a real auth user, which is exactly what the earlier dev seed created (`seed-user-aisha`, `seed-user-yusuf`). If you seeded your Neon dev branch, clear it first (dev branches only): `truncate members cascade;` in the SQL editor, then migrate and re-seed. The migrations run in one transaction, so a failure leaves the database unchanged.
 
@@ -105,9 +106,15 @@ How it is built:
 - **Timing.** Better Auth already hashes a dummy password for unknown sign-in addresses and holds "resend confirmation" to 500 ms. Its reset request skips a database write for unknown addresses, and sign-up work differs by outcome, so sign-up, reset request and resend are all held to a minimum of 600 ms (`responseFloorMs`). That blunts timing attacks; it does not make a determined, well-instrumented attacker impossible.
 - **A side channel that remains.** The web responses never differ, but the email does. Someone registering with an address they control can tell from what they receive that the registration was refused. The refusal email does not say why, so a taken matric number is not distinguishable from other failures on the web page, but anyone who gets the refusal email learns that the number is already registered. Turnstile and the rate limits make mass probing expensive. A correct-password sign-in on an unconfirmed account answers `403 email_not_verified`, which only tells the password holder something they could find out anyway.
 
+## Newsletter
+
+`POST /api/newsletter/subscribe` starts a Brevo double opt-in: Brevo emails a confirmation link and adds the address to the list only once it is clicked. It sits behind the same Origin check, Turnstile verification (fail closed) and Postgres-backed limiter as the auth routes. A honeypot field, an identical answer for every address, and silent per-email limits (1 email an hour, 3 a day) keep it from revealing who is subscribed or being used to flood someone's inbox. Contract, Brevo setup and the frontend migration: [docs/newsletter-api.md](docs/newsletter-api.md).
+
+`npm run mail:test -- <address> --confirm` sends the real verification email to one address to check inbox placement. It prints only the HTTP status and Brevo's message id.
+
 ## Tests
 
-`npm test` runs vitest on an in-process Postgres (PGlite) with every real migration applied, so no test can reach Neon. The setup removes `DATABASE_URL` and `DATABASE_URL_UNPOOLED` from the environment, and the app under test is handed its database directly. The suites cover sign-up and sign-in, enumeration, Turnstile, disposable domains, CSRF, rate limits, roles, verification status, session revocation, the audit trail, the database-roles SQL, and the env and logging rules. They are slowish: each app boots a fresh database and hashes real passwords.
+`npm test` runs vitest on an in-process Postgres (PGlite) with every real migration applied, so no test can reach Neon. The setup removes `DATABASE_URL` and `DATABASE_URL_UNPOOLED` from the environment, and the app under test is handed its database directly. The suites cover sign-up and sign-in, enumeration, Turnstile, disposable domains, CSRF, rate limits, roles, verification status, session revocation, the audit trail, the newsletter signup (against a mocked Brevo), the database-roles SQL, and the env and logging rules. They are slowish: each app boots a fresh database and hashes real passwords.
 
 ## Schema decisions
 
