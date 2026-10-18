@@ -91,6 +91,9 @@ describe("environment validation", () => {
     BREVO_API_KEY: "k",
     MAIL_FROM_ADDRESS: "a@example.org",
     MAIL_FROM_NAME: "Name",
+    BREVO_LIST_ID: "5",
+    BREVO_DOI_TEMPLATE_ID: "1",
+    NEWSLETTER_CONFIRM_REDIRECT_URL: "http://localhost:3000/newsletter/confirmed",
   });
 
   it("accepts a complete configuration", () => {
@@ -119,7 +122,7 @@ describe("environment validation", () => {
   });
 
   it("requires each new variable", () => {
-    for (const name of ["BETTER_AUTH_SECRET", "APP_URL", "TRUSTED_ORIGINS", "TURNSTILE_SECRET_KEY", "BREVO_API_KEY", "MAIL_FROM_ADDRESS", "MAIL_FROM_NAME", "AUDIT_HMAC_SECRET"]) {
+    for (const name of ["BETTER_AUTH_SECRET", "APP_URL", "TRUSTED_ORIGINS", "TURNSTILE_SECRET_KEY", "BREVO_API_KEY", "MAIL_FROM_ADDRESS", "MAIL_FROM_NAME", "AUDIT_HMAC_SECRET", "BREVO_LIST_ID", "BREVO_DOI_TEMPLATE_ID", "NEWSLETTER_CONFIRM_REDIRECT_URL"]) {
       const env: Record<string, string | undefined> = good();
       delete env[name];
       expect(() => loadEnv(env), name).toThrow(name);
@@ -135,11 +138,57 @@ describe("environment validation", () => {
     const prod = { ...good(), NODE_ENV: "production" };
     expect(() => loadEnv(prod)).toThrow(/https|TRUST_PROXY/);
     expect(() =>
-      loadEnv({ ...prod, APP_URL: "https://example.org", TRUSTED_ORIGINS: "https://example.org", TRUST_PROXY: "1" }),
+      loadEnv({
+        ...prod,
+        APP_URL: "https://example.org",
+        TRUSTED_ORIGINS: "https://example.org",
+        TRUST_PROXY: "1",
+        NEWSLETTER_CONFIRM_REDIRECT_URL: "https://example.org/newsletter/confirmed",
+      }),
     ).not.toThrow();
     expect(() =>
       loadEnv({ ...prod, APP_URL: "https://example.org", TRUSTED_ORIGINS: "https://example.org,http://localhost:3000", TRUST_PROXY: "1" }),
     ).toThrow(/https/);
+  });
+
+  it("checks the newsletter settings without echoing them", () => {
+    for (const [name, value] of [
+      ["BREVO_LIST_ID", "abc-LISTVALUE"],
+      ["BREVO_LIST_ID", "0"],
+      ["BREVO_LIST_ID", "5.5"],
+      ["BREVO_DOI_TEMPLATE_ID", "1e3"],
+      ["BREVO_DOI_TEMPLATE_ID", ""],
+      ["NEWSLETTER_CONFIRM_REDIRECT_URL", "not a url REDIRECTVALUE"],
+      ["NEWSLETTER_CONFIRM_REDIRECT_URL", "https://elsewhere.example/REDIRECTVALUE"],
+      ["NEWSLETTER_CONFIRM_REDIRECT_URL", "javascript:alert(1)"],
+      ["MAIL_REPLY_TO_ADDRESS", "not-an-address-REPLYVALUE"],
+    ] as const) {
+      let message = "";
+      try {
+        loadEnv({ ...good(), [name]: value });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message, `${name}=${value}`).toContain(name);
+      for (const v of ["LISTVALUE", "REDIRECTVALUE", "REPLYVALUE", "elsewhere.example"]) expect(message).not.toContain(v);
+    }
+    const env = loadEnv({ ...good(), MAIL_REPLY_TO_ADDRESS: "" });
+    expect(env.MAIL_REPLY_TO_ADDRESS).toBeUndefined();
+    expect(env.BREVO_LIST_ID).toBe(5);
+    expect(loadEnv({ ...good(), MAIL_REPLY_TO_ADDRESS: "help@example.org" }).MAIL_REPLY_TO_ADDRESS).toBe("help@example.org");
+  });
+
+  it("requires the newsletter redirect to be https in production", () => {
+    const prod = {
+      ...good(),
+      NODE_ENV: "production",
+      APP_URL: "https://example.org",
+      TRUSTED_ORIGINS: "https://example.org",
+      TRUST_PROXY: "1",
+    };
+    expect(() => loadEnv({ ...prod, NEWSLETTER_CONFIRM_REDIRECT_URL: "http://example.org/newsletter/confirmed" })).toThrow(
+      /NEWSLETTER_CONFIRM_REDIRECT_URL/,
+    );
   });
 });
 

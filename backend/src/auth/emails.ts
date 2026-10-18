@@ -11,7 +11,10 @@ function layout(heading: string, paragraphs: string[], action?: { label: string;
     ? `<p style="margin:24px 0"><a href="${escapeHtml(action.url)}" style="background:#0d5239;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block">${escapeHtml(action.label)}</a></p>` +
       `<p style="margin:0 0 16px;color:#555;font-size:13px">If the button does not work, copy this link into your browser:<br>${escapeHtml(action.url)}</p>`
     : "";
-  return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111"><h2 style="margin:0 0 16px">${escapeHtml(heading)}</h2>${body}${button}<p style="margin:24px 0 0;color:#555;font-size:13px">MSSN LAUTECH</p></div>`;
+  // A complete document with a charset: bare fragments are rendered inconsistently and score worse
+  // with spam filters. No images, no external resources, and the only links are to APP_URL.
+  const content = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111"><h2 style="margin:0 0 16px">${escapeHtml(heading)}</h2>${body}${button}<p style="margin:24px 0 0;color:#555;font-size:13px">MSSN LAUTECH</p></div>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(heading)}</title></head><body style="margin:0;padding:24px;background:#ffffff">${content}</body></html>`;
 }
 
 const firstName = (fullName: string) => fullName.trim().split(/\s+/)[0] || "there";

@@ -176,7 +176,13 @@ describe("session cookie", () => {
 
   it("is Secure with the __Host- prefix in production", async () => {
     const prod = await makeApp({
-      env: { NODE_ENV: "production", APP_URL: "https://mssnlautech.org", TRUSTED_ORIGINS: "https://mssnlautech.org", TRUST_PROXY: "1" },
+      env: {
+        NODE_ENV: "production",
+        APP_URL: "https://mssnlautech.org",
+        TRUSTED_ORIGINS: "https://mssnlautech.org",
+        TRUST_PROXY: "1",
+        NEWSLETTER_CONFIRM_REDIRECT_URL: "https://mssnlautech.org/newsletter/confirmed",
+      },
     });
     try {
       const body = registerBody();

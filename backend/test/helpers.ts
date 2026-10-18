@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import type { Logger } from "pino";
 import { vi } from "vitest";
 import { buildApp } from "../src/app";
 import type { Mail, Mailer } from "../src/auth/mailer";
@@ -36,6 +37,9 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     BREVO_API_KEY: "test-brevo-key",
     MAIL_FROM_ADDRESS: "noreply@example.org",
     MAIL_FROM_NAME: "MSSN LAUTECH",
+    BREVO_LIST_ID: "5",
+    BREVO_DOI_TEMPLATE_ID: "1",
+    NEWSLETTER_CONFIRM_REDIRECT_URL: `${ORIGIN}/newsletter/confirmed`,
     TRUST_PROXY: "1",
     LOG_LEVEL: "silent",
     ...overrides,
@@ -55,8 +59,11 @@ export type TestApp = {
 /**
  * Builds the real app on a PGlite database. Email goes to the `sent` list. Turnstile accepts
  * only GOOD_CAPTCHA. Pass `db` to reuse a database (e.g. to prove limits survive a restart).
+ * Brevo newsletter calls go to `brevoFetch`, which by default answers 201 without leaving the process.
  */
-export async function makeApp(opts: { db?: Database; env?: Record<string, string>; floorMs?: number } = {}): Promise<TestApp> {
+export async function makeApp(
+  opts: { db?: Database; env?: Record<string, string>; floorMs?: number; log?: Logger; brevoFetch?: typeof fetch } = {},
+): Promise<TestApp> {
   const created = opts.db ? null : await createTestDb();
   const db = opts.db ?? created!.db;
   const sent: Mail[] = [];
@@ -68,7 +75,7 @@ export async function makeApp(opts: { db?: Database; env?: Record<string, string
   const env = testEnv(opts.env);
   const app = await buildApp({
     env,
-    log: createLogger("silent"),
+    log: opts.log ?? createLogger("silent"),
     db,
     close: async () => {
       await created?.client.close();
@@ -78,6 +85,7 @@ export async function makeApp(opts: { db?: Database; env?: Record<string, string
       if (token !== GOOD_CAPTCHA) throw new AppError(400, "captcha_failed", "Verification failed. Please try again.");
     },
     responseFloorMs: opts.floorMs ?? 0,
+    brevoFetch: opts.brevoFetch ?? (async () => new Response("{}", { status: 201 })),
   });
   await app.ready();
   return {

@@ -14,10 +14,12 @@ import { createTurnstileVerifier, type TurnstileVerifier } from "./auth/turnstil
 import type { Database } from "./db";
 import type { Env } from "./env";
 import { toPublicError } from "./lib/errors";
+import { createDoiClient } from "./newsletter/brevo";
 import { adminRoutes } from "./routes/admin";
 import { accountRoutes, publicAuthRoutes, type AuthRouteDeps } from "./routes/auth";
 import { healthRoutes } from "./routes/health";
 import { meRoutes } from "./routes/me";
+import { newsletterRoutes } from "./routes/newsletter";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -41,9 +43,11 @@ type Deps = {
   mailer?: Mailer;
   verifyTurnstile?: TurnstileVerifier;
   responseFloorMs?: number;
+  /** Stands in for fetch in the newsletter's Brevo calls (tests only). */
+  brevoFetch?: typeof fetch;
 };
 
-export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs }: Deps) {
+export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs, brevoFetch }: Deps) {
   const app = Fastify({
     loggerInstance: log,
     // Express-style "trust proxy": how many hops to believe in X-Forwarded-For. See backend/README.md.
@@ -64,7 +68,12 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
   const background = new Background(log);
   const theMailer =
     mailer ??
-    createBrevoMailer({ apiKey: env.BREVO_API_KEY, fromAddress: env.MAIL_FROM_ADDRESS, fromName: env.MAIL_FROM_NAME });
+    createBrevoMailer({
+      apiKey: env.BREVO_API_KEY,
+      fromAddress: env.MAIL_FROM_ADDRESS,
+      fromName: env.MAIL_FROM_NAME,
+      replyTo: env.MAIL_REPLY_TO_ADDRESS,
+    });
   const auth = createAuth({ env, db, mailer: theMailer, background, log });
 
   app.decorate("config", env);
@@ -137,9 +146,26 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
     responseFloorMs: responseFloorMs ?? 600,
   };
 
-  // Public: health checks and the sign-up / sign-in / verify / reset flows. Nothing else belongs here.
+  // Public: health checks, the sign-up / sign-in / verify / reset flows and the newsletter signup.
+  // Nothing else belongs here.
   await app.register(healthRoutes);
   await app.register(publicAuthRoutes(routeDeps));
+  await app.register(
+    newsletterRoutes({
+      env,
+      db,
+      verifyTurnstile: routeDeps.verifyTurnstile,
+      requestDoubleOptIn: createDoiClient({
+        apiKey: env.BREVO_API_KEY,
+        listId: env.BREVO_LIST_ID,
+        templateId: env.BREVO_DOI_TEMPLATE_ID,
+        redirectionUrl: env.NEWSLETTER_CONFIRM_REDIRECT_URL,
+        fetchImpl: brevoFetch,
+      }),
+      // Longer than the auth floor: the real path waits on Turnstile and Brevo, the others on neither.
+      responseFloorMs: responseFloorMs ?? 1_500,
+    }),
+  );
 
   // Everything else is private by default: a new route registered inside this scope needs a
   // verified, signed-in member without anyone having to remember to ask for it.

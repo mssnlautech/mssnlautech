@@ -132,7 +132,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
       await enforce([{ key: key("register:email", input.email), policy: policies.registerEmail }]);
 
       const { outcome } = await registerMember({ db, auth }, input);
-      afterRegistration({ db, auth, mailer, background, appUrl: env.APP_URL, contactEmail: env.MAIL_FROM_ADDRESS }, input, outcome);
+      afterRegistration({ db, auth, mailer, background, appUrl: env.APP_URL, contactEmail: env.MAIL_REPLY_TO_ADDRESS ?? env.MAIL_FROM_ADDRESS }, input, outcome);
 
       await padTo(startedAt, responseFloorMs);
       return reply.send({ ...OK, message: "If this email can be registered, we have sent a confirmation link to it." });

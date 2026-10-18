@@ -124,4 +124,12 @@ export const policies = {
   resendEmail: { limit: 3, windowSec: HOUR, blockBaseSec: 300, blockMaxSec: HOUR },
   tokenIp: { limit: 30, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
   changePasswordUser: { limit: 10, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  // Newsletter. Each accepted signup emails the address, so the per-email buckets are what stop
+  // the form being used to flood a stranger's inbox. A tripped email bucket blocks for the rest
+  // of its window, so the hourly one really is one send per hour, and the daily one caps a
+  // determined sender who waits out each hour.
+  newsletterIpBurst: { limit: 3, windowSec: 60, blockBaseSec: 60, blockMaxSec: 10 * 60 },
+  newsletterIp: { limit: 5, windowSec: HOUR, blockBaseSec: 5 * 60, blockMaxSec: HOUR },
+  newsletterEmail: { limit: 1, windowSec: HOUR, blockBaseSec: HOUR, blockMaxSec: HOUR },
+  newsletterEmailDay: { limit: 3, windowSec: 24 * HOUR, blockBaseSec: 24 * HOUR, blockMaxSec: 24 * HOUR },
 } satisfies Record<string, Policy>;

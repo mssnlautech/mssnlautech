@@ -23,6 +23,23 @@ const isPooler = (value: string) => hostOf(value).includes("-pooler");
 
 const postgresUrl = z.string().refine(isPostgresUrl, "must be a postgres:// or postgresql:// connection string");
 
+/** A positive whole number written as plain digits ("5", not "5.0", "0x5" or "5e0"). */
+const positiveId = z
+  .string("is required")
+  .regex(/^[1-9]\d{0,9}$/, "must be a positive whole number")
+  .transform(Number);
+
+/** Empty means unset, so `KEY=` in an env file behaves like leaving the line out. */
+const optionalEmail = z.preprocess((v) => (v === "" ? undefined : v), z.email("must be an email address").optional());
+
+function parseUrl(value: string) {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
 /** A browser origin: scheme + host (+ port), no path, no wildcard. */
 function isOrigin(value: string) {
   if (value.includes("*")) return false;
@@ -72,6 +89,14 @@ const runtimeEnvSchema = z
     BREVO_API_KEY: z.string().min(1, "is required"),
     MAIL_FROM_ADDRESS: z.email("must be an email address"),
     MAIL_FROM_NAME: z.string().trim().min(1, "is required").max(100),
+    /** Optional Reply-To on transactional mail (verification, reset), e.g. a monitored inbox. */
+    MAIL_REPLY_TO_ADDRESS: optionalEmail,
+    /** Brevo contact list newsletter subscribers are added to (Contacts → Lists). */
+    BREVO_LIST_ID: positiveId,
+    /** Brevo double opt-in template that carries the confirmation link. */
+    BREVO_DOI_TEMPLATE_ID: positiveId,
+    /** Page on our site the confirmation link lands on. Same origin as APP_URL. */
+    NEWSLETTER_CONFIRM_REDIRECT_URL: z.string("is required").min(1, "is required"),
     /** HMAC key for hashing client IPs in the audit log and rate-limit keys. At least 32 characters. */
     AUDIT_HMAC_SECRET: z.string().min(32, "must be at least 32 characters"),
   })
@@ -112,6 +137,17 @@ const runtimeEnvSchema = z
     }
     if (env.BETTER_AUTH_SECRET === env.AUDIT_HMAC_SECRET) {
       ctx.addIssue({ code: "custom", path: ["AUDIT_HMAC_SECRET"], message: "must differ from BETTER_AUTH_SECRET" });
+    }
+    const redirect = parseUrl(env.NEWSLETTER_CONFIRM_REDIRECT_URL);
+    if (!redirect || (redirect.protocol !== "https:" && redirect.protocol !== "http:") || redirect.username || redirect.password) {
+      ctx.addIssue({ code: "custom", path: ["NEWSLETTER_CONFIRM_REDIRECT_URL"], message: "must be an absolute http(s) URL" });
+    } else {
+      if (env.NODE_ENV === "production" && redirect.protocol !== "https:") {
+        ctx.addIssue({ code: "custom", path: ["NEWSLETTER_CONFIRM_REDIRECT_URL"], message: "must be https in production" });
+      }
+      if (isOrigin(env.APP_URL) && redirect.origin !== env.APP_URL) {
+        ctx.addIssue({ code: "custom", path: ["NEWSLETTER_CONFIRM_REDIRECT_URL"], message: "must be a page on APP_URL" });
+      }
     }
     if (env.NODE_ENV === "production" && env.TRUST_PROXY === undefined) {
       ctx.addIssue({ code: "custom", path: ["TRUST_PROXY"], message: "must be set explicitly in production (see backend/README.md)" });
