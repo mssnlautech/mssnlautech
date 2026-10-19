@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Call02Icon, HijabIcon, MuslimIcon } from "@hugeicons/core-free-icons";
 import { MobileCarousel } from "@/components/site/mobile-carousel";
 import { PageHero } from "@/components/site/page-hero";
 import { Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
-import { executiveGroups, executivesSession, type Executive } from "@/lib/content/executives";
+import { displayName, executiveGroups, executivesSession, toCards, type ExecutiveCardData } from "@/lib/content/executives";
 import { contact } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Executives",
-  description: `The ${executivesSession} Central Executive Council, Faculty GCs and Departmental Representatives of MSSN LAUTECH.`,
+  description: `The ${executivesSession} Central Executive Council, Iseyin Campus Executives, Faculty GCs and Departmental Representatives of MSSN LAUTECH.`,
   alternates: { canonical: "/executives" },
 };
 
@@ -26,7 +27,7 @@ export default function ExecutivesPage() {
       <PageHero
         eyebrow={`Leadership · ${executivesSession} session`}
         title="Meet the executives"
-        description="The officers serving MSSN LAUTECH this session, from the Central Executive Council to faculty and departmental representatives."
+        description="The officers serving MSSN LAUTECH this session, from the Central Executive Council and the Iseyin campus to faculty and departmental representatives."
       >
         {contact.phone && (
           <a
@@ -39,28 +40,31 @@ export default function ExecutivesPage() {
         )}
       </PageHero>
 
-      {executiveGroups.map((group) => (
-        <Section key={group.id} id={group.id} title={group.title} className="pb-0 last:pb-20">
-          <p className="-mt-4 mb-8 max-w-2xl text-muted-foreground">{group.description}</p>
-          {group.members.length === 0 ? (
-            <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
-              The list for this session will be published soon.
-            </p>
-          ) : (
-            // Swipeable on phones, advancing every few seconds; a grid from tablet up.
-            <MobileCarousel label={group.title} gridClassName="sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" autoPlayMs={4000}>
-              {group.members.map((m) => (
-                <ExecutiveCard key={m.office} member={m} />
-              ))}
-            </MobileCarousel>
-          )}
-        </Section>
-      ))}
+      {executiveGroups.map((group) => {
+        const cards = toCards(group.members);
+        return (
+          <Section key={group.id} id={group.id} title={group.title} className="pb-0 last:pb-20">
+            <p className="-mt-4 mb-8 max-w-2xl text-muted-foreground">{group.description}</p>
+            {cards.length === 0 ? (
+              <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
+                The list for this session will be published soon.
+              </p>
+            ) : (
+              // Swipeable on phones, advancing every few seconds; a grid from tablet up.
+              <MobileCarousel label={group.title} gridClassName="sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" autoPlayMs={4000}>
+                {cards.map((card) => (
+                  <ExecutiveCard key={card.key} member={card} />
+                ))}
+              </MobileCarousel>
+            )}
+          </Section>
+        );
+      })}
     </>
   );
 }
 
-function ExecutiveCard({ member: m }: { member: Executive }) {
+function ExecutiveCard({ member: m }: { member: ExecutiveCardData }) {
   return (
     <div className="flex h-full gap-4 rounded-xl bg-card p-4 shadow-xs ring-1 ring-foreground/10">
       {m.photo ? (
@@ -77,16 +81,22 @@ function ExecutiveCard({ member: m }: { member: Executive }) {
         </span>
       )}
       <div className="min-w-0 flex-1">
+        {/* A person who holds several offices lists them all, each linking to its own directorate. */}
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {m.directorate ? (
-            <Link href={`/directorate/${m.directorate}`} className="hover:text-primary hover:underline">
-              {m.office}
-            </Link>
-          ) : (
-            m.office
-          )}
+          {m.offices.map((o, i) => (
+            <Fragment key={o.office}>
+              {i > 0 && " · "}
+              {o.directorate ? (
+                <Link href={`/directorate/${o.directorate}`} className="hover:text-primary hover:underline">
+                  {o.office}
+                </Link>
+              ) : (
+                o.office
+              )}
+            </Fragment>
+          ))}
         </p>
-        <p className="mt-0.5 font-heading text-lg leading-snug font-semibold text-primary">{m.name ?? "To be announced"}</p>
+        <p className="mt-0.5 font-heading text-lg leading-snug font-semibold text-primary">{displayName(m) ?? "To be announced"}</p>
         {m.department && (
           <p className="text-sm text-muted-foreground">
             {m.department}
