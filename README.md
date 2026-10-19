@@ -39,6 +39,10 @@ Environment variable names (set values in the Render dashboard, never in the rep
 - `BREVO_API_KEY`
 - `MAIL_FROM_ADDRESS`
 - `MAIL_FROM_NAME`
+- `MAIL_REPLY_TO_ADDRESS` (optional)
+- `BREVO_LIST_ID`
+- `BREVO_DOI_TEMPLATE_ID`
+- `NEWSLETTER_CONFIRM_REDIRECT_URL`
 - `LOG_LEVEL` (optional)
 
 `PORT` is provided by Render.
