@@ -52,9 +52,23 @@ function safeCode(body: unknown) {
 }
 
 /**
- * Asks Brevo to send the double opt-in email. Never throws. Logs at most the HTTP status and
- * Brevo's error code; the request log line carries our request id. The address, the key and
- * Brevo's reply body (whose message can echo the address) are never logged.
+ * Brevo's human-readable message for a 4xx, which is what explains a refusal (for example "An
+ * active DOI template does not exist"). Anything email-shaped is masked in case it echoes the
+ * address, control characters are dropped and the length is capped.
+ */
+function safeMessage(body: unknown) {
+  const message = (body as { message?: unknown } | null)?.message;
+  if (typeof message !== "string") return undefined;
+  return message
+    .replace(/[^\s@]+@[^\s@]+/g, "[email]")
+    .replace(/\p{Cc}/gu, " ")
+    .slice(0, 200);
+}
+
+/**
+ * Asks Brevo to send the double opt-in email. Never throws. Logs at most the HTTP status,
+ * Brevo's error code and, for a 4xx, its message with any address masked; the request log line
+ * carries our request id. The address, the key and the rest of Brevo's reply are never logged.
  */
 export function createDoiClient(cfg: DoiConfig) {
   const doFetch = cfg.fetchImpl ?? fetch;
@@ -78,15 +92,17 @@ export function createDoiClient(cfg: DoiConfig) {
         return "accepted";
       }
 
-      const code = safeCode(await res.json().catch(() => null));
+      const reply = await res.json().catch(() => null);
+      const code = safeCode(reply);
+      const detail = res.status < 500 ? { message: safeMessage(reply) } : {};
       if (res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500 || CONFIG_CODES.has(code)) {
-        log.error({ provider: "brevo", status: res.status, code }, "newsletter signup failed upstream");
+        log.error({ provider: "brevo", status: res.status, code, ...detail }, "newsletter signup failed upstream");
         return "unavailable";
       }
       // Any other refusal may depend on the address (already listed, blocklisted, ...). Answering it
       // differently would tell a stranger something about that address, so it is reported as
       // accepted, and logged loudly enough to be noticed if it turns out to be ours.
-      log.error({ provider: "brevo", status: res.status, code }, "newsletter signup refused upstream");
+      log.error({ provider: "brevo", status: res.status, code, ...detail }, "newsletter signup refused upstream");
       return "accepted";
     } catch (err) {
       const reason = controller.signal.aborted ? "timeout" : "network";

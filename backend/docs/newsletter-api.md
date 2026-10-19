@@ -49,7 +49,7 @@ Standard error shape (`{ "error": { "code", "message", "issues"? }, "requestId" 
 | 400 | `validation_error` | Bad or disposable email (`issues[0].path` is `email`). | `issues[0].message` under the field. |
 | 400 | `captcha_failed` | Turnstile token missing, used or rejected. | Reset the widget, ask them to try again. |
 | 403 | `invalid_origin` | Missing or untrusted `Origin`. Means the call was not made from the browser on our site. | Generic error. |
-| 429 | `rate_limited` | Too many signups from this IP (3 a minute, 5 an hour). `Retry-After` header in seconds. | `message`. |
+| 429 | `rate_limited` | Too many signups from this IP (3 a minute, 20 an hour). `Retry-After` header in seconds. | `message`. |
 | 503 | `captcha_unavailable` | Cloudflare could not be reached. | `message`; try again shortly. |
 | 503 | `newsletter_unavailable` | Brevo is down, timed out (5 s), or refused our key or template. | `message` ("try again in a few minutes"). |
 
@@ -93,6 +93,7 @@ Done once per Brevo account. The ids below are the current ones; `.env.example` 
    - The confirm button's link must be the double opt-in tag **`{{ doubleoptin }}`**. That is Brevo's per-contact confirmation link, and without it nobody can confirm. `{{ params.DOIurl }}` is a different thing: the page the person lands on afterwards (our `redirectionUrl`). It is fine to show it but it does not confirm anything.
    - Avoid other contact-attribute placeholders: the contact does not exist yet when this email goes out, so only fallbacks would show.
    - Activate the template. Its id (currently `1`, shown in the template list) goes in `BREVO_DOI_TEMPLATE_ID`.
+   - It must be an **active DOI template**: tagged `optin`, with the confirm button's link set to the **"Double opt-in link"** link type (not a plain URL). A normal template, an inactive one, or one missing the tag or that link type is refused by Brevo with `400 invalid_parameter` "An active DOI template does not exist". That code is not one of the configuration codes below, so the form still answers with the normal success and nobody gets an email; the log line `newsletter signup refused upstream` carries Brevo's message.
 4. **API key**: SMTP & API → API keys. One key, held only by the backend (`BREVO_API_KEY`). It is the same key the auth emails use.
 
 The backend calls `POST https://api.brevo.com/v3/contacts/doubleOptinConfirmation` with exactly:
@@ -109,7 +110,9 @@ How the backend treats Brevo's reply:
 | `401`, `403`, `429`, any `5xx`, a timeout, a network error, or a `400` whose code means our key, account or template is wrong (`unauthorized`, `permission_denied`, `document_not_found`, `missing_parameter`, `account_under_validation`, `not_enough_credits`, ...) | `503 newsletter_unavailable`. The address's hourly allowance is given back so they can retry. |
 | Any other `4xx` (for example `duplicate_parameter`, or a refusal tied to the address) | Success, so the reply reveals nothing about the address, and an `error` log line so it gets noticed. |
 
-Only the HTTP status, Brevo's short error code and our request id (`reqId`) are logged. The address, the API key and Brevo's reply body never are. If signups "succeed" but nobody gets an email, search the logs for `newsletter signup refused upstream`.
+Only the HTTP status, Brevo's short error code, our request id (`reqId`) and, for a `4xx`, Brevo's `message` are logged. The message has anything email-shaped replaced with `[email]` and is cut to 200 characters. The address, the API key, the request body and the rest of Brevo's reply never are. If signups "succeed" but nobody gets an email, search the logs for `newsletter signup refused upstream` and read its `message`.
+
+Each submission that is answered with the success but sends nothing logs one `info` line with the reason only (no address, no IP): `newsletter dropped: honeypot`, `newsletter dropped: email rate limit` or `newsletter dropped: daily email cap`. The response and its timing floor are the same as a real signup.
 
 ## Backend configuration
 

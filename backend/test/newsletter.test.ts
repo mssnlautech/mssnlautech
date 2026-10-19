@@ -200,17 +200,17 @@ describe("newsletter: rate limits", () => {
     expect(brevo).toHaveBeenCalledTimes(3);
   });
 
-  it("limits one IP to five signups an hour", async () => {
+  it("limits one IP to twenty signups an hour", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const ip = freshIp();
     const statuses: number[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 21; i++) {
       // Two minutes apart, so the burst limit never trips.
       vi.setSystemTime(new Date(Date.UTC(2026, 9, 22, 9, i * 2, 0)));
       statuses.push((await subscribe({ email: freshEmail() }, { ip })).statusCode);
     }
-    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
-    expect(brevo).toHaveBeenCalledTimes(5);
+    expect(statuses).toEqual([...Array<number>(20).fill(200), 429]);
+    expect(brevo).toHaveBeenCalledTimes(20);
   });
 
   it("stores neither the IP nor the address", async () => {
@@ -220,6 +220,49 @@ describe("newsletter: rate limits", () => {
     const all = rows.map((r) => r.key).join(" ");
     expect(all).not.toContain(email);
     expect(all).not.toContain("10.250.250.250");
+  });
+});
+
+describe("newsletter: silent drops", () => {
+  const parsed = () => lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+  const drops = () => parsed().filter((l) => String(l.msg).startsWith("newsletter dropped:"));
+
+  it("log one info line with the reason only, and answer like a success", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const ip = "10.251.1.1";
+    const email = freshEmail();
+    const cases: [() => Promise<{ statusCode: number; body: string }>, string][] = [
+      [() => subscribe({ email, website: "bot" }, { ip }), "newsletter dropped: honeypot"],
+      [() => subscribe({ email }), "newsletter dropped: email rate limit"],
+    ];
+    vi.setSystemTime(new Date("2026-10-23T09:00:00Z"));
+    await subscribe({ email });
+    for (const [send, msg] of cases) {
+      lines.length = 0;
+      expect(shape(await send())).toEqual(OK_SHAPE);
+      expect(drops()).toHaveLength(1);
+      expect(drops()[0]).toMatchObject({ level: 30, msg });
+    }
+
+    // Wait out each hour until the daily cap is what holds the email back.
+    for (let hour = 1; hour < 3; hour++) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 9, 23, 9 + hour, 30, 0)));
+      await subscribe({ email });
+    }
+    vi.setSystemTime(new Date("2026-10-23T12:45:00Z"));
+    lines.length = 0;
+    expect(shape(await subscribe({ email }))).toEqual(OK_SHAPE);
+    expect(drops().map((l) => l.msg)).toEqual(["newsletter dropped: daily email cap"]);
+    expect(brevo).toHaveBeenCalledTimes(3);
+    // Request lines are logged as usual; the drop lines themselves carry only the reason.
+    const dropped = JSON.stringify(drops());
+    expect(dropped).not.toContain(email);
+    expect(dropped).not.toContain(ip);
+  });
+
+  it("log nothing of the kind for a normal signup", async () => {
+    await subscribe({ email: freshEmail() });
+    expect(drops()).toHaveLength(0);
   });
 });
 
@@ -240,6 +283,25 @@ describe("newsletter: Brevo failures", () => {
     const upstream = lines.map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.msg === "newsletter signup failed upstream");
     expect(upstream).toMatchObject({ provider: "brevo", status: 500, code: "internal_error", reqId: res.headers["x-request-id"] });
     for (const secret of [email, "victim-LEAK", "SECRET-BODY-TEXT", API_KEY]) expect(out).not.toContain(secret);
+  });
+
+  it("log Brevo's message for a 4xx refusal, with any address masked", async () => {
+    const email = freshEmail();
+    brevo.mockImplementationOnce(async () =>
+      Response.json({ code: "invalid_parameter", message: "An active DOI template does not exist" }, { status: 400 }),
+    );
+    expect(shape(await subscribe({ email }))).toEqual(OK_SHAPE);
+    const refused = lines.map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.msg === "newsletter signup refused upstream");
+    expect(refused).toMatchObject({ provider: "brevo", status: 400, code: "invalid_parameter", message: "An active DOI template does not exist" });
+
+    lines.length = 0;
+    const echoed = `victim${nextId()}@example.com`;
+    brevo.mockImplementationOnce(async () => Response.json({ code: "unauthorized", message: `Key refused for ${echoed}` }, { status: 401 }));
+    expect((await subscribe({ email: echoed })).statusCode).toBe(503);
+    const failed = lines.map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.msg === "newsletter signup failed upstream");
+    expect(failed).toMatchObject({ status: 401, code: "unauthorized", message: "Key refused for [email]" });
+    expect(lines.join("")).not.toContain(echoed);
+    expect(lines.join("")).not.toContain(email);
   });
 
   it("treat outages, timeouts and a refused key as unavailable", async () => {

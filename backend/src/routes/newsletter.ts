@@ -48,10 +48,15 @@ export function newsletterRoutes(deps: NewsletterRouteDeps): FastifyPluginAsync 
         await padTo(startedAt, responseFloorMs);
         return reply.send(SUBSCRIBE_OK);
       };
+      // A silent drop answers exactly like a success. The log line names the reason only.
+      const drop = (reason: string) => {
+        request.log.info(`newsletter dropped: ${reason}`);
+        return ok();
+      };
 
       const body = parseInput(subscribeBody, request.body);
       // Honeypot: a hidden field people never fill. Looks like success, does nothing.
-      if (body.website !== undefined && body.website !== "") return ok();
+      if (body.website !== undefined && body.website !== "") return drop("honeypot");
 
       const { email } = parseInput(z.object({ email: emailSchema }), { email: body.email });
 
@@ -69,8 +74,8 @@ export function newsletterRoutes(deps: NewsletterRouteDeps): FastifyPluginAsync 
       // Per address, after the captcha so nobody can use up a stranger's allowance for free. A
       // limited address gets the normal answer and no email: a 429 would say someone just tried it.
       const hourKey = key("newsletter:email", email);
-      if (!(await consume(db, [{ key: hourKey, policy: policies.newsletterEmail }])).allowed) return ok();
-      if (!(await consume(db, [{ key: key("newsletter:email-day", email), policy: policies.newsletterEmailDay }])).allowed) return ok();
+      if (!(await consume(db, [{ key: hourKey, policy: policies.newsletterEmail }])).allowed) return drop("email rate limit");
+      if (!(await consume(db, [{ key: key("newsletter:email-day", email), policy: policies.newsletterEmailDay }])).allowed) return drop("daily email cap");
 
       const result = await requestDoubleOptIn(email, request.log);
       if (result === "unavailable") {
