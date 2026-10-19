@@ -12,7 +12,16 @@ function flag(value: string | undefined) {
   return process.env.NODE_ENV === "development";
 }
 
+/**
+ * The opposite default to the flags above: ON everywhere (development included, so you see what
+ * visitors see) unless NEXT_PUBLIC_COMING_SOON is "false". On, "/" serves the coming-soon page.
+ * next.config.ts applies the same rule to the rewrite that does the swap.
+ */
+const comingSoon = process.env.NEXT_PUBLIC_COMING_SOON !== "false";
+
 export const features = {
   /** Sign in, register and everything under /portal. Off: the header button says "Coming soon" and those pages 404. */
   memberPortal: flag(process.env.NEXT_PUBLIC_FEATURE_MEMBER_PORTAL),
+  /** Shows the coming-soon page at "/" in place of the home page, until launch. */
+  comingSoon,
 };
