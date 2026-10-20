@@ -8,6 +8,7 @@ import Fastify from "fastify";
 import type { Logger } from "pino";
 import { createAuth, type Auth } from "./auth/auth";
 import { createOriginGuard } from "./auth/csrf";
+import { clientIpGetter, createProxyGuard } from "./auth/proxy";
 import { requireAuth } from "./auth/guards";
 import { Background, createBrevoMailer, type Mailer } from "./auth/mailer";
 import { createTurnstileVerifier, type TurnstileVerifier } from "./auth/turnstile";
@@ -50,7 +51,9 @@ type Deps = {
 export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs, brevoFetch }: Deps) {
   const app = Fastify({
     loggerInstance: log,
-    // Express-style "trust proxy": how many hops to believe in X-Forwarded-For. See backend/README.md.
+    // Express-style "trust proxy": how many hops to believe in X-Forwarded-For. It only takes
+    // effect through request.clientIp, and only for requests that carried the proxy secret
+    // (auth/proxy.ts). See docs/production-checklist.md.
     trustProxy: typeof env.TRUST_PROXY === "number" ? hopCount(env.TRUST_PROXY) : env.TRUST_PROXY,
     // Our own id per request. An incoming x-request-id is untrusted and ignored.
     requestIdHeader: false,
@@ -101,8 +104,14 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
 
   await app.register(cookie, env.COOKIE_SECRET ? { secret: env.COOKIE_SECRET } : {});
 
+  // Before the rate limiter: requests without the proxy secret stop here, and the limiter keys on
+  // the client address this decides.
+  app.decorateRequest("clientIp", { getter: clientIpGetter });
+  app.addHook("onRequest", createProxyGuard(env.BACKEND_PROXY_SECRET));
+
   await app.register(rateLimit, {
     global: true,
+    keyGenerator: (request) => request.clientIp,
     max: 100,
     timeWindow: "1 minute",
     // Coarse, in-memory, per instance. The auth routes have their own Postgres-backed limits on top.

@@ -134,18 +134,24 @@ describe("environment validation", () => {
     expect(() => loadEnv({ ...good(), AUDIT_HMAC_SECRET: "a".repeat(40) })).toThrow(/AUDIT_HMAC_SECRET/);
   });
 
-  it("insists on https and an explicit TRUST_PROXY in production", () => {
+  it("insists on https, an explicit TRUST_PROXY and a proxy secret in production", () => {
     const prod = { ...good(), NODE_ENV: "production" };
     expect(() => loadEnv(prod)).toThrow(/https|TRUST_PROXY/);
-    expect(() =>
-      loadEnv({
-        ...prod,
-        APP_URL: "https://example.org",
-        TRUSTED_ORIGINS: "https://example.org",
-        TRUST_PROXY: "1",
-        NEWSLETTER_CONFIRM_REDIRECT_URL: "https://example.org/newsletter/confirmed",
-      }),
-    ).not.toThrow();
+    const complete = {
+      ...prod,
+      APP_URL: "https://example.org",
+      TRUSTED_ORIGINS: "https://example.org",
+      TRUST_PROXY: "1",
+      NEWSLETTER_CONFIRM_REDIRECT_URL: "https://example.org/newsletter/confirmed",
+      BACKEND_PROXY_SECRET: "p".repeat(40),
+    };
+    expect(() => loadEnv(complete)).not.toThrow();
+    expect(() => loadEnv({ ...complete, BACKEND_PROXY_SECRET: undefined })).toThrow(/BACKEND_PROXY_SECRET/);
+    expect(() => loadEnv({ ...complete, BACKEND_PROXY_SECRET: "" })).toThrow(/BACKEND_PROXY_SECRET/);
+    for (const key of ["1x0000000000000000000000000000000AA", "2x0000000000000000000000000000000AA", "3x0000000000000000000000000000000AA"]) {
+      expect(() => loadEnv({ ...complete, TURNSTILE_SECRET_KEY: key }), key).toThrow(/TURNSTILE_SECRET_KEY/);
+      expect(() => loadEnv({ ...good(), TURNSTILE_SECRET_KEY: key }), `${key} in development`).not.toThrow();
+    }
     expect(() =>
       loadEnv({ ...prod, APP_URL: "https://example.org", TRUSTED_ORIGINS: "https://example.org,http://localhost:3000", TRUST_PROXY: "1" }),
     ).toThrow(/https/);
@@ -176,6 +182,21 @@ describe("environment validation", () => {
     expect(env.MAIL_REPLY_TO_ADDRESS).toBeUndefined();
     expect(env.BREVO_LIST_ID).toBe(5);
     expect(loadEnv({ ...good(), MAIL_REPLY_TO_ADDRESS: "help@example.org" }).MAIL_REPLY_TO_ADDRESS).toBe("help@example.org");
+  });
+
+  it("checks the proxy secret's length and that it is not another secret, without echoing it", () => {
+    expect(loadEnv(good()).BACKEND_PROXY_SECRET).toBeUndefined();
+    expect(loadEnv({ ...good(), BACKEND_PROXY_SECRET: "" }).BACKEND_PROXY_SECRET).toBeUndefined();
+    for (const value of ["short-PROXYVALUE", "a".repeat(40), "b".repeat(40)]) {
+      let message = "";
+      try {
+        loadEnv({ ...good(), BACKEND_PROXY_SECRET: value });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message, value).toContain("BACKEND_PROXY_SECRET");
+      expect(message).not.toContain(value);
+    }
   });
 
   it("requires the newsletter redirect to be https in production", () => {

@@ -39,6 +39,7 @@ Environment variable names (set values in the Render dashboard, never in the rep
 - `BREVO_API_KEY`
 - `MAIL_FROM_ADDRESS`
 - `MAIL_FROM_NAME`
+- `BACKEND_PROXY_SECRET` (same value as on the frontend)
 - `MAIL_REPLY_TO_ADDRESS` (optional)
 - `BREVO_LIST_ID`
 - `BREVO_DOI_TEMPLATE_ID`
@@ -60,7 +61,8 @@ Environment variable names:
 - `BREVO_API_KEY`
 - `BREVO_LIST_ID`
 - `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`
-- `BACKEND_INTERNAL_URL` (for the `/api/*` rewrite; needed once the frontend is wired to the backend, set at build time)
+- `BACKEND_INTERNAL_URL` (the backend's public URL, for the `/api/*` proxy rewrite; needed once the frontend is wired to the backend)
+- `BACKEND_PROXY_SECRET` (same value as on the backend; server-side only, never `NEXT_PUBLIC_`)
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (for the sign-up and reset forms; same timing)
 
 `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` is read at build time and baked into the output. Changing it in the dashboard has no effect until the frontend is rebuilt and redeployed.

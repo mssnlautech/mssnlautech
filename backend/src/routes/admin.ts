@@ -53,7 +53,7 @@ export function adminRoutes(opts: { auditSecret: string; db: Database }): Fastif
 
         // Granting a role someone already has changes nothing, so it is not logged as a grant.
         if (inserted.length > 0) {
-          await writeAudit(tx, auditSecret, request.ip, {
+          await writeAudit(tx, auditSecret, request.clientIp, {
             actorMemberId: actor.memberId,
             action: AuditAction.roleGranted,
             targetType: "member",
@@ -91,7 +91,7 @@ export function adminRoutes(opts: { auditSecret: string; db: Database }): Fastif
           .returning({ id: memberRoles.id });
 
         if (removed.length > 0) {
-          await writeAudit(tx, auditSecret, request.ip, {
+          await writeAudit(tx, auditSecret, request.clientIp, {
             actorMemberId: actor.memberId,
             action: AuditAction.roleRevoked,
             targetType: "member",
@@ -114,7 +114,7 @@ export function adminRoutes(opts: { auditSecret: string; db: Database }): Fastif
         if (!target) throw notFound();
         if (target.verificationStatus === status) return;
         await tx.update(members).set({ verificationStatus: status }).where(eq(members.id, target.id));
-        await writeAudit(tx, auditSecret, request.ip, {
+        await writeAudit(tx, auditSecret, request.clientIp, {
           actorMemberId: actor.memberId,
           action: AuditAction.verificationChanged,
           targetType: "member",

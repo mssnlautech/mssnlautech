@@ -99,7 +99,7 @@ export function createAuthBridge(deps: AuthRouteDeps) {
   }
 
   const audit = (request: FastifyRequest, event: AuditEvent) =>
-    background.run("audit", () => writeAudit(db, env.AUDIT_HMAC_SECRET, request.ip, event));
+    background.run("audit", () => writeAudit(db, env.AUDIT_HMAC_SECRET, request.clientIp, event));
 
   const memberIdForUser = async (userId: string) => {
     const [row] = await db.select({ id: members.id }).from(members).where(eq(members.userId, userId));
@@ -118,7 +118,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
   const { env, db, auth, mailer, background, verifyTurnstile, responseFloorMs } = deps;
   const bridge = createAuthBridge(deps);
   const { key, enforce, forward } = bridge;
-  const captcha = (request: FastifyRequest) => verifyTurnstile(request.headers[TURNSTILE_HEADER] as string | undefined, request.ip);
+  const captcha = (request: FastifyRequest) => verifyTurnstile(request.headers[TURNSTILE_HEADER] as string | undefined, request.clientIp);
 
   return async (app) => {
     // ── Sign up ────────────────────────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
     // number that is taken. The difference shows up only in the email the address owner gets.
     app.post("/api/auth/register", async (request, reply) => {
       const startedAt = Date.now();
-      await enforce([{ key: key("register:ip", request.ip), policy: policies.registerIp }]);
+      await enforce([{ key: key("register:ip", request.clientIp), policy: policies.registerIp }]);
       await captcha(request);
       const input = parseInput(registerSchema, request.body);
       await enforce([{ key: key("register:email", input.email), policy: policies.registerEmail }]);
@@ -141,9 +141,9 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
     // ── Sign in ────────────────────────────────────────────────────────────────────────────
     app.post("/api/auth/sign-in/email", async (request, reply) => {
       const { email, password } = parseInput(signInBody, request.body);
-      const emailIpKey = key("signin:email-ip", `${email}|${request.ip}`);
+      const emailIpKey = key("signin:email-ip", `${email}|${request.clientIp}`);
       await enforce([
-        { key: key("signin:ip", request.ip), policy: policies.signInIp },
+        { key: key("signin:ip", request.clientIp), policy: policies.signInIp },
         { key: emailIpKey, policy: policies.signInEmailIp },
         { key: key("signin:email", email), policy: policies.signInEmail },
       ]);
@@ -157,7 +157,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
         background.run("signin.success", async () => {
           await resetBucket(db, emailIpKey);
           const actor = userId ? await bridge.memberIdForUser(userId) : null;
-          await writeAudit(db, env.AUDIT_HMAC_SECRET, request.ip, { actorMemberId: actor, action: AuditAction.signInSuccess });
+          await writeAudit(db, env.AUDIT_HMAC_SECRET, request.clientIp, { actorMemberId: actor, action: AuditAction.signInSuccess });
         });
         const cookies = res.headers.getSetCookie();
         if (cookies.length > 0) void reply.header("set-cookie", cookies);
@@ -167,7 +167,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
 
       background.run("signin.failure", async () => {
         const actor = await bridge.memberIdForEmail(email);
-        await writeAudit(db, env.AUDIT_HMAC_SECRET, request.ip, {
+        await writeAudit(db, env.AUDIT_HMAC_SECRET, request.clientIp, {
           actorMemberId: actor,
           action: AuditAction.signInFailure,
           detail: { status: res.status },
@@ -186,7 +186,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
     // ── Email verification ─────────────────────────────────────────────────────────────────
     app.get("/api/auth/verify-email", async (request, reply) => {
       const { token } = parseInput(z.object({ token: z.string().min(1).max(2048) }), request.query);
-      await enforce([{ key: key("verify:ip", request.ip), policy: policies.tokenIp }]);
+      await enforce([{ key: key("verify:ip", request.clientIp), policy: policies.tokenIp }]);
       // No callbackURL is passed to Better Auth: this route decides where the browser goes, so a
       // failure can never carry the success flag, and a link cannot choose its own destination.
       const res = await forward(request, "/verify-email", { method: "GET", query: { token }, withCookies: false });
@@ -200,7 +200,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
       const startedAt = Date.now();
       const { email } = parseInput(emailBody, request.body);
       await enforce([
-        { key: key("resend:ip", request.ip), policy: policies.resendIp },
+        { key: key("resend:ip", request.clientIp), policy: policies.resendIp },
         { key: key("resend:email", email), policy: policies.resendEmail },
       ]);
       // No cookies forwarded: this must take the anonymous path, the same for every address.
@@ -218,7 +218,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
       const startedAt = Date.now();
       const { email } = parseInput(emailBody, request.body);
       await enforce([
-        { key: key("reset:ip", request.ip), policy: policies.resetRequestIp },
+        { key: key("reset:ip", request.clientIp), policy: policies.resetRequestIp },
         { key: key("reset:email", email), policy: policies.resetRequestEmail },
       ]);
       await captcha(request);
@@ -230,7 +230,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
 
     app.post("/api/auth/reset-password", async (request, reply) => {
       const { token, newPassword } = parseInput(resetBody, request.body);
-      await enforce([{ key: key("resettoken:ip", request.ip), policy: policies.tokenIp }]);
+      await enforce([{ key: key("resettoken:ip", request.clientIp), policy: policies.tokenIp }]);
 
       // Look the token up first so the audit entry can name the account (the token is consumed by the reset).
       const ctx = await auth.$context;
@@ -242,7 +242,7 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
 
       background.run("reset.audit", async () => {
         const actor = userId ? await bridge.memberIdForUser(userId) : null;
-        await writeAudit(db, env.AUDIT_HMAC_SECRET, request.ip, { actorMemberId: actor, action: AuditAction.passwordReset });
+        await writeAudit(db, env.AUDIT_HMAC_SECRET, request.clientIp, { actorMemberId: actor, action: AuditAction.passwordReset });
       });
       return reply.send(OK);
     });
