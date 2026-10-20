@@ -32,14 +32,14 @@ Names only. Values go in the Render dashboard, never in the repo. Boot validates
 - [ ] `LOG_LEVEL` = `info` (optional; `info` is the default)
 - [ ] `COOKIE_SECRET`: not needed yet (no signed cookies)
 - [ ] Not set: `ALLOW_SEED` (the seed refuses to run in production anyway)
-- [ ] Service settings as in the root [README.md](../../README.md#render-settings): root `backend`, pre-deploy `npm run db:migrate`, health check `/health`
+- [ ] Service settings as in the root [README.md](../../README.md#backend-on-render): root `backend`, pre-deploy `npm run db:migrate`, health check `/health`
 
 ## 2. Vercel environment
 
-- [ ] `BACKEND_INTERNAL_URL`: the backend's **public** Render URL (`https://<service>.onrender.com`)
-- [ ] `BACKEND_PROXY_SECRET`: the same value as on Render. Server-side only: no `NEXT_PUBLIC_` prefix.
+- [ ] `BACKEND_URL`: the backend's **public** Render URL (`https://<service>.onrender.com`). Production environment only.
+- [ ] `BACKEND_PROXY_SECRET`: the same value as on Render. Server-side only: no `NEXT_PUBLIC_` prefix. Production environment only, not Preview, so preview deployments cannot call the production API.
 - [ ] `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: the real site key (it is public by design)
-- [ ] `frontend/proxy.ts` exists as shown in [auth-api.md](auth-api.md#1-same-origin-access-through-a-next-rewrite) and sets `x-mssn-proxy-secret` and a single-entry `x-forwarded-for` on every `/api/*` request
+- [ ] No `BREVO_*` variables on Vercel (the frontend no longer uses Brevo)
 - [ ] The Vercel project's Root Directory is `frontend`
 
 ## 3. The proxy secret

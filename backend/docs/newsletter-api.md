@@ -128,53 +128,20 @@ All are validated at boot. A bad value stops the server with a message naming th
 
 ## Replacing the frontend's server action
 
-Today the footer form (`components/site/newsletter-signup.tsx`) posts to a server action, `frontend/lib/newsletter/actions.ts`. That action calls Brevo's contacts API directly with `BREVO_API_KEY`, adds people to the list with no confirmation, and has no bot protection or rate limit. Replace it like this:
+Done in the frontend:
 
-1. **Make sure the `/api` proxy rewrite exists** (`frontend/proxy.ts`, which also adds the proxy secret; see [auth-api.md](auth-api.md#1-same-origin-access-through-a-next-rewrite)). The newsletter call goes through it like the auth calls.
+- The footer form (`frontend/components/site/newsletter-signup.tsx`) calls this endpoint from the browser through the `/api` proxy, with the Turnstile token in the body and the honeypot.
+- It is enabled when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set.
+- `/newsletter/confirmed` exists.
+- The old server action, which called Brevo directly with no confirmation, bot check or rate limit, has been deleted, along with all Brevo code.
 
-2. **Call the endpoint from the browser, not from a server action.** A server action would reach the backend from the Next server. The backend would then see the Next server's IP for every visitor, so they would all share one rate-limit bucket, and the call would carry no browser `Origin`. In `newsletter-signup.tsx`, replace `useActionState(subscribeToNewsletter, ...)` with a submit handler:
+Still to do by hand:
 
-   ```ts
-   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
-     event.preventDefault();
-     const form = new FormData(event.currentTarget);
-     setPending(true);
-     try {
-       const res = await fetch("/api/newsletter/subscribe", {
-         method: "POST",
-         headers: { "content-type": "application/json" },
-         body: JSON.stringify({
-           email: String(form.get("email") ?? ""),
-           website: String(form.get("website") ?? ""),
-           turnstileToken: turnstileToken ?? "",
-         }),
-       });
-       const data = await res.json().catch(() => null);
-       if (res.ok) setState({ status: "success", message: data.message });
-       else setState({ status: "error", message: data?.error?.issues?.[0]?.message ?? data?.error?.message ?? "We couldn't sign you up just now. Please try again later." });
-     } catch {
-       setState({ status: "error", message: "We couldn't sign you up just now. Please try again later." });
-     } finally {
-       setPending(false);
-       turnstileRef.current?.reset(); // tokens are single use
-     }
-   }
-   ```
-
-   Add the Turnstile widget and the honeypot input from [What the form must do](#what-the-form-must-do). Keep the client-side zod check for instant feedback if you like; the backend checks everything again.
-
-3. **Change how "enabled" is decided.** `app/(public)/layout.tsx` passes `newsletterConfig() !== null`, which reads the Brevo env vars. Replace it with whether the Turnstile site key is set, e.g. `Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY)`. Update the comment in `components/site/site-footer.tsx` that mentions `newsletterConfig()`.
-
-4. **Delete** `frontend/lib/newsletter/actions.ts` and `frontend/lib/newsletter/config.ts` (and the folder). Search for `subscribeToNewsletter`, `newsletterConfig` and `BREVO` to confirm nothing still uses them.
-
-5. **Add the confirmation page** at the path in `NEWSLETTER_CONFIRM_REDIRECT_URL` (e.g. `app/(public)/newsletter/confirmed/page.tsx`).
-
-6. **Remove the Brevo variables from the frontend**, once the new form is deployed and working:
-   - Delete `BREVO_API_KEY` and `BREVO_LIST_ID` from the frontend Render service's environment, and from `frontend/.env.local` and `frontend/.env.example` if present.
-   - Redeploy the frontend, then check the built output holds no Brevo key: `grep -r "xkeysib-" frontend/.next` should find nothing.
-   - If the key the frontend held is also the backend's key, consider rotating it (create a new key in Brevo, put it in the backend service, delete the old one), so the value that lived in the frontend's environment stops working.
-
-7. **Contacts already on the list** from the old action were added without confirmation. They are unaffected. Decide separately whether to send them a re-permission campaign.
+1. **Remove the Brevo variables from the frontend's host**, once the new form is deployed and working:
+   - Delete `BREVO_API_KEY` and `BREVO_LIST_ID` from the Vercel project (all environments).
+   - Redeploy, then check the built output holds no Brevo key: `grep -r "xkeysib-" frontend/.next` should find nothing.
+   - If the key the frontend held is also the backend's key, rotate it: create a new key in Brevo, put it in the backend service, delete the old one. The value that lived in the frontend's environment then stops working.
+2. **Contacts already on the list** from the old action were added without confirmation. They are unaffected. Decide separately whether to send them a re-permission campaign.
 
 ## Checking inbox placement
 

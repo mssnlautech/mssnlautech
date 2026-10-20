@@ -14,38 +14,21 @@ Everything the frontend needs to sign people up, sign them in and call protected
 
 The browser must only ever talk to the site's own origin, and every request the site forwards must carry the shared proxy secret. The backend has a public Render URL, so without the secret anyone could call it directly with a made-up `X-Forwarded-For` and dodge the per-IP limits; the backend answers such requests `403 forbidden` on every path except `/health`.
 
-A plain `rewrites()` entry in `next.config.ts` cannot add a request header, so the rewrite lives in `frontend/proxy.ts` (Next 16's name for middleware; it runs on the Node.js runtime):
+A plain `rewrites()` entry in `next.config.ts` cannot add a request header, so the rewrite lives in [`frontend/proxy.ts`](../../frontend/proxy.ts) (Next 16's name for middleware). For every `/api/*` request it:
 
-```ts
-import { NextResponse, type NextRequest } from "next/server";
+- replaces any client-sent `x-mssn-proxy-secret` with the real one;
+- sets `x-forwarded-for` to exactly the one address Vercel gives in `x-real-ip` (the client-sent value is only used under `next dev`);
+- leaves `Cookie`, `Origin` and the body untouched;
+- passes the backend's response, `Set-Cookie` included, back as it is.
 
-export function proxy(request: NextRequest) {
-  const backend = process.env.BACKEND_INTERNAL_URL;
-  const secret = process.env.BACKEND_PROXY_SECRET;
-  if (!backend || !secret) return new NextResponse(null, { status: 503 });
+The header logic is in `frontend/lib/backend-headers.ts`, with tests.
 
-  const headers = new Headers(request.headers);
-  headers.set("x-mssn-proxy-secret", secret);
-  // Exactly one address, chosen by Vercel (it overwrites client-sent forwarding headers), so the
-  // chain the backend sees always starts with the real client. See production-checklist.md.
-  const clientIp = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (clientIp) headers.set("x-forwarded-for", clientIp);
-  else headers.delete("x-forwarded-for");
-
-  const target = new URL(request.nextUrl.pathname + request.nextUrl.search, backend);
-  return NextResponse.rewrite(target, { request: { headers } });
-}
-
-export const config = { matcher: "/api/:path*" };
-```
-
-- `BACKEND_INTERNAL_URL` is the backend's **public** Render URL (`https://<service>.onrender.com`). Vercel is outside Render's private network, so the internal address does not work from there. Locally: `http://localhost:10000`.
-- `BACKEND_PROXY_SECRET` is the same value as on the backend service. Server-side only: never prefix it with `NEXT_PUBLIC_`, never log it, never send it to the browser. Locally it can be left unset on both sides (the backend then skips the check).
-- `headers.set` replaces any `x-mssn-proxy-secret` a client tried to send, so a visitor cannot smuggle their own.
+- `BACKEND_URL` is the backend's **public** Render URL (`https://<service>.onrender.com`). Vercel is outside Render's private network, so the internal address does not work from there. Locally: `http://localhost:10000`.
+- `BACKEND_PROXY_SECRET` is the same value as on the backend service. Server-side only: never prefix it with `NEXT_PUBLIC_`, never log it, never send it to the browser. Locally it can be left unset on both sides (the backend then skips the check). In a production build the proxy answers `503 backend_unavailable` instead of forwarding without it, which is how Vercel preview deployments are kept off the production API.
 - Cookies are then host-only on the site's own domain (no `Domain` attribute), which is what the backend sets them for, and no CORS is involved.
 - The backend only accepts state-changing requests whose `Origin` is in its `TRUSTED_ORIGINS`. Browsers send the right `Origin` automatically on same-origin `fetch`. Set `TRUSTED_ORIGINS` to the site origin (and `http://localhost:3000` in development only).
 - Behind the proxy the backend sees Vercel as the caller. It believes `X-Forwarded-For` only on requests that carried the secret, and `TRUST_PROXY` must count the Vercel hop too. The reasoning, the starting value and the check to run after the first deploy are in [production-checklist.md](production-checklist.md#client-ip-and-trust_proxy).
-- Server components and server actions must not call the API for the user. Calls that need the user's session are made from the browser so the cookie travels. If a server component must read the session, forward the incoming `cookie` header to the backend yourself.
+- Server components and server actions must not call the API for the user. Calls that need the user's session are made from the browser so the cookie travels. If a server component must read the session, forward the incoming `cookie` header to the backend yourself (the frontend's `lib/auth/session.ts` does this for `GET /api/me`, with the proxy secret and the client address). A refreshed session cookie in that response cannot be passed on from a server component, so the portal also makes one browser call to `/api/me` per visit.
 
 ### 2. Cloudflare Turnstile widget
 
