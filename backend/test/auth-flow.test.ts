@@ -8,6 +8,7 @@ import {
   lastMailTo,
   linkIn,
   makeApp,
+  proxyHeaders,
   register,
   registerBody,
   schema,
@@ -182,6 +183,7 @@ describe("session cookie", () => {
         TRUSTED_ORIGINS: "https://mssnlautech.org",
         TRUST_PROXY: "1",
         NEWSLETTER_CONFIRM_REDIRECT_URL: "https://mssnlautech.org/newsletter/confirmed",
+        BACKEND_PROXY_SECRET: "test-proxy-secret-0123456789abcdef0123",
       },
     });
     try {
@@ -191,7 +193,7 @@ describe("session cookie", () => {
       await prod.settle();
       const link = linkIn(lastMailTo(prod, body.email)!);
       expect(link.origin).toBe(origin);
-      await prod.app.inject({ method: "GET", url: link.pathname + link.search });
+      await prod.app.inject({ method: "GET", url: link.pathname + link.search, headers: proxyHeaders(prod) });
       const res = await call(prod, "POST", "/api/auth/sign-in/email", { email: body.email, password: body.password }, { origin });
       expect(res.statusCode).toBe(200);
       const line = (res.headers["set-cookie"] as string[]).find((c) => c.startsWith("__Host-mssn_session="))!;

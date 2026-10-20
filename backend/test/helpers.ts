@@ -5,6 +5,7 @@ import type { Logger } from "pino";
 import { vi } from "vitest";
 import { buildApp } from "../src/app";
 import type { Mail, Mailer } from "../src/auth/mailer";
+import { PROXY_SECRET_HEADER } from "../src/auth/proxy";
 import { createTurnstileVerifier } from "../src/auth/turnstile";
 import type { Database } from "../src/db";
 import * as schema from "../src/db/schema";
@@ -119,10 +120,24 @@ export function registerBody(overrides: Record<string, unknown> = {}) {
   };
 }
 
-type Call = { cookie?: string; origin?: string | null; captcha?: string | null; ip?: string; headers?: Record<string, string> };
+type Call = {
+  cookie?: string;
+  origin?: string | null;
+  captcha?: string | null;
+  ip?: string;
+  headers?: Record<string, string>;
+  /** Sent automatically when the app has BACKEND_PROXY_SECRET, like the frontend's proxy does. null = leave it out. */
+  proxySecret?: string | null;
+};
+
+/** The header the frontend's proxy adds, for apps built with BACKEND_PROXY_SECRET. */
+export const proxyHeaders = (t: TestApp): Record<string, string> =>
+  t.env.BACKEND_PROXY_SECRET ? { [PROXY_SECRET_HEADER]: t.env.BACKEND_PROXY_SECRET } : {};
 
 export function call(t: TestApp, method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown, opts: Call = {}) {
   const headers: Record<string, string> = { "x-forwarded-for": opts.ip ?? `10.0.${nextId() % 250}.${nextId() % 250}`, ...opts.headers };
+  const secret = opts.proxySecret === undefined ? t.env.BACKEND_PROXY_SECRET : opts.proxySecret;
+  if (secret) headers[PROXY_SECRET_HEADER] = secret;
   if (opts.origin !== null) headers.origin = opts.origin ?? ORIGIN;
   if (opts.cookie) headers.cookie = opts.cookie;
   if (opts.captcha !== null && opts.captcha !== undefined) headers["x-turnstile-token"] = opts.captcha;
@@ -151,7 +166,7 @@ export async function createVerifiedUser(t: TestApp, overrides: Record<string, u
   const mail = lastMailTo(t, body.email as string);
   if (!mail) throw new Error("no verification email");
   const link = linkIn(mail);
-  const verify = await t.app.inject({ method: "GET", url: link.pathname + link.search });
+  const verify = await t.app.inject({ method: "GET", url: link.pathname + link.search, headers: proxyHeaders(t) });
   if (verify.statusCode !== 302) throw new Error(`verify failed: ${verify.statusCode}`);
   return { email: body.email as string, password: body.password as string, body };
 }

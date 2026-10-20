@@ -76,6 +76,11 @@ const runtimeEnvSchema = z
     TRUST_PROXY: z.string().optional(),
     /** Signs cookies when signed cookies are used. At least 32 characters. */
     COOKIE_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+    /**
+     * Shared with the frontend's /api proxy, which sends it in X-Mssn-Proxy-Secret. Only requests
+     * carrying it are served on /api/* and have their X-Forwarded-For believed. Required in production.
+     */
+    BACKEND_PROXY_SECRET: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(32, "must be at least 32 characters").optional()),
 
     /** Signs and encrypts auth tokens and cookies. Random, at least 32 characters. */
     BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
@@ -148,6 +153,13 @@ const runtimeEnvSchema = z
       if (isOrigin(env.APP_URL) && redirect.origin !== env.APP_URL) {
         ctx.addIssue({ code: "custom", path: ["NEWSLETTER_CONFIRM_REDIRECT_URL"], message: "must be a page on APP_URL" });
       }
+    }
+    if (env.NODE_ENV === "production" && env.BACKEND_PROXY_SECRET === undefined) {
+      ctx.addIssue({ code: "custom", path: ["BACKEND_PROXY_SECRET"], message: "is required in production (see docs/production-checklist.md)" });
+    }
+    if (env.BACKEND_PROXY_SECRET !== undefined && [env.BETTER_AUTH_SECRET, env.AUDIT_HMAC_SECRET].includes(env.BACKEND_PROXY_SECRET)) {
+      // It is also held by the frontend host, so it must not double as a key only the backend should have.
+      ctx.addIssue({ code: "custom", path: ["BACKEND_PROXY_SECRET"], message: "must differ from BETTER_AUTH_SECRET and AUDIT_HMAC_SECRET" });
     }
     if (env.NODE_ENV === "production" && env.TRUST_PROXY === undefined) {
       ctx.addIssue({ code: "custom", path: ["TRUST_PROXY"], message: "must be set explicitly in production (see backend/README.md)" });
