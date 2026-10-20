@@ -11,6 +11,7 @@ import { GoldenInkCta } from "@/components/site/golden-ink-cta";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { HostelCta } from "@/components/site/hostel-cta";
 import { PrayerTimesCard } from "@/components/site/prayer-times";
+import { RentalsCta } from "@/components/site/rentals-cta";
 import { Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { directorateIcons } from "@/lib/content/directorate-icons";
@@ -64,6 +65,12 @@ export default async function HomePage() {
           <GoldenInkCta />
         </div>
       )}
+
+      {/* Rentals are new and meant to be seen: the first evergreen section, right after "About"
+          (and after the Golden Ink band while its entries are open). */}
+      <div className="mx-auto max-w-6xl px-4 pt-14 sm:pt-20">
+        <RentalsCta />
+      </div>
 
       <Section id="programs" eyebrow="What we do" title="Programmes & activities">
         <ProgramsGrid />
