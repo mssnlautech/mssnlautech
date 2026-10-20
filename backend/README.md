@@ -21,7 +21,8 @@ src/
     schema/        one file per domain (auth tables included)
     migrations/    generated SQL (do not edit applied ones), plus hand-written ones
     seed.ts        guarded runner; seed-data.ts holds the fake data
-docs/              auth-api.md, newsletter-api.md, db-roles.md and .sql, matric-conflicts.md
+docs/              auth-api.md, newsletter-api.md, db-roles (.md, .sql, -verify.sql, -rollback.sql),
+                   matric-conflicts.md, production-checklist.md
 test/              vitest suites (run on an in-process Postgres)
 drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 ```
