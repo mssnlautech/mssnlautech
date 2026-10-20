@@ -6,6 +6,13 @@
 export const PROXY_SECRET_HEADER = "x-mssn-proxy-secret";
 
 /**
+ * Set by proxy.ts on /portal/* requests: the path asked for, so the portal layout can send a
+ * signed-out visitor back there after sign-in. Overwritten on every request; only ever used as a
+ * redirect target after lib/auth/session.ts safeNextPath() has checked it.
+ */
+export const PATHNAME_HEADER = "x-mssn-pathname";
+
+/**
  * The visitor's address, as Vercel reports it: Vercel's edge overwrites any forwarding headers a
  * client sends and puts the client address in x-real-ip. Only under `next dev` (no Vercel in
  * front) is the first X-Forwarded-For entry used instead; anywhere else that header could have
@@ -37,6 +44,7 @@ export function backendRequestHeaders(incoming: Headers, secret: string | undefi
   else headers.delete("x-forwarded-for");
   // Not used by the backend, and nothing a visitor should be able to steer.
   headers.delete("x-real-ip");
+  headers.delete(PATHNAME_HEADER);
   return headers;
 }
 

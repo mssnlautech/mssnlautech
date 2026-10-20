@@ -2,7 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { PROXY_SECRET_HEADER, backendBaseUrl, clientAddress } from "@/lib/backend-headers";
+import { PATHNAME_HEADER, PROXY_SECRET_HEADER, backendBaseUrl, clientAddress } from "@/lib/backend-headers";
 
 // Who is signed in, for server components. Asks the backend's GET /api/me directly with
 // BACKEND_URL, forwarding the visitor's session cookie and adding the proxy secret. Neither the
@@ -100,14 +100,15 @@ export function safeNextPath(value: string | string[] | undefined): string | und
 }
 
 /**
- * For member-only pages: the member, or a redirect to /login (back to `here` afterwards).
- * The decision is the backend's answer to this request, never anything the browser says.
+ * For member-only pages: the member, or a redirect to /login (back to `here`, or the page
+ * proxy.ts says was asked for, afterwards). The decision is the backend's answer to this request,
+ * never anything the browser says.
  */
 export async function requireMember(here?: string): Promise<Member> {
   const current = await getCurrentMember();
   if (current.status === "signed-in") return current.member;
   if (current.status === "signed-out") {
-    const next = safeNextPath(here);
+    const next = safeNextPath(here ?? (await headers()).get(PATHNAME_HEADER) ?? undefined);
     redirect(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
   }
   // Shown by the nearest error boundary, with a retry button.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROXY_SECRET_HEADER, backendBaseUrl, backendRequestHeaders, clientAddress } from "@/lib/backend-headers";
+import { PATHNAME_HEADER, PROXY_SECRET_HEADER, backendBaseUrl, backendRequestHeaders, clientAddress } from "@/lib/backend-headers";
 
 const SECRET = "test-proxy-secret-0123456789abcdef0123";
 
@@ -33,6 +33,10 @@ describe("backendRequestHeaders", () => {
     expect(out.get("cookie")).toBe("mssn_session=abc; other=1");
     expect(out.get("origin")).toBe("https://mssnlautech.org");
     expect(out.get("content-type")).toBe("application/json");
+  });
+
+  it("does not pass the internal pathname header on to the backend", () => {
+    expect(backendRequestHeaders(new Headers({ [PATHNAME_HEADER]: "/portal" }), SECRET).has(PATHNAME_HEADER)).toBe(false);
   });
 
   it("does not modify the incoming headers", () => {
