@@ -1,0 +1,137 @@
+// Small typed wrapper around fetch for the browser's calls to /api/* (proxied to the backend by
+// proxy.ts). It never throws: every outcome, network failure included, comes back as a result.
+// Contract: backend/docs/auth-api.md ("Conventions").
+//
+// Users only ever see the friendly messages below, never a raw code or server text. The one
+// exception is per-field validation messages, which the backend documents as safe to show.
+
+export type FieldErrors = Partial<Record<string, string[]>>;
+
+export type ApiFailure = {
+  /** HTTP status, or 0 when the request never got an answer. */
+  status: number;
+  /** The backend's stable code ("rate_limited", ...), or "network_error" / "unexpected_response". */
+  code: string;
+  /** Safe to show. */
+  message: string;
+  fieldErrors?: FieldErrors;
+  /** From Retry-After, on 429. */
+  retryAfterSec?: number;
+  /** Quote this when reporting a problem. */
+  requestId?: string;
+};
+
+export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; error: ApiFailure };
+
+/** "in 45 seconds", "in about 3 minutes", or "in a little while" when unknown. */
+export function retryText(seconds: number | undefined) {
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) return "in a little while";
+  if (seconds < 60) return `in ${Math.ceil(seconds)} seconds`;
+  const minutes = Math.ceil(seconds / 60);
+  return minutes === 1 ? "in about a minute" : `in about ${minutes} minutes`;
+}
+
+const GENERIC = "Something went wrong on our side. Please try again later.";
+
+const MESSAGES: Record<string, string> = {
+  validation_error: "Please fix the highlighted fields.",
+  bad_request: "Something went wrong with that request. Please refresh the page and try again.",
+  captcha_failed: "We couldn't confirm you're human. Please complete the check and try again.",
+  captcha_unavailable: "We couldn't run the security check just now. Please try again in a moment.",
+  invalid_token: "This link is invalid or has expired.",
+  invalid_password: "Your current password is incorrect.",
+  unauthorized: "Please sign in to continue.",
+  invalid_credentials: "Wrong email or password.",
+  email_not_verified: "Please confirm your email address first. We can send you a new link.",
+  invalid_origin: "This request was blocked. Please refresh the page and try again.",
+  forbidden: "You don't have permission to do that.",
+  member_not_verified: "This is available once your membership has been verified.",
+  not_found: "We couldn't find that.",
+  payload_too_large: "That's too much to send at once.",
+  newsletter_unavailable: "We couldn't sign you up just now. Please try again in a few minutes.",
+  backend_unavailable: "This service isn't available right now. Please try again later.",
+  network_error: "We couldn't reach the server. Check your connection and try again.",
+};
+
+/** The message to show for an error code. */
+export function friendlyMessage(code: string, retryAfterSec?: number) {
+  if (code === "rate_limited") return `Too many attempts. Please try again ${retryText(retryAfterSec)}.`;
+  return MESSAGES[code] ?? GENERIC;
+}
+
+/** Retry-After is seconds, or (rarely) an HTTP date. */
+export function parseRetryAfter(value: string | null, now = Date.now()): number | undefined {
+  if (!value) return undefined;
+  if (/^\d+$/.test(value.trim())) return Number(value.trim());
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? undefined : Math.max(0, Math.round((at - now) / 1000));
+}
+
+type ErrorBody = { error?: { code?: unknown; issues?: unknown }; requestId?: unknown };
+
+function fieldErrorsFrom(issues: unknown): FieldErrors | undefined {
+  if (!Array.isArray(issues)) return undefined;
+  const out: FieldErrors = {};
+  for (const issue of issues) {
+    const { path, message } = (issue ?? {}) as { path?: unknown; message?: unknown };
+    if (typeof path !== "string" || path === "" || typeof message !== "string" || message.length > 300) continue;
+    (out[path] ??= []).push(message);
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Turns any response into a result. Exported for tests. */
+export async function parseResponse<T>(res: Response): Promise<ApiResult<T>> {
+  const body: unknown = await res.json().catch(() => null);
+  if (res.ok) return { ok: true, status: res.status, data: (body ?? {}) as T };
+
+  const { error, requestId } = (body ?? {}) as ErrorBody;
+  const code = typeof error?.code === "string" && /^[a-z_]{1,64}$/.test(error.code) ? error.code : "unexpected_response";
+  const retryAfterSec = res.status === 429 ? parseRetryAfter(res.headers.get("retry-after")) : undefined;
+  return {
+    ok: false,
+    error: {
+      status: res.status,
+      code,
+      message: friendlyMessage(code, retryAfterSec),
+      fieldErrors: code === "validation_error" ? fieldErrorsFrom(error?.issues) : undefined,
+      retryAfterSec,
+      requestId: typeof requestId === "string" ? requestId : (res.headers.get("x-request-id") ?? undefined),
+    },
+  };
+}
+
+type RequestOptions = {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** JSON body. POST, PUT and PATCH always send one ({} when omitted), as the backend requires. */
+  body?: unknown;
+  /** Sent in X-Turnstile-Token (sign-up and password-reset requests). */
+  turnstileToken?: string;
+  signal?: AbortSignal;
+  /** For tests. */
+  fetchImpl?: typeof fetch;
+};
+
+/** Calls a same-origin /api path. Cookies travel automatically; nothing is stored in JS. */
+export async function apiRequest<T = { status: string; message?: string }>(path: `/api/${string}`, options: RequestOptions = {}): Promise<ApiResult<T>> {
+  const { method = "GET", body, turnstileToken, signal, fetchImpl = fetch } = options;
+  const headers: Record<string, string> = { accept: "application/json" };
+  const sendsBody = method === "POST" || method === "PUT" || method === "PATCH";
+  if (sendsBody) headers["content-type"] = "application/json";
+  if (turnstileToken) headers["x-turnstile-token"] = turnstileToken;
+
+  let res: Response;
+  try {
+    res = await fetchImpl(path, {
+      method,
+      headers,
+      body: sendsBody ? JSON.stringify(body ?? {}) : undefined,
+      credentials: "same-origin",
+      cache: "no-store",
+      signal,
+    });
+  } catch {
+    return { ok: false, error: { status: 0, code: "network_error", message: friendlyMessage("network_error") } };
+  }
+  return parseResponse<T>(res);
+}
