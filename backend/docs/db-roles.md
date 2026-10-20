@@ -15,7 +15,12 @@ Files:
 - [db-roles-verify.sql](db-roles-verify.sql): read-only checks, one row per check with an `ok` column.
 - [db-roles-rollback.sql](db-roles-rollback.sql): undoes it all.
 
-All three run in `test/db-roles.test.ts` against an in-process Postgres (PGlite) with every migration applied. That test also runs the real app as `mssn_app` (sign-up, sign-in, sessions, role changes, newsletter, rate-limit cleanup, `admin:create`, the dev seed) and drizzle's migrator as `mssn_migrator`. **None of it has been run on Neon yet.** Neon's own role handling is the part the test cannot cover.
+All three run in `test/db-roles.test.ts` against an in-process Postgres (PGlite) with every migration applied:
+
+- as a superuser;
+- as a **non-superuser owner with `CREATEROLE`**, the way `neondb_owner` is on Neon. That case reproduces both failures of the first Neon run and shows they are fixed.
+
+The test also runs the real app as `mssn_app` (sign-up, sign-in, sessions, role changes, newsletter, rate-limit cleanup, `admin:create`, the dev seed) and drizzle's migrator as `mssn_migrator`. The first rehearsal on a Neon branch found two problems (see [Notes from the first Neon run](#notes-from-the-first-neon-run)). **The fixed script has not been run on Neon yet**, so rehearse it on a dev branch again before production.
 
 ## What `mssn_app` may do
 
@@ -45,9 +50,18 @@ Do it all on a Neon **dev branch** first, then production.
 1. **Migrations first.** The script needs migrations `0000` to `0003` already applied (it stops if they are not). On a branch that is behind, run `npm run db:migrate` with the current `neondb_owner` direct URL. If `0003` fails on a seeded dev branch, see the note in [README.md](../README.md#local-setup).
 2. **Make a restore point.** In the Neon console, create a branch from the branch you are about to change (call it `before-roles`). Branching is instant and is the simplest way back.
 3. **Pick two passwords.** Generate two different random passwords, 20+ characters, letters and digits only (no `@ : / ? # %`, so they need no escaping in a URL). Store them in your password manager.
-4. **Run the script.** Copy `docs/db-roles.sql` somewhere outside the repo, replace `REPLACE_WITH_MIGRATOR_PASSWORD` and `REPLACE_WITH_APP_PASSWORD`, then paste the whole file into the Neon SQL Editor for the branch, connected as `neondb_owner`, and run it. It runs in one transaction: an error changes nothing. Delete the edited copy afterwards.
+4. **Run the script.**
+   1. Copy `docs/db-roles.sql` somewhere outside the repo and replace `REPLACE_WITH_MIGRATOR_PASSWORD` and `REPLACE_WITH_APP_PASSWORD`. On macOS, put it on the clipboard with `pbcopy < /path/to/edited-copy.sql`.
+   2. Paste it into the Neon SQL Editor for the branch, connected as `neondb_owner`, and run it.
+   3. **Check every result tab, not just the first.** The editor runs the script as separate statements and shows one tab per statement, so a green first tab does not mean the script succeeded. Every tab must be free of errors, and the last one should show `COMMIT`.
+   4. If any statement failed, the rest are skipped inside the open transaction, and nothing is committed. Click **ROLLBACK** in the editor before running anything else, fix the cause, and run the whole script again.
+   5. Clean up: delete the edited copy, empty the clipboard (`pbcopy < /dev/null` on macOS), and delete the query from the editor's history (it stores the query text, passwords included).
    - A `WARNING ... is owned by ..., not mssn_migrator` line means an object belonged to some other role and was left alone. Find out why before going on.
-5. **Verify.** Paste `docs/db-roles-verify.sql` into the SQL Editor and run it. In the first result every row must have `ok = true`. The second lists ownership: everything should say `mssn_migrator`. The file only reads the catalogs and ends with `ROLLBACK`.
+5. **Verify.** Paste `docs/db-roles-verify.sql` into the SQL Editor and run it (it holds no secrets). Look through all the result tabs:
+   - In the checks result, every row must have `ok = true`. That includes "schema drizzle owned by mssn_migrator", and the role-attribute rows (no superuser, createdb, createrole, replication or bypassrls).
+   - The ownership listing should say `mssn_migrator` everywhere.
+
+   The file only reads the catalogs and ends with `ROLLBACK`.
 6. **Build the two connection strings.** In the console, open **Connect** for the branch (or copy the existing strings and swap the user and password):
 
    ```text
@@ -91,7 +105,48 @@ Migrations run as `mssn_migrator`, so the default privileges set by the script a
 
 ## Things to know
 
-- **Rotating a password:** `ALTER ROLE mssn_app WITH PASSWORD '...';` in the SQL editor as `neondb_owner`, then update `DATABASE_URL` in Render and redeploy. Re-running `db-roles.sql` does not change passwords of existing roles.
+- **Rotating a password:** see [If a password or connection string leaks](#if-a-password-or-connection-string-leaks). Re-running `db-roles.sql` does not change passwords of existing roles.
 - **Another role that should connect** (say, read-only reporting) needs its own `GRANT CONNECT ON DATABASE ...`, because `PUBLIC` no longer has it, plus its own `USAGE` and `SELECT` grants.
 - **`db:studio`** runs as the migrator and can see and change everything. Use it on dev branches only.
 - **Neon branches:** privileges and ownership live in each branch's data, so the script is run per branch. Branches created afterwards from a branch that has it inherit the result.
+
+## Keeping the passwords secret
+
+**Never paste a connection string, a password or the edited copy of `db-roles.sql` into a chat tool (including AI assistants), a ticket, an issue, a pull request or a document.** Those keep copies you cannot fully delete. They belong only in:
+
+- your password manager;
+- the Render dashboard;
+- your own `backend/.env.local`;
+- the Neon SQL Editor, for the one run, after which you delete the query from its history.
+
+## If a password or connection string leaks
+
+Rotate **both** roles' passwords; you rarely know which one was exposed. Do it in this order:
+
+1. Generate two new passwords, as in runbook step 3.
+2. In the Neon SQL Editor, as `neondb_owner`, run (with the new values):
+
+   ```sql
+   ALTER ROLE mssn_app WITH PASSWORD 'new app password';
+   ALTER ROLE mssn_migrator WITH PASSWORD 'new migrator password';
+   ```
+
+   The old passwords stop working at once for new connections, so the running API fails to connect until step 3. Do it at a quiet hour.
+3. Update `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in Render with the new passwords and redeploy. Update your local `backend/.env.local` too.
+4. Delete the `ALTER ROLE` query from the Neon editor's history, and wipe the clipboard.
+5. If `neondb_owner`'s own password was exposed, reset it in the Neon console (Roles) as well.
+
+## Notes from the first Neon run
+
+The first rehearsal on a Neon branch failed twice. Both are fixed in `db-roles.sql`, and `test/db-roles.test.ts` now runs the script as a non-superuser owner to catch this kind of thing.
+
+- **`ALTER ROLE ... NOSUPERUSER ... NOREPLICATION NOBYPASSRLS` failed with "permission denied to alter role".**
+  - Cause: `neondb_owner` is not a superuser, and Postgres refuses any `ALTER ROLE` that names `SUPERUSER`, `REPLICATION` or `BYPASSRLS` from a non-superuser, even to switch them off.
+  - Fix: the script now says only `ALTER ROLE ... WITH LOGIN`. A role made with `CREATE ROLE` starts with none of those powers. A check in the same transaction then reads `pg_roles` and stops the script unless `rolsuper`, `rolcreatedb`, `rolcreaterole`, `rolreplication` and `rolbypassrls` are all false (and `rolcanlogin` true) for both roles. The guarantee is enforced, not assumed.
+- **Moving the tables to `mssn_migrator` failed with "permission denied for schema drizzle".**
+  - Cause: a table can only be given to an owner who has `CREATE` on the table's schema, and `drizzle` still belonged to `neondb_owner`.
+  - Fix: the script now hands the `drizzle` schema to `mssn_migrator` first, before moving any object. The rollback script does the same in reverse (the schema goes back before `REASSIGN OWNED`), and `db-roles-verify.sql` now checks who owns `drizzle`.
+- **The SQL Editor runs a script as separate statements, with one result tab per statement.** The first tab can be green while a later one failed. Always check every tab.
+- **After a failed run the editor's transaction stays open.** Click **ROLLBACK** before running anything else.
+- **macOS:** `pbcopy < file.sql` puts a file on the clipboard without opening it. Wipe the clipboard afterwards with `pbcopy < /dev/null`.
+- **The editor's history stores the query text.** Delete any entry that contained the edited script or an `ALTER ROLE ... PASSWORD`.
