@@ -5,14 +5,15 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, Calendar03Icon, Location01Icon } from "@hugeicons/core-free-icons";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { formatEventWhen } from "@/lib/format";
-import { getCurrentMember, getTicket } from "@/lib/portal/data";
+import { getTicket } from "@/lib/portal/data";
+import { requireMember } from "@/lib/auth/session";
 import { ticketQrSvg } from "@/lib/portal/qr";
 
 export const metadata: Metadata = { title: "Ticket" };
 
 export default async function TicketPage({ params }: PageProps<"/portal/tickets/[code]">) {
   const { code } = await params;
-  const member = await getCurrentMember();
+  const member = await requireMember("/portal/tickets");
   const ticket = await getTicket(member, code);
   if (!ticket) notFound();
   const qr = await ticketQrSvg(ticket.code);

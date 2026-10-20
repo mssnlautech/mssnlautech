@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, Logout01Icon, MenuTwoLineIcon, MultiplicationSignIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, MenuTwoLineIcon, MultiplicationSignIcon } from "@hugeicons/core-free-icons";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Logo } from "@/components/site/logo";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { comingSoonNav, mobileNav, portalHref, portalNav } from "@/lib/portal/nav";
@@ -71,11 +72,7 @@ function SidebarContents({
       <div className="border-t border-sidebar-border p-4">
         <p className="truncate text-sm font-medium">{memberName}</p>
         <p className="truncate text-xs text-white/60">{memberMeta}</p>
-        {/* TODO(auth): make this a sign-out action. */}
-        <Link href="/login" onClick={onNavigate} className="mt-3 inline-flex items-center gap-2 text-sm text-white/75 hover:text-brand-lime">
-          <HugeiconsIcon icon={Logout01Icon} size={18} />
-          Sign out
-        </Link>
+        <SignOutButton className="mt-3 inline-flex items-center gap-2 rounded-sm text-sm text-white/75 hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime" />
       </div>
     </>
   );

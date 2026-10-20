@@ -3,12 +3,12 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { LockIcon } from "@hugeicons/core-free-icons";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { ChangePasswordForm, ProfileForm } from "@/components/portal/profile-forms";
-import { getCurrentMember } from "@/lib/portal/data";
+import { requireMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
-  const member = await getCurrentMember();
+  const member = await requireMember("/portal/profile");
 
   return (
     <>
@@ -21,9 +21,10 @@ export default async function ProfilePage() {
           </h2>
 
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            {/* TODO(backend): GET /api/me returns no email address, so it can't be shown here yet. */}
             {[
-              ["School email", member.email],
               ["Matric number", member.matricNumber],
+              ["Membership", member.verificationStatus === "verified" ? "Confirmed" : "Awaiting confirmation"],
             ].map(([label, value]) => (
               <div key={label} className="rounded-lg bg-muted p-3">
                 <dt className="flex items-center gap-1 text-xs text-muted-foreground">
