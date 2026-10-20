@@ -1,102 +1,223 @@
 import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDb } from "./helpers";
+import { grantSuperAdmin } from "../src/admin/grant-super-admin";
+import { purgeStaleBuckets } from "../src/auth/rate-limit";
+import type { Database } from "../src/db";
+import { seedDatabase } from "../src/db/seed-data";
+import { call, createSignedInUser, createTestDb, makeApp, schema } from "./helpers";
 
-// Runs docs/db-roles.sql against the migrated in-process database and checks what each role
-// can and cannot do. This proves the SQL is valid and the privileges behave as documented.
-// It cannot prove how Neon itself provisions roles; see docs/db-roles.md.
+// Runs docs/db-roles.sql against the migrated in-process database, then checks what each role
+// can do: by asking Postgres (docs/db-roles-verify.sql), by trying, and by running the real app
+// as mssn_app. It proves the SQL and the privileges; it cannot prove how Neon provisions roles.
 
-let ctx: Awaited<ReturnType<typeof createTestDb>>;
+const MIGRATOR_PASSWORD = "migrator-test-password-0123";
+const APP_PASSWORD = "app-test-password-456789abc";
+const rolesScript = () =>
+  readFileSync("docs/db-roles.sql", "utf8")
+    .replace("REPLACE_WITH_MIGRATOR_PASSWORD", MIGRATOR_PASSWORD)
+    .replace("REPLACE_WITH_APP_PASSWORD", APP_PASSWORD);
+
+type Ctx = Awaited<ReturnType<typeof createTestDb>>;
+let ctx: Ctx;
 
 beforeAll(async () => {
   ctx = await createTestDb();
-  const script = readFileSync("docs/db-roles.sql", "utf8")
-    .replace("REPLACE_WITH_MIGRATOR_PASSWORD", "migrator-test-password")
-    .replace("REPLACE_WITH_APP_PASSWORD", "app-test-password");
-  await ctx.client.exec(script);
+  await ctx.client.exec(rolesScript());
 });
 afterAll(async () => {
   await ctx.client.close();
 });
 
-const can = async (role: string, privilege: string, table: string) => {
-  const r = await ctx.client.query<{ ok: boolean }>(`select has_table_privilege($1, $2, $3) as ok`, [role, `public.${table}`, privilege]);
+const can = async (client: PGlite, role: string, privilege: string, table: string) => {
+  const r = await client.query<{ ok: boolean }>(`select has_table_privilege($1, $2, $3) as ok`, [role, table.includes(".") ? table : `public.${table}`, privilege]);
   return r.rows[0]!.ok;
 };
 
-describe("database roles", () => {
-  it("hands ownership of the schema objects to the migrator", async () => {
-    const r = await ctx.client.query<{ tableowner: string }>(`select distinct tableowner from pg_tables where schemaname = 'public'`);
-    expect(r.rows.map((x) => x.tableowner)).toEqual(["mssn_migrator"]);
-    const fn = await ctx.client.query<{ owner: string }>(
-      `select pg_get_userbyid(proowner) as owner from pg_proc where proname = 'audit_log_reject_changes'`,
+/** Run `fn` with the session switched to `role`, always switching back. */
+async function as<T>(client: PGlite, role: string, fn: () => Promise<T>) {
+  await client.exec(`set role ${role}`);
+  try {
+    return await fn();
+  } finally {
+    await client.exec("reset role");
+  }
+}
+
+type Check = { check_name: string; expected: string; actual: string; ok: boolean };
+async function verify(client: PGlite) {
+  const results = await client.exec(readFileSync("docs/db-roles-verify.sql", "utf8"));
+  const checks = results.find((r) => r.fields.some((f) => f.name === "check_name"));
+  return checks!.rows as Check[];
+}
+
+describe("db-roles.sql", () => {
+  it("passes every check in db-roles-verify.sql", async () => {
+    const checks = await verify(ctx.client);
+    expect(checks.length).toBeGreaterThan(40);
+    expect(checks.filter((c) => !c.ok)).toEqual([]);
+  });
+
+  it("can be run again without changing the result", async () => {
+    await ctx.client.exec(rolesScript());
+    expect((await verify(ctx.client)).filter((c) => !c.ok)).toEqual([]);
+  });
+
+  it("hands every schema object to the migrator, including drizzle's bookkeeping", async () => {
+    const owners = await ctx.client.query<{ owner: string }>(
+      `select distinct pg_get_userbyid(c.relowner) as owner from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname in ('public', 'drizzle') and c.relkind in ('r', 'S')`,
     );
-    expect(fn.rows[0]!.owner).toBe("mssn_migrator");
+    expect(owners.rows.map((r) => r.owner)).toEqual(["mssn_migrator"]);
+    const other = await ctx.client.query<{ owner: string }>(
+      `select pg_get_userbyid(nspowner) as owner from pg_namespace where nspname = 'drizzle'
+       union all select pg_get_userbyid(proowner) from pg_proc where proname = 'audit_log_reject_changes'
+       union all select distinct pg_get_userbyid(typowner) from pg_type t join pg_namespace n on n.oid = t.typnamespace where n.nspname = 'public' and t.typtype = 'e'`,
+    );
+    expect(new Set(other.rows.map((r) => r.owner))).toEqual(new Set(["mssn_migrator"]));
   });
 
-  it("gives the app row access to ordinary tables", async () => {
-    for (const table of ["members", "user", "session", "rate_limits", "payments"]) {
-      for (const privilege of ["SELECT", "INSERT", "UPDATE", "DELETE"]) {
-        expect(await can("mssn_app", privilege, table), `${privilege} ${table}`).toBe(true);
-      }
+  it("gives the app exactly the per-table privileges the code needs", async () => {
+    const all = ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"];
+    const expected: Record<string, string[]> = {
+      session: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      verification: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      rate_limits: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      member_roles: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      roles: ["SELECT"],
+      audit_log: ["SELECT", "INSERT"],
+      user: ["SELECT", "INSERT", "UPDATE"],
+      account: ["SELECT", "INSERT", "UPDATE"],
+      members: ["SELECT", "INSERT", "UPDATE"],
+      payments: ["SELECT", "INSERT", "UPDATE"],
+      cbt_answer_keys: ["SELECT", "INSERT", "UPDATE"],
+    };
+    for (const [table, want] of Object.entries(expected)) {
+      const held = [];
+      for (const p of all) if (await can(ctx.client, "mssn_app", p, table)) held.push(p);
+      expect(held, table).toEqual(want);
     }
   });
 
-  it("lets the app only read and append to audit_log", async () => {
-    expect(await can("mssn_app", "SELECT", "audit_log")).toBe(true);
-    expect(await can("mssn_app", "INSERT", "audit_log")).toBe(true);
-    expect(await can("mssn_app", "UPDATE", "audit_log")).toBe(false);
-    expect(await can("mssn_app", "DELETE", "audit_log")).toBe(false);
-    expect(await can("mssn_app", "TRUNCATE", "audit_log")).toBe(false);
-  });
-
-  it("denies the app any DDL", async () => {
-    const r = await ctx.client.query<{ ok: boolean }>(`select has_schema_privilege('mssn_app', 'public', 'CREATE') as ok`);
-    expect(r.rows[0]!.ok).toBe(false);
-    await ctx.client.exec("set role mssn_app");
-    try {
-      await expect(ctx.client.exec("create table sneaky (id int)")).rejects.toThrow(/permission denied/i);
-      await expect(ctx.client.exec("alter table members add column x int")).rejects.toThrow(/must be owner|permission denied/i);
-      await expect(ctx.client.exec("drop table members")).rejects.toThrow(/must be owner|permission denied/i);
-    } finally {
-      await ctx.client.exec("reset role");
-    }
-  });
-
-  it("actually enforces the audit_log restriction when acting as the app role", async () => {
+  it("enforces the audit_log, DDL and temp-table restrictions when acting as the app", async () => {
     await ctx.client.exec("insert into audit_log (action) values ('roles.test')");
-    await ctx.client.exec("set role mssn_app");
-    try {
+    await as(ctx.client, "mssn_app", async () => {
       await ctx.client.exec("insert into audit_log (action) values ('roles.test.app')");
       await expect(ctx.client.exec("update audit_log set action = 'tampered'")).rejects.toThrow(/permission denied/i);
       await expect(ctx.client.exec("delete from audit_log")).rejects.toThrow(/permission denied/i);
-    } finally {
-      await ctx.client.exec("reset role");
-    }
+      await expect(ctx.client.exec("truncate audit_log")).rejects.toThrow(/permission denied/i);
+      await expect(ctx.client.exec("delete from members")).rejects.toThrow(/permission denied/i);
+      await expect(ctx.client.exec("insert into roles (key, name, description) values ('x', 'x', 'x')")).rejects.toThrow(/permission denied/i);
+      await expect(ctx.client.exec("create table sneaky (id int)")).rejects.toThrow(/permission denied/i);
+      await expect(ctx.client.exec("create temporary table sneaky (id int)")).rejects.toThrow(/permission denied/i);
+      await expect(ctx.client.exec("alter table members add column x int")).rejects.toThrow(/must be owner|permission denied/i);
+      await expect(ctx.client.exec("drop table members")).rejects.toThrow(/must be owner|permission denied/i);
+      await expect(ctx.client.exec("select * from drizzle.__drizzle_migrations")).rejects.toThrow(/permission denied/i);
+    });
   });
 
-  it("lets the migrator change the schema, and future tables are readable and writable by the app", async () => {
-    await ctx.client.exec("set role mssn_migrator");
+  it("lets the migrator run drizzle's migrator and create tables that get the default grants", async () => {
+    const db = drizzle(ctx.client, { schema });
+    await as(ctx.client, "mssn_migrator", async () => {
+      await migrate(db, { migrationsFolder: "src/db/migrations" });
+      await ctx.client.exec("create table future_thing (id serial primary key, note text)");
+    });
+    for (const p of ["SELECT", "INSERT", "UPDATE"]) expect(await can(ctx.client, "mssn_app", p, "future_thing"), p).toBe(true);
+    // DELETE is a decision a migration makes on purpose, never a default.
+    expect(await can(ctx.client, "mssn_app", "DELETE", "future_thing")).toBe(false);
+    await as(ctx.client, "mssn_app", () => ctx.client.exec("insert into future_thing (note) values ('serial works')"));
+  });
+
+  it("refuses to run with the password placeholders or before the auth migration", async () => {
+    const fresh = await createTestDb();
     try {
-      await ctx.client.exec("create table future_thing (id int primary key)");
+      await expect(fresh.client.exec(readFileSync("docs/db-roles.sql", "utf8"))).rejects.toThrow(/placeholders/);
+      await fresh.client.exec("rollback");
+      const roles = await fresh.client.query(`select 1 from pg_roles where rolname in ('mssn_app', 'mssn_migrator')`);
+      expect(roles.rows).toHaveLength(0);
+    } finally {
+      await fresh.client.close();
+    }
+    const empty = new PGlite();
+    try {
+      await expect(empty.exec(rolesScript())).rejects.toThrow(/migrations 0000-0003/);
+      await empty.exec("rollback");
+    } finally {
+      await empty.close();
+    }
+  });
+});
+
+describe("db-roles.sql: the real app as mssn_app", () => {
+  it("registers, signs in, manages sessions and roles, signs up for the newsletter and cleans up", async () => {
+    const t = await makeApp({ db: ctx.db as Database });
+    try {
+      await ctx.client.exec("set role mssn_app");
+      // Sign-up, email confirmation and sign-in (user, account, members, verification, session, audit_log, rate_limits).
+      const admin = await createSignedInUser(t);
+      const other = await createSignedInUser(t);
+      // admin:create path: role lookup, member_roles insert, audit row.
+      await grantSuperAdmin(ctx.db as Database, t.env.AUDIT_HMAC_SECRET, admin.email);
+      const roleUrl = `/api/admin/members/${other.body.matricNumber as string}/roles/welfare`;
+      expect((await call(t, "PUT", roleUrl, {}, { cookie: admin.cookie })).statusCode).toBe(200);
+      // Revoke takes a FOR UPDATE lock on member_roles, which needs UPDATE.
+      expect((await call(t, "DELETE", roleUrl, undefined, { cookie: admin.cookie })).statusCode).toBe(200);
+      expect((await call(t, "PUT", `/api/admin/members/${other.body.matricNumber as string}/verification`, { status: "verified" }, { cookie: admin.cookie })).statusCode).toBe(200);
+      // Sessions: list, revoke everywhere, sign out.
+      expect((await call(t, "GET", "/api/auth/sessions", undefined, { cookie: other.cookie })).statusCode).toBe(200);
+      expect((await call(t, "POST", "/api/auth/sign-out-all", {}, { cookie: other.cookie })).statusCode).toBe(200);
+      expect((await call(t, "POST", "/api/auth/sign-out", {}, { cookie: admin.cookie })).statusCode).toBe(200);
+      // Newsletter (rate_limits upsert).
+      const sub = await call(t, "POST", "/api/newsletter/subscribe", { email: "roles-reader@example.com", website: "", turnstileToken: "good-captcha-token" });
+      expect(sub.statusCode).toBe(200);
+      await t.settle();
+      // Housekeeping delete, and the dev seed (inserts into the not-yet-routed tables).
+      await purgeStaleBuckets(ctx.db as Database, new Date(Date.now() + 3 * 24 * 60 * 60 * 1000));
+      await seedDatabase(ctx.db as Database);
+      const who = await ctx.client.query<{ u: string }>("select current_user as u");
+      expect(who.rows[0]!.u).toBe("mssn_app");
     } finally {
       await ctx.client.exec("reset role");
+      await t.close();
     }
-    expect(await can("mssn_app", "SELECT", "future_thing")).toBe(true);
-    expect(await can("mssn_app", "INSERT", "future_thing")).toBe(true);
-    expect(await can("mssn_app", "DELETE", "future_thing")).toBe(true);
+  });
+});
+
+describe("db-roles.sql: around the edges", () => {
+  it("drizzle's migrator needs CREATE on the database, which is why the script grants it", async () => {
+    const fresh = await createTestDb();
+    try {
+      await fresh.client.exec(rolesScript());
+      await fresh.client.exec(`revoke create on database ${(await fresh.client.query<{ d: string }>("select current_database() as d")).rows[0]!.d} from mssn_migrator`);
+      const db = drizzle(fresh.client, { schema });
+      const err = await as(fresh.client, "mssn_migrator", () => migrate(db, { migrationsFolder: "src/db/migrations" })).then(
+        () => null,
+        (e: unknown) => e as Error & { cause?: unknown },
+      );
+      expect(err?.message).toMatch(/CREATE SCHEMA IF NOT EXISTS/);
+      expect(String(err?.cause)).toMatch(/permission denied for database/i);
+    } finally {
+      await fresh.client.close();
+    }
   });
 
-  it("neither role is a superuser or can create roles or databases", async () => {
-    const r = await ctx.client.query<{ rolname: string; rolsuper: boolean; rolcreaterole: boolean; rolcreatedb: boolean; rolbypassrls: boolean }>(
-      `select rolname, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls from pg_roles where rolname in ('mssn_app','mssn_migrator')`,
-    );
-    expect(r.rows).toHaveLength(2);
-    for (const row of r.rows) {
-      expect(row.rolsuper).toBe(false);
-      expect(row.rolcreaterole).toBe(false);
-      expect(row.rolcreatedb).toBe(false);
-      expect(row.rolbypassrls).toBe(false);
+  it("db-roles-rollback.sql hands everything back and removes both roles", async () => {
+    const fresh = await createTestDb();
+    try {
+      await fresh.client.exec(rolesScript());
+      await fresh.client.exec(readFileSync("docs/db-roles-rollback.sql", "utf8"));
+      const roles = await fresh.client.query(`select 1 from pg_roles where rolname in ('mssn_app', 'mssn_migrator')`);
+      expect(roles.rows).toHaveLength(0);
+      const owners = await fresh.client.query<{ owner: string }>(
+        `select distinct pg_get_userbyid(relowner) as owner from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'drizzle') and relkind = 'r'`,
+      );
+      expect(owners.rows.map((r) => r.owner)).toEqual([(await fresh.client.query<{ u: string }>("select current_user as u")).rows[0]!.u]);
+      // The original owner can migrate again.
+      await migrate(drizzle(fresh.client, { schema }), { migrationsFolder: "src/db/migrations" });
+    } finally {
+      await fresh.client.close();
     }
   });
 });
