@@ -154,6 +154,10 @@ const runtimeEnvSchema = z
         ctx.addIssue({ code: "custom", path: ["NEWSLETTER_CONFIRM_REDIRECT_URL"], message: "must be a page on APP_URL" });
       }
     }
+    // Cloudflare's published test secrets (1x always passes, 2x always fails, 3x "already spent").
+    if (env.NODE_ENV === "production" && /^[123]x0{31}AA$/.test(env.TURNSTILE_SECRET_KEY)) {
+      ctx.addIssue({ code: "custom", path: ["TURNSTILE_SECRET_KEY"], message: "is a Cloudflare test key; production needs the real secret" });
+    }
     if (env.NODE_ENV === "production" && env.BACKEND_PROXY_SECRET === undefined) {
       ctx.addIssue({ code: "custom", path: ["BACKEND_PROXY_SECRET"], message: "is required in production (see docs/production-checklist.md)" });
     }

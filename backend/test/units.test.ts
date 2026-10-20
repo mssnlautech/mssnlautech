@@ -148,6 +148,10 @@ describe("environment validation", () => {
     expect(() => loadEnv(complete)).not.toThrow();
     expect(() => loadEnv({ ...complete, BACKEND_PROXY_SECRET: undefined })).toThrow(/BACKEND_PROXY_SECRET/);
     expect(() => loadEnv({ ...complete, BACKEND_PROXY_SECRET: "" })).toThrow(/BACKEND_PROXY_SECRET/);
+    for (const key of ["1x0000000000000000000000000000000AA", "2x0000000000000000000000000000000AA", "3x0000000000000000000000000000000AA"]) {
+      expect(() => loadEnv({ ...complete, TURNSTILE_SECRET_KEY: key }), key).toThrow(/TURNSTILE_SECRET_KEY/);
+      expect(() => loadEnv({ ...good(), TURNSTILE_SECRET_KEY: key }), `${key} in development`).not.toThrow();
+    }
     expect(() =>
       loadEnv({ ...prod, APP_URL: "https://example.org", TRUSTED_ORIGINS: "https://example.org,http://localhost:3000", TRUST_PROXY: "1" }),
     ).toThrow(/https/);
