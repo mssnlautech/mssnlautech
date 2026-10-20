@@ -31,3 +31,12 @@ export function formValues(form: HTMLFormElement): Record<string, string> {
   for (const [key, value] of new FormData(form)) if (typeof value === "string") out[key] = value;
   return out;
 }
+
+/** Moves field errors from the backend's field name to the form's (e.g. newPassword -> password). */
+export function renameField(state: FormState, from: string, to: string): FormState {
+  const errors = state.fieldErrors?.[from];
+  if (!errors) return state;
+  const { [from]: _moved, ...rest } = state.fieldErrors ?? {};
+  void _moved;
+  return { ...state, fieldErrors: { ...rest, [to]: errors } };
+}

@@ -72,7 +72,7 @@ function SidebarContents({
       <div className="border-t border-sidebar-border p-4">
         <p className="truncate text-sm font-medium">{memberName}</p>
         <p className="truncate text-xs text-white/60">{memberMeta}</p>
-        <SignOutButton className="mt-3 inline-flex items-center gap-2 rounded-sm text-sm text-white/75 hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime" />
+        <SignOutButton errorClassName="text-red-300" className="mt-3 inline-flex items-center gap-2 rounded-sm text-sm text-white/75 hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime" />
       </div>
     </>
   );

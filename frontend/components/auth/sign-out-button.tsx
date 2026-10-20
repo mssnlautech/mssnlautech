@@ -12,7 +12,18 @@ import { cn } from "@/lib/utils";
  * the sign-in page and refreshes, so no portal page stays in the router cache. `everywhere`
  * uses sign-out-all instead, ending every session of the account.
  */
-export function SignOutButton({ everywhere = false, className, children }: { everywhere?: boolean; className?: string; children?: React.ReactNode }) {
+export function SignOutButton({
+  everywhere = false,
+  className,
+  errorClassName = "text-destructive",
+  children,
+}: {
+  everywhere?: boolean;
+  className?: string;
+  /** The error text's colour, for the background it sits on. */
+  errorClassName?: string;
+  children?: React.ReactNode;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
@@ -42,7 +53,7 @@ export function SignOutButton({ everywhere = false, className, children }: { eve
           </>
         )}
       </button>
-      <span role="alert" className="block text-xs text-red-300 empty:hidden">
+      <span role="alert" className={cn("block text-xs empty:hidden", errorClassName)}>
         {error}
       </span>
     </>

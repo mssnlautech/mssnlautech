@@ -6,15 +6,9 @@ import { FormNotice, PasswordField } from "@/components/auth/form-fields";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api/client";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/config";
-import { failureState, formValues, invalidState, type FormState } from "@/lib/auth/form-state";
+import { failureState, formValues, invalidState, renameField } from "@/lib/auth/form-state";
 import { resetPasswordSchema } from "@/lib/auth/schemas";
 import { useFormSubmit } from "@/lib/auth/use-form-submit";
-
-/** The backend calls the field newPassword; the form calls it password. */
-function renameNewPassword(state: FormState): FormState {
-  const { newPassword, ...rest } = state.fieldErrors ?? {};
-  return newPassword ? { ...state, fieldErrors: { ...rest, password: newPassword } } : state;
-}
 
 /** POST /api/auth/reset-password with the token from the emailed link. Every session is signed out on success. */
 export function ResetPasswordForm({ token }: { token: string }) {
@@ -32,7 +26,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
         router.replace("/login?reset=1");
         return { status: "success", message: "Password changed. Taking you to sign in…" };
       }
-      return renameNewPassword(failureState(result.error));
+      // The backend calls the field newPassword; the form calls it password.
+      return renameField(failureState(result.error), "newPassword", "password");
     });
   }
 
