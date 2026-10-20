@@ -57,24 +57,21 @@ Changing the schema: edit `src/db/schema/`, run `npm run db:generate`, **read th
 - **Shutdown**: on SIGTERM/SIGINT the server stops accepting connections, finishes in-flight requests, then ends the pool. A 10 s watchdog forces exit.
 - `/health` never touches the database. `/ready` runs `select 1` with a 3 s cap and answers `503` without detail on failure.
 
-### Client IP behind Render (`TRUST_PROXY`)
+### Client IP behind Vercel and Render (`TRUST_PROXY`)
 
-Rate limiting and the audit log need the real client IP. `TRUST_PROXY` is the number of proxy hops to trust in `X-Forwarded-For`, counted from the right. It must be set explicitly in production (boot fails otherwise) and plain `true` is not accepted, because trusting the whole header lets a client forge its own IP.
+Rate limiting, the audit log's IP hash and Turnstile's `remoteip` all use `request.clientIp` (`src/auth/proxy.ts`), never `request.ip`, and lint refuses `request.ip`. `clientIp` is the `X-Forwarded-For` entry chosen by `TRUST_PROXY` **only** when the request carried `X-Mssn-Proxy-Secret` matching `BACKEND_PROXY_SECRET`. Otherwise (and on `/health`) it is the TCP peer. Requests without the secret are refused before they reach a route anyway, so a forged header gets nowhere.
 
-What I could establish about Render: it appends to `X-Forwarded-For` and does not strip a value the client sent; Render community threads recommend `True-Client-IP` for the client address and report that **3** hops are in front of an Express app (these are community reports, not Render documentation, and Render's own docs say nothing on this). I could not test against a live Render service from here, so treat `3` as a starting guess and verify after the first deploy:
-
-1. Deploy with `TRUST_PROXY=3` and `LOG_LEVEL=info`.
-2. Find your public IP (`curl ifconfig.me`).
-3. Request any route with a forged header: `curl -H 'X-Forwarded-For: 6.6.6.6' https://<service>/health`.
-4. In the Render logs, `remoteAddress` on that request must equal your real IP. If it shows `6.6.6.6` the number is too high (forgeable); if it shows a Render or Cloudflare address it is too low (everyone shares one rate-limit bucket). Adjust and repeat.
+`TRUST_PROXY` is the number of proxy hops to trust, counted from the right. It must be set explicitly in production (boot fails otherwise), and plain `true` is not accepted. The hop count for browser → Vercel → Render → backend, the reasoning behind the starting value, and the forged-header check to run after the first deploy are in [docs/production-checklist.md](docs/production-checklist.md#client-ip-and-trust_proxy).
 
 The hop-count logic itself is verified locally: with `X-Forwarded-For: 6.6.6.6, 203.0.113.7, 198.51.100.1` and a peer address of `10.0.0.9`, hops `1`, `2`, `3` give `198.51.100.1`, `203.0.113.7`, `6.6.6.6`, and `false` gives `10.0.0.9`.
 
+The request log's `remoteAddress` is the TCP peer (Render's proxy), not the client. That line is written before the secret is checked, so a forwarded value there could be forged.
+
 ### How the browser reaches the API
 
-The chosen design is a **Next rewrite** from `/api/*` to this service: the browser only ever talks to the site's own origin, so the session cookie is host-only (no `Domain`, `__Host-` prefix in production) and no CORS is involved. The exact `next.config.ts` change is in [docs/auth-api.md](docs/auth-api.md#1-same-origin-access-through-a-next-rewrite).
+The chosen design is a **Next proxy rewrite** from `/api/*` to this service: the browser only ever talks to the site's own origin, so the session cookie is host-only (no `Domain`, `__Host-` prefix in production) and no CORS is involved. The frontend's `proxy.ts` adds the shared secret on the way through; the exact file is in [docs/auth-api.md](docs/auth-api.md#1-same-origin-access-through-a-next-rewrite).
 
-Consequence for `TRUST_PROXY`: the backend sees the Next server as its caller, so the hop count is one more than it would be with direct access, and the forged-header check above must be re-run once the rewrite is live. Rate limits are per IP, so a wrong count either makes every visitor share one bucket or makes the limiter spoofable.
+Because every `/api/*` request must carry the secret, a browser cannot call this service directly in production, so leave `CORS_ALLOWED_ORIGINS` empty there.
 
 An `api.` subdomain would also work (the cookie would need a `Domain`, which conflicts with `__Host-`, and CORS would have to be configured) and is not what this code is set up for.
 
