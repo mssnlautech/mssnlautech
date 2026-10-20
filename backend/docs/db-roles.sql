@@ -55,9 +55,24 @@ BEGIN
   END IF;
 END $$;
 
--- Enforced even if the roles already existed: log in, nothing else special.
-ALTER ROLE mssn_migrator WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;
-ALTER ROLE mssn_app      WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;
+-- LOGIN only. Postgres refuses any ALTER ROLE that names SUPERUSER, REPLICATION or BYPASSRLS
+-- (even NOSUPERUSER) unless you are a superuser, and neondb_owner is not ("permission denied to
+-- alter role"). A role made with CREATE ROLE starts with none of those powers anyway; the check
+-- below proves it instead of assuming it, and stops the script if a pre-existing role has any.
+ALTER ROLE mssn_migrator WITH LOGIN;
+ALTER ROLE mssn_app WITH LOGIN;
+
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT rolname FROM pg_roles
+    WHERE rolname IN ('mssn_migrator', 'mssn_app')
+      AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR NOT rolcanlogin)
+  LOOP
+    RAISE EXCEPTION 'Role % has an attribute it must not have (superuser, createdb, createrole, replication or bypassrls) or cannot log in. Fix it as a superuser, or drop the role and run this again.', r.rolname;
+  END LOOP;
+END $$;
 
 -- ── 2. Database and schema access ───────────────────────────────────────────────────────
 -- Needed on Postgres 16+ for the ownership transfer and the default privileges below.
@@ -81,6 +96,16 @@ GRANT USAGE, CREATE ON SCHEMA public TO mssn_migrator;
 GRANT USAGE ON SCHEMA public TO mssn_app;
 
 -- ── 3. The migrator owns the schema objects ─────────────────────────────────────────────
+-- The drizzle schema first: giving a table a new owner requires that owner to have CREATE on the
+-- table's schema, so drizzle.__drizzle_migrations cannot move until mssn_migrator owns drizzle
+-- ("permission denied for schema drizzle" otherwise).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'drizzle' AND pg_get_userbyid(nspowner) <> 'mssn_migrator') THEN
+    ALTER SCHEMA drizzle OWNER TO mssn_migrator;
+  END IF;
+END $$;
+
 -- Everything the current user owns in public and drizzle moves to mssn_migrator, so later
 -- migrations (run as the migrator) can ALTER it. A table's own sequences (serial, identity)
 -- move with the table. Objects owned by any other role are left alone and reported.
@@ -114,11 +139,6 @@ BEGIN
   LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO mssn_migrator', r.obj);
   END LOOP;
-
-  -- drizzle-kit's bookkeeping schema (drizzle.__drizzle_migrations moved with the loop above).
-  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'drizzle' AND pg_get_userbyid(nspowner) = current_user) THEN
-    ALTER SCHEMA drizzle OWNER TO mssn_migrator;
-  END IF;
 
   FOR r IN
     SELECT c.oid::regclass AS obj, pg_get_userbyid(c.relowner) AS owner FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

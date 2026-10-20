@@ -11,7 +11,16 @@ BEGIN;
 GRANT mssn_migrator TO CURRENT_USER;
 GRANT mssn_app TO CURRENT_USER;
 
--- Every object the migrator owns (tables, types, the trigger function, the drizzle schema) comes back.
+-- The drizzle schema first, explicitly: a table can only be handed to an owner with CREATE on its
+-- schema, so drizzle.__drizzle_migrations cannot come back while mssn_migrator owns drizzle.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'drizzle' AND pg_get_userbyid(nspowner) = 'mssn_migrator') THEN
+    EXECUTE format('ALTER SCHEMA drizzle OWNER TO %I', current_user);
+  END IF;
+END $$;
+
+-- Every other object the migrator owns (tables, types, the trigger function) comes back.
 REASSIGN OWNED BY mssn_migrator TO CURRENT_USER;
 -- Then every privilege granted to the two roles, and the migrator's default privileges, go away.
 DROP OWNED BY mssn_app;

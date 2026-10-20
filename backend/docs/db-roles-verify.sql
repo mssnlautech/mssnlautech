@@ -48,6 +48,8 @@ checks(check_name, expected, actual) AS (
   UNION ALL SELECT 'mssn_app CREATE on schema public',      'false', has_schema_privilege('mssn_app', 'public', 'CREATE')::text
   UNION ALL SELECT 'PUBLIC CREATE on schema public',        'false', has_schema_privilege('public', 'public', 'CREATE')::text
   UNION ALL SELECT 'mssn_migrator CREATE on schema public', 'true',  has_schema_privilege('mssn_migrator', 'public', 'CREATE')::text
+  UNION ALL SELECT 'schema drizzle owned by mssn_migrator', 'mssn_migrator',
+         coalesce((SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname = 'drizzle'), '(no drizzle schema: run db:migrate first)')
   UNION ALL SELECT 'mssn_app USAGE on schema drizzle', 'false',
          CASE WHEN to_regnamespace('drizzle') IS NULL THEN 'false' ELSE has_schema_privilege('mssn_app', 'drizzle', 'USAGE')::text END
   -- database
