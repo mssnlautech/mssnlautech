@@ -221,3 +221,97 @@ describe("db-roles.sql: around the edges", () => {
     }
   });
 });
+
+// Neon's owner role (neondb_owner) is not a superuser: it has CREATEROLE and owns the database
+// and every object. PGlite runs as a superuser, which hid two failures of the first Neon run, so
+// these tests rebuild that situation with a non-superuser owner and run the scripts as it.
+const NEON_OWNER = "neon_owner_sim";
+
+async function neonLikeDb() {
+  const fresh = await createTestDb();
+  const c = fresh.client;
+  await c.exec(`create role ${NEON_OWNER} login createrole`);
+  await c.exec(`alter database ${(await c.query<{ d: string }>("select current_database() as d")).rows[0]!.d} owner to ${NEON_OWNER}`);
+  await c.exec(`
+    do $$
+    declare r record;
+    begin
+      alter schema drizzle owner to ${NEON_OWNER};
+      for r in select c.oid::regclass as obj from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname in ('public', 'drizzle') and c.relkind in ('r', 'p') loop
+        execute format('alter table %s owner to ${NEON_OWNER}', r.obj);
+      end loop;
+      for r in select t.oid::regtype as obj from pg_type t join pg_namespace n on n.oid = t.typnamespace
+               where n.nspname = 'public' and t.typtype = 'e' loop
+        execute format('alter type %s owner to ${NEON_OWNER}', r.obj);
+      end loop;
+      alter function public.audit_log_reject_changes() owner to ${NEON_OWNER};
+    end $$;
+  `);
+  return fresh;
+}
+
+describe("db-roles.sql as a non-superuser owner, as on Neon", () => {
+  it("never names SUPERUSER, REPLICATION or BYPASSRLS in an ALTER ROLE", () => {
+    const statements = readFileSync("docs/db-roles.sql", "utf8")
+      .split("\n")
+      .filter((l) => !l.trimStart().startsWith("--") && /ALTER ROLE/i.test(l));
+    expect(statements.length).toBeGreaterThan(0);
+    for (const s of statements) expect(s, s).not.toMatch(/SUPERUSER|REPLICATION|BYPASSRLS/i);
+  });
+
+  it("reproduces both failures of the first run with the old statements", async () => {
+    const fresh = await neonLikeDb();
+    try {
+      await as(fresh.client, NEON_OWNER, async () => {
+        await fresh.client.exec("create role old_style login");
+        await expect(fresh.client.exec("alter role old_style with login nosuperuser nocreatedb nocreaterole noreplication nobypassrls inherit")).rejects.toThrow(
+          /permission denied to alter role/i,
+        );
+        await fresh.client.exec("create role old_migrator login; grant old_migrator to current_user");
+        await expect(fresh.client.exec("alter table drizzle.__drizzle_migrations owner to old_migrator")).rejects.toThrow(/permission denied for schema drizzle/i);
+      });
+    } finally {
+      await fresh.client.close();
+    }
+  });
+
+  it("runs, passes every check, and rolls back", async () => {
+    const fresh = await neonLikeDb();
+    try {
+      await as(fresh.client, NEON_OWNER, () => fresh.client.exec(rolesScript()));
+      expect((await verify(fresh.client)).filter((c) => !c.ok)).toEqual([]);
+      const drizzleOwner = await fresh.client.query<{ o: string }>("select pg_get_userbyid(nspowner) as o from pg_namespace where nspname = 'drizzle'");
+      expect(drizzleOwner.rows[0]!.o).toBe("mssn_migrator");
+
+      // Again, as an operator re-running it would.
+      await as(fresh.client, NEON_OWNER, () => fresh.client.exec(rolesScript()));
+      expect((await verify(fresh.client)).filter((c) => !c.ok)).toEqual([]);
+
+      await as(fresh.client, NEON_OWNER, () => fresh.client.exec(readFileSync("docs/db-roles-rollback.sql", "utf8")));
+      const owners = await fresh.client.query<{ owner: string }>(
+        `select distinct pg_get_userbyid(relowner) as owner from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname in ('public', 'drizzle') and relkind = 'r'
+         union select pg_get_userbyid(nspowner) from pg_namespace where nspname = 'drizzle'`,
+      );
+      expect(owners.rows.map((r) => r.owner)).toEqual([NEON_OWNER]);
+      expect((await fresh.client.query(`select 1 from pg_roles where rolname in ('mssn_app', 'mssn_migrator')`)).rows).toHaveLength(0);
+    } finally {
+      await fresh.client.close();
+    }
+  });
+
+  it("stops if an existing role has a power it must not have, and changes nothing", async () => {
+    // As a superuser: the only kind of owner whose ALTER ROLE on someone else's role gets as far
+    // as the check (Neon's owner would already be refused by the ALTER ROLE).
+    const fresh = await createTestDb();
+    try {
+      await fresh.client.exec("create role mssn_app login createdb");
+      await expect(fresh.client.exec(rolesScript())).rejects.toThrow(/Role mssn_app has an attribute/);
+      await fresh.client.exec("rollback");
+      expect((await fresh.client.query(`select 1 from pg_roles where rolname = 'mssn_migrator'`)).rows).toHaveLength(0);
+    } finally {
+      await fresh.client.close();
+    }
+  });
+});
