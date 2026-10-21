@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PATHNAME_HEADER, backendBaseUrl, backendRequestHeaders } from "@/lib/backend-headers";
+import { IP_TEST_HEADERS } from "@/lib/iptest";
 
 // Forwards the browser's /api/* calls to the backend (BACKEND_URL), adding the shared proxy
 // secret. The browser only ever talks to this site, so the session cookie stays host-only and
@@ -17,6 +18,18 @@ const unavailable = () =>
   );
 
 export function proxy(request: NextRequest) {
+  // ── TEMPORARY: DELETE BEFORE MERGE (Netlify IP-header probe) ──────────────────────────────
+  // Only for the exact path /iptest: report what this proxy sees as x-debug-<header> response
+  // headers, then let app/iptest/route.ts answer. Returns before any backend or secret logic, so
+  // it works without BACKEND_PROXY_SECRET and changes nothing for /api/* or /portal/*.
+  if (request.nextUrl.pathname === "/iptest") {
+    const response = NextResponse.next();
+    for (const name of IP_TEST_HEADERS) response.headers.set(`x-debug-${name}`, request.headers.get(name) ?? "(absent)");
+    response.headers.set("cache-control", "no-store");
+    return response;
+  }
+  // ── END TEMPORARY ─────────────────────────────────────────────────────────────────────────
+
   if (!request.nextUrl.pathname.startsWith("/api/")) {
     const headers = new Headers(request.headers);
     headers.set(PATHNAME_HEADER, request.nextUrl.pathname);
@@ -34,4 +47,5 @@ export function proxy(request: NextRequest) {
   return NextResponse.rewrite(target, { request: { headers } });
 }
 
-export const config = { matcher: ["/api/:path*", "/portal/:path*"] };
+// TEMPORARY: "/iptest" is only for the Netlify IP-header probe above. DELETE BEFORE MERGE.
+export const config = { matcher: ["/api/:path*", "/portal/:path*", "/iptest"] };
