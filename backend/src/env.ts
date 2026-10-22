@@ -23,6 +23,23 @@ const isPooler = (value: string) => hostOf(value).includes("-pooler");
 
 const postgresUrl = z.string().refine(isPostgresUrl, "must be a postgres:// or postgresql:// connection string");
 
+/** A positive whole number written as plain digits ("5", not "5.0", "0x5" or "5e0"). */
+const positiveId = z
+  .string("is required")
+  .regex(/^[1-9]\d{0,9}$/, "must be a positive whole number")
+  .transform(Number);
+
+/** Empty means unset, so `KEY=` in an env file behaves like leaving the line out. */
+const optionalEmail = z.preprocess((v) => (v === "" ? undefined : v), z.email("must be an email address").optional());
+
+function parseUrl(value: string) {
+  try {
+    return new URL(value);
+  } catch {
+    return null;
+  }
+}
+
 /** A browser origin: scheme + host (+ port), no path, no wildcard. */
 function isOrigin(value: string) {
   if (value.includes("*")) return false;
@@ -59,6 +76,29 @@ const runtimeEnvSchema = z
     TRUST_PROXY: z.string().optional(),
     /** Signs cookies when signed cookies are used. At least 32 characters. */
     COOKIE_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+
+    /** Signs and encrypts auth tokens and cookies. Random, at least 32 characters. */
+    BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters"),
+    /** Public origin of the site as the browser sees it (the Next app). Used for auth base URL and email links. */
+    APP_URL: z.string().refine(isOrigin, "must be an exact origin like https://example.org (no path)"),
+    /** Origins allowed to make state-changing requests (CSRF check). Must include APP_URL. */
+    TRUSTED_ORIGINS: z.string().transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+    /** Cloudflare Turnstile secret key, verified server-side on sign-up and password reset. */
+    TURNSTILE_SECRET_KEY: z.string().min(1, "is required"),
+    /** Brevo transactional email API key. */
+    BREVO_API_KEY: z.string().min(1, "is required"),
+    MAIL_FROM_ADDRESS: z.email("must be an email address"),
+    MAIL_FROM_NAME: z.string().trim().min(1, "is required").max(100),
+    /** Optional Reply-To on transactional mail (verification, reset), e.g. a monitored inbox. */
+    MAIL_REPLY_TO_ADDRESS: optionalEmail,
+    /** Brevo contact list newsletter subscribers are added to (Contacts → Lists). */
+    BREVO_LIST_ID: positiveId,
+    /** Brevo double opt-in template that carries the confirmation link. */
+    BREVO_DOI_TEMPLATE_ID: positiveId,
+    /** Page on our site the confirmation link lands on. Same origin as APP_URL. */
+    NEWSLETTER_CONFIRM_REDIRECT_URL: z.string("is required").min(1, "is required"),
+    /** HMAC key for hashing client IPs in the audit log and rate-limit keys. At least 32 characters. */
+    AUDIT_HMAC_SECRET: z.string().min(32, "must be at least 32 characters"),
   })
   .superRefine((env, ctx) => {
     if (isNeon(env.DATABASE_URL) && !isPooler(env.DATABASE_URL)) {
@@ -72,6 +112,41 @@ const runtimeEnvSchema = z
       if (env.NODE_ENV === "production" && !origin.startsWith("https://")) {
         ctx.addIssue({ code: "custom", path: ["CORS_ALLOWED_ORIGINS"], message: "must be https in production" });
         break;
+      }
+    }
+    if (env.TRUSTED_ORIGINS.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["TRUSTED_ORIGINS"], message: "must list at least one origin" });
+    }
+    for (const origin of env.TRUSTED_ORIGINS) {
+      if (!isOrigin(origin)) {
+        ctx.addIssue({ code: "custom", path: ["TRUSTED_ORIGINS"], message: "every entry must be an exact origin like https://example.org (no wildcard, no path)" });
+        break;
+      }
+      if (env.NODE_ENV === "production" && !origin.startsWith("https://")) {
+        ctx.addIssue({ code: "custom", path: ["TRUSTED_ORIGINS"], message: "must be https in production" });
+        break;
+      }
+    }
+    if (isOrigin(env.APP_URL)) {
+      if (!env.TRUSTED_ORIGINS.includes(env.APP_URL)) {
+        ctx.addIssue({ code: "custom", path: ["TRUSTED_ORIGINS"], message: "must include APP_URL" });
+      }
+      if (env.NODE_ENV === "production" && !env.APP_URL.startsWith("https://")) {
+        ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "must be https in production" });
+      }
+    }
+    if (env.BETTER_AUTH_SECRET === env.AUDIT_HMAC_SECRET) {
+      ctx.addIssue({ code: "custom", path: ["AUDIT_HMAC_SECRET"], message: "must differ from BETTER_AUTH_SECRET" });
+    }
+    const redirect = parseUrl(env.NEWSLETTER_CONFIRM_REDIRECT_URL);
+    if (!redirect || (redirect.protocol !== "https:" && redirect.protocol !== "http:") || redirect.username || redirect.password) {
+      ctx.addIssue({ code: "custom", path: ["NEWSLETTER_CONFIRM_REDIRECT_URL"], message: "must be an absolute http(s) URL" });
+    } else {
+      if (env.NODE_ENV === "production" && redirect.protocol !== "https:") {
+        ctx.addIssue({ code: "custom", path: ["NEWSLETTER_CONFIRM_REDIRECT_URL"], message: "must be https in production" });
+      }
+      if (isOrigin(env.APP_URL) && redirect.origin !== env.APP_URL) {
+        ctx.addIssue({ code: "custom", path: ["NEWSLETTER_CONFIRM_REDIRECT_URL"], message: "must be a page on APP_URL" });
       }
     }
     if (env.NODE_ENV === "production" && env.TRUST_PROXY === undefined) {

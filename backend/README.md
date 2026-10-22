@@ -1,23 +1,28 @@
 # backend
 
-Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon. It exposes no business routes yet, only the security baseline plus `GET /health` and `GET /ready`. Deployed as its own Render service (settings in the [root README](../README.md)).
+Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, and the newsletter signup (Brevo double opt-in). There are no business routes (dues, CBT, hostel, ...) yet. Deployed as its own Render service (settings in the [root README](../README.md)).
 
 ## Layout
 
 ```
 src/
   server.ts        entry: env, logger, pool, app, graceful shutdown
-  app.ts           Fastify setup: helmet, cors, cookies, rate limit, error handler
+  app.ts           Fastify setup: helmet, cors, cookies, CSRF origin check, error handler, route scopes
   env.ts           zod env validation (fails fast, never prints values)
   logger.ts        pino with redaction
-  routes/          route plugins (health only for now)
+  auth/            Better Auth setup, registration, rate limiter, Turnstile, mailer, audit, guards
+  admin/           the one-off admin:create and mail:test CLIs
+  newsletter/      Brevo double opt-in client
+  routes/          health, auth (public + account), me, admin, newsletter
   lib/             errors (AppError, public error mapping), cookie defaults
-  domain/          constants the database enforces as enums
+  domain/          rules used by validation: academics lists, passwords, email, registration
   db/
     index.ts       pg Pool + Drizzle client
-    schema/        one file per domain
-    migrations/    generated SQL (do not edit 0000), plus two hand-written ones
-    seed.ts        local development data
+    schema/        one file per domain (auth tables included)
+    migrations/    generated SQL (do not edit applied ones), plus hand-written ones
+    seed.ts        guarded runner; seed-data.ts holds the fake data
+docs/              auth-api.md, newsletter-api.md, db-roles.md and .sql, matric-conflicts.md
+test/              vitest suites (run on an in-process Postgres)
 drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 ```
 
@@ -25,14 +30,16 @@ drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 
 1. Node 22 or newer. `npm ci`.
 2. In the Neon console create a **branch** of your project for development (never develop against the production branch). Copy its two connection strings: the **pooled** one (host contains `-pooler`) and the **direct** one.
-3. `cp .env.example .env.local` and fill in:
+3. `cp .env.example .env.local` (a `.env` file works too; `.env.local` wins) and fill in every variable in it. The database ones:
    - `DATABASE_URL`: the pooled string. Used by the running API.
    - `DATABASE_URL_UNPOOLED`: the direct string. Used only by drizzle-kit (`db:migrate`, `db:studio`). Migrations need a real session, which pgbouncer's transaction pooling does not give. The API never reads this variable.
 4. `npm run db:migrate` applies the migrations to your dev branch.
 5. `ALLOW_SEED=true npm run db:seed` loads fake data. It refuses to run if `NODE_ENV=production` or `ALLOW_SEED` is not `true`, and is safe to run twice.
 6. `npm run dev`, then `curl localhost:10000/health` and `curl localhost:10000/ready`.
 
-Scripts: `dev`, `build`, `start` (runs `dist/`), `lint`, `typecheck`, `db:generate`, `db:migrate`, `db:studio`, `db:seed`.
+Scripts: `dev`, `build`, `start` (runs `dist/`), `lint`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:studio`, `db:seed`, `admin:create`, `mail:test`.
+
+Migration `0003` adds a foreign key from `members.user_id` to the new auth `user` table. It fails if `members` already holds rows whose `user_id` is not a real auth user, which is exactly what the earlier dev seed created (`seed-user-aisha`, `seed-user-yusuf`). If you seeded your Neon dev branch, clear it first (dev branches only): `truncate members cascade;` in the SQL editor, then migrate and re-seed. The migrations run in one transaction, so a failure leaves the database unchanged.
 
 Changing the schema: edit `src/db/schema/`, run `npm run db:generate`, **read the SQL**, commit it. Never edit a migration that has been applied anywhere.
 
@@ -44,8 +51,9 @@ Changing the schema: edit `src/db/schema/`, run `npm run db:generate`, **read th
 - **Logging**: pino. `authorization`, `cookie`, `set-cookie`, `password`, `token` and `email` are redacted. Query strings are dropped from logged URLs (reset links carry tokens), and Postgres `detail` (which quotes row values) is stripped from logged errors. Each request gets a server-generated id, returned as `x-request-id`; an incoming one is ignored.
 - **Limits**: 100 KB bodies, 15 s request timeout, 100 requests/minute/IP (in memory, correct for one instance; move to a shared store before running more than one).
 - **Headers**: helmet defaults, no `x-powered-by`.
-- **CORS**: exact origins from `CORS_ALLOWED_ORIGINS`, no wildcard (rejected at boot), https required in production. Empty means no cross-origin browser access.
-- **Cookies**: `lib/cookies.ts` holds the defaults the auth task must use: `httpOnly`, `SameSite=Lax`, `Secure` in production.
+- **CSRF**: every `POST`/`PUT`/`PATCH`/`DELETE` needs an `Origin` header listed in `TRUSTED_ORIGINS`; a missing one is refused (a route can opt out with `config: { skipOriginCheck: true }`, meant for signature-verified webhooks).
+- **CORS**: exact origins from `CORS_ALLOWED_ORIGINS`, no wildcard (rejected at boot), https required in production. Empty means no cross-origin browser access, which is the intended setup with the same-origin rewrite.
+- **Cookies**: `httpOnly`, `SameSite=Lax`, host-only, `Secure` and `__Host-` prefixed in production. Set in `auth/auth.ts`; `lib/cookies.ts` has the same defaults for any other cookie.
 - **Shutdown**: on SIGTERM/SIGINT the server stops accepting connections, finishes in-flight requests, then ends the pool. A 10 s watchdog forces exit.
 - `/health` never touches the database. `/ready` runs `select 1` with a 3 s cap and answers `503` without detail on failure.
 
@@ -64,18 +72,55 @@ The hop-count logic itself is verified locally: with `X-Forwarded-For: 6.6.6.6, 
 
 ### How the browser reaches the API
 
-Cookies are `httpOnly`, `Secure` (production), `SameSite=Lax`, so the browser must reach the API on the same site. Two ways:
+The chosen design is a **Next rewrite** from `/api/*` to this service: the browser only ever talks to the site's own origin, so the session cookie is host-only (no `Domain`, `__Host-` prefix in production) and no CORS is involved. The exact `next.config.ts` change is in [docs/auth-api.md](docs/auth-api.md#1-same-origin-access-through-a-next-rewrite).
 
-- **Subdomain (recommended): `api.mssnlautech.org`.** Same site as `mssnlautech.org`, so Lax cookies work (set the cookie `Domain` to `mssnlautech.org`). Set `CORS_ALLOWED_ORIGINS=https://mssnlautech.org`. Render sees real client connections, so IPs and rate limits are accurate, there is no extra hop, and the services scale independently. Cost: requests are cross-origin, so CORS is in play, and because Lax cookies are still sent on same-site cross-origin requests, the auth task must add an `Origin` check on state-changing routes.
-- **Next rewrite (`/api/*` to the backend).** Fully same-origin: no CORS and host-only cookies. Cost: every call goes through the Next server (extra hop and latency, proxy timeouts apply), the backend sees Next's address unless forwarding is set up carefully, which changes the `TRUST_PROXY` count and makes IP rate limiting easy to get wrong.
+Consequence for `TRUST_PROXY`: the backend sees the Next server as its caller, so the hop count is one more than it would be with direct access, and the forged-header check above must be re-run once the rewrite is live. Rate limits are per IP, so a wrong count either makes every visitor share one bucket or makes the limiter spoofable.
 
-The code supports both: only `CORS_ALLOWED_ORIGINS`, `TRUST_PROXY` and the cookie `Domain` differ.
+An `api.` subdomain would also work (the cookie would need a `Domain`, which conflicts with `__Host-`, and CORS would have to be configured) and is not what this code is set up for.
+
+## Authentication
+
+Email and password only, through Better Auth (1.7) with its Drizzle adapter. Its four tables (`user`, `session`, `account`, `verification`) live in `src/db/schema/auth.ts`, so one migration history covers everything. The full request/response contract for the frontend is in [docs/auth-api.md](docs/auth-api.md).
+
+How it is built:
+
+- **Only an allowlist of Better Auth endpoints is reachable.** The Fastify routes in `routes/auth.ts` build each request to Better Auth from fields they validated themselves. The rest of its API (update-user, change-email, social sign-in, its own sign-up, session listing with tokens, ...) is never exposed.
+- **Registration is our own endpoint** (`POST /api/auth/register`) so the auth user, the credential account and the `members` profile are written in one transaction. There is never an auth user without a profile, and the foreign key from `members.user_id` to the auth user (migration `0003`) makes the reverse impossible too.
+- **Email**: trimmed and lower-cased before every insert and lookup (and a database check refuses anything else). Any provider is allowed. Disposable domains and their subdomains are refused using `disposable-email-domains-js` (a maintained mirror of the disposable-email-domains list; update the package to refresh it) plus `EXTRA_BLOCKED_EMAIL_DOMAINS` in `src/domain/email.ts` for anything it misses.
+- **Passwords**: 8 to 128 characters, a short common-password list refused (`src/domain/passwords.ts`). Better Auth's default hashing (scrypt, async) is kept: it is memory-hard, runs off the event loop and is well reviewed, and changing it would add risk without a clear gain.
+- **Email verification is required** before sign-in works and before any protected route answers (checked in both places). Confirmation links are valid 24 hours; password reset links 1 hour and single use, stored hashed. Mail goes through the Brevo transactional API off the request path; nothing in a log contains an address, a link or a token.
+- **Sessions**: 7 days, sliding (refreshed at most daily). The cookie is `httpOnly`, `SameSite=Lax`, host-only, and `Secure` with the name `__Host-mssn_session` in production. A password change or reset signs out every other session. `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id` and `POST /api/auth/sign-out-all` give members control. Raw IPs are never stored (Better Auth's IP tracking is off).
+- **Rate limiting** (`auth/rate-limit.ts`): per IP and per email, counters in Postgres, waits that grow but are capped (never a permanent lock), HMAC-keyed so no IP or email is stored. Sign-in is limited per account-and-address, so an attacker's failures slow only the attacker. A high per-account ceiling remains against distributed guessing, capped at 15 minutes.
+- **Bot protection**: Cloudflare Turnstile on sign-up and password-reset request, verified server side. A missing, failed or unverifiable token (including Cloudflare being unreachable) refuses the request.
+- **Roles**: `requireAuth` and `requireRole(...)` preHandlers in `auth/guards.ts`. Everything outside the public allowlist is registered in a scope that requires a confirmed, signed-in member by default. Only a super admin can grant or revoke roles, and the last super admin cannot be removed. The first super admin comes from `npm run admin:create -- --email <address>`: the person registers and confirms their email first, it refuses to run in production without `--confirm-production`, and there is no HTTP route for it.
+- **Member verification** (`members.verification_status`, default `unverified`) is separate from email confirmation. A matric number typed at sign-up proves nothing, so only a super admin can mark a member `verified`, through an audited endpoint. Sensitive data is meant to be gated on it with `requireVerifiedMember`. Conflicts over a matric number: [docs/matric-conflicts.md](docs/matric-conflicts.md).
+- **Audit log** (client IP stored only as an HMAC-SHA256 with `AUDIT_HMAC_SECRET`): sign-in success and failure, password change and reset, role grants and revokes, verification changes, session revokes. Role and verification changes are written in the same transaction as the change.
+- **Least-privilege database roles**: [docs/db-roles.md](docs/db-roles.md).
+
+### Where Better Auth could not meet a requirement
+
+- **Sign-up with a profile and no enumeration.** Better Auth 1.7 hides existing accounts on its own sign-up (a synthetic user plus an "already exists" hook), but it has no place for the member profile, cannot make the profile atomic with the user, and would reveal a taken matric number. So sign-up is our endpoint and Better Auth's is switched off.
+- **`__Host-` cookie prefix.** Better Auth only knows `__Secure-`. The result is produced by turning its secure-prefix logic off, setting the `Secure` attribute ourselves and naming the cookie `__Host-mssn_session` explicitly. A test checks the resulting header.
+- **Single-use email confirmation.** The confirmation link is a signed, expiring token (24 hours), not a stored one-time code, so it can be opened twice within its life. The second open only repeats the confirmation of an already confirmed address and signs nobody in. Password reset tokens are genuinely single use.
+- **Rate limits keyed by email.** Better Auth's limiter is per IP and path only, so ours replaces it (it is switched off).
+- **Timing.** Better Auth already hashes a dummy password for unknown sign-in addresses and holds "resend confirmation" to 500 ms. Its reset request skips a database write for unknown addresses, and sign-up work differs by outcome, so sign-up, reset request and resend are all held to a minimum of 600 ms (`responseFloorMs`). That blunts timing attacks; it does not make a determined, well-instrumented attacker impossible.
+- **A side channel that remains.** The web responses never differ, but the email does. Someone registering with an address they control can tell from what they receive that the registration was refused. The refusal email does not say why, so a taken matric number is not distinguishable from other failures on the web page, but anyone who gets the refusal email learns that the number is already registered. Turnstile and the rate limits make mass probing expensive. A correct-password sign-in on an unconfirmed account answers `403 email_not_verified`, which only tells the password holder something they could find out anyway.
+
+## Newsletter
+
+`POST /api/newsletter/subscribe` starts a Brevo double opt-in: Brevo emails a confirmation link and adds the address to the list only once it is clicked. It sits behind the same Origin check, Turnstile verification (fail closed) and Postgres-backed limiter as the auth routes. A honeypot field, an identical answer for every address, and silent per-email limits (1 email an hour, 3 a day) keep it from revealing who is subscribed or being used to flood someone's inbox. Contract, Brevo setup and the frontend migration: [docs/newsletter-api.md](docs/newsletter-api.md).
+
+`npm run mail:test -- <address> --confirm` sends the real verification email to one address to check inbox placement. It prints only the HTTP status and Brevo's message id.
+
+## Tests
+
+`npm test` runs vitest on an in-process Postgres (PGlite) with every real migration applied, so no test can reach Neon. The setup removes `DATABASE_URL` and `DATABASE_URL_UNPOOLED` from the environment, and the app under test is handed its database directly. The suites cover sign-up and sign-in, enumeration, Turnstile, disposable domains, CSRF, rate limits, roles, verification status, session revocation, the audit trail, the newsletter signup (against a mocked Brevo), the database-roles SQL, and the env and logging rules. They are slowish: each app boots a fresh database and hashes real passwords.
 
 ## Schema decisions
 
 Conventions: uuid keys from `gen_random_uuid()` (core Postgres, no extension); `created_at`/`updated_at` timestamptz on every table except `audit_log`; money is integer kobo; statuses are Postgres enums; every FK has an explicit `ON DELETE` and an index with that column leading; free-text columns have length checks because the database is the last line of defence against hostile input. `updated_at` is set by Drizzle on `update()`; raw SQL updates must set it themselves.
 
-- **members** is a profile keyed to the auth user by `user_id` (text, unique), not by reusing the auth id as the primary key. This keeps our uuids independent of whatever id format the auth library uses. The portal loads the member by `user_id` anyway, so it costs no extra query. There is no foreign key to the auth user yet; the auth task adds it. No email and no password hash live here. `matric_number` is unique with a check for 10 digits starting `20`. Faculty, department and residential area are plain text (those lists are unconfirmed and enums are painful to change); level and gender are enums.
+- **members** is a profile keyed to the auth user by `user_id` (text, unique), not by reusing the auth id as the primary key. This keeps our uuids independent of whatever id format the auth library uses. The portal loads the member by `user_id` anyway, so it costs no extra query. A foreign key to the auth `user` table (`ON DELETE CASCADE`) was added with the auth tables, so a profile can never outlive or precede its account. No email and no password hash live here. `verification_status` (`unverified` by default, `verified`) records whether an admin has confirmed the matric number. `matric_number` is unique with a check for 10 digits starting `20`. Faculty, department and residential area are plain text (those lists are unconfirmed and enums are painful to change); level and gender are enums.
 - **Case-insensitive uniqueness**: instead of `lower()` expression indexes, identity-like text (emails, codes, slugs, references) is stored in one canonical case enforced by a `CHECK`, with a plain unique index. Lookups then use a normal index. The app must normalise before insert and lookup (lower-case emails and slugs, upper-case codes).
 - **roles / member_roles**: roles are rows (seeded by migration `0001`), a member has none by default. Role grants are plain rows; only a super admin should be allowed to write them (enforce in the API).
 - **dues / payments / payment_events**: `payments.member_id` is `SET NULL` on member deletion so the ledger survives account erasure. `UNIQUE(provider, provider_reference)` makes charge creation idempotent; `payment_events` has `UNIQUE(provider, event_id)` so replayed webhooks are ignored (insert first, process only if the insert succeeded). A succeeded payment must have `paid_at` and a receipt reference (check constraint). Kobo is `integer`: max about ₦21 million per row.
@@ -97,5 +142,6 @@ Conventions: uuid keys from `gen_random_uuid()` (core Postgres, no extension); `
 - `0000_initial_schema.sql`: generated by drizzle-kit from the schema.
 - `0001_seed_roles.sql`: the four role rows (idempotent).
 - `0002_audit_log_append_only.sql`: the append-only triggers.
+- `0003_auth_tables.sql`: Better Auth's four tables, `rate_limits`, `members.verification_status`, and the foreign key from `members.user_id` to the auth user.
 
-None of them has been run against a database yet. Review the SQL, then run `npm run db:migrate` against your Neon dev branch first.
+Everything above has been applied to an in-process Postgres by the test suite, but `0003` has not been run on Neon. Review the SQL, clear any dev seed rows first (see the note under Local setup), and run `npm run db:migrate` on your Neon dev branch before anything else.
