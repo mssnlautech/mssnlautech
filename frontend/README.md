@@ -11,7 +11,7 @@ server components ──GET /api/me (cookie forwarded)────────�
 
 - **The browser only talks to this site.** `proxy.ts` forwards every `/api/*` request to `BACKEND_URL`. On the way it:
   - replaces any client-sent `X-Mssn-Proxy-Secret` with ours;
-  - cuts `X-Forwarded-For` down to the single client address Vercel provides (`x-real-ip`);
+  - cuts `X-Forwarded-For` down to the single real client address. That is the **last** entry, which Netlify appends; `x-real-ip`, `client-ip` and the entries to its left are client-controlled and are dropped. The same address reaches server code as `x-mssn-client-ip`, and a client-sent value of that header is always replaced. If no address can be derived, the proxy fails closed (`503`). See `lib/backend-headers.ts`;
   - leaves `Cookie`, `Origin` and the body as they are.
 
   The backend's response, `Set-Cookie` included, comes back unchanged. The session cookie (`__Host-mssn_session`) is set by the backend, is `HttpOnly`, and is never read or stored by our code.
