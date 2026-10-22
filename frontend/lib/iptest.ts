@@ -7,4 +7,6 @@ export const IP_TEST_HEADERS = [
   "client-ip",
   "forwarded",
   "x-forwarded-host",
+  // Set by proxy.ts from the last X-Forwarded-For entry; any client-sent value is replaced.
+  "x-mssn-client-ip",
 ] as const;

@@ -35,9 +35,12 @@ export function proxy(request: NextRequest) {
   // Only for the exact path /iptest: report what this proxy sees as x-debug-<header> response
   // headers, then let app/iptest/route.ts answer. Returns before any backend or secret logic, so
   // it works without BACKEND_PROXY_SECRET and changes nothing for /api/* or /portal/*.
+  // x-debug-<header> is what the client's request arrived with; x-debug-derived-client-ip is what
+  // this proxy derived and passes on as CLIENT_IP_HEADER, which the route handler then reports.
   if (request.nextUrl.pathname === "/iptest") {
-    const response = NextResponse.next();
+    const response = NextResponse.next({ request: { headers } });
     for (const name of IP_TEST_HEADERS) response.headers.set(`x-debug-${name}`, request.headers.get(name) ?? "(absent)");
+    response.headers.set("x-debug-derived-client-ip", clientIp ?? "(none)");
     response.headers.set("cache-control", "no-store");
     return response;
   }
