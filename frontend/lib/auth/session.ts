@@ -78,8 +78,10 @@ export const getCurrentMember = cache(async (): Promise<CurrentMember> => {
 
   const forward = new Headers({ accept: "application/json", cookie: `${name}=${jar.get(name)!.value}` });
   if (secret) forward.set(PROXY_SECRET_HEADER, secret);
-  // The visitor's address, so the backend's per-IP limits count them and not this server.
+  // The visitor's address (set by proxy.ts), so the backend's per-IP limits count them and not
+  // this server. Unknown outside development: fail closed and don't ask the backend at all.
   const client = clientAddress(await headers(), { development });
+  if (!client && !development) return { status: "unavailable" };
   if (client) forward.set("x-forwarded-for", client);
 
   try {

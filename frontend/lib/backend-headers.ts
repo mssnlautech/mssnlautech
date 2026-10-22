@@ -1,6 +1,18 @@
 // Headers for requests the site makes to the backend on a visitor's behalf: proxy.ts for the
-// browser's /api/* calls, and lib/auth/session.ts for server components. No Next imports, so
-// it can be unit tested on its own.
+// browser's /api/* calls, and lib/auth/session.ts for server components. No Next or Node imports
+// (proxy.ts may run in Netlify's edge runtime), so it can be unit tested on its own.
+//
+// Where the visitor's address comes from (measured on a Netlify preview with forged headers):
+// - x-real-ip and client-ip arrive exactly as the client sent them. Never trusted.
+// - x-nf-client-connection-ip is absent in proxy.ts, and in route handlers it is a Netlify
+//   internal hop, not the visitor. Not used.
+// - In proxy.ts, X-Forwarded-For is "<whatever the client sent>, <real client address>": Netlify
+//   appends the real address as the LAST entry. Everything to its left is client-controlled.
+// - Further in (route handlers, server components) Netlify appends more internal hops, so
+//   counting from the right is not stable there. That is why proxy.ts derives the address once
+//   and hands it on in CLIENT_IP_HEADER, and everything else reads only that header.
+// If the domain is ever put behind Cloudflare's proxy, the last entry becomes Cloudflare's address
+// and this must be revisited (backend/docs/production-checklist.md).
 
 /** The backend refuses every request without this header (backend/docs/production-checklist.md §3). */
 export const PROXY_SECRET_HEADER = "x-mssn-proxy-secret";
@@ -13,38 +25,106 @@ export const PROXY_SECRET_HEADER = "x-mssn-proxy-secret";
 export const PATHNAME_HEADER = "x-mssn-pathname";
 
 /**
- * The visitor's address, as Vercel reports it: Vercel's edge overwrites any forwarding headers a
- * client sends and puts the client address in x-real-ip. Only under `next dev` (no Vercel in
- * front) is the first X-Forwarded-For entry used instead; anywhere else that header could have
- * been written by the visitor.
+ * Set by proxy.ts on every request it handles: the visitor's address as derived by
+ * lastForwardedFor(). A value the client sent itself is always deleted first. The only source of
+ * the client address for server code.
  */
-export function clientAddress(incoming: Headers, { development = false } = {}): string | undefined {
-  const real = incoming.get("x-real-ip")?.trim();
-  if (real) return real;
-  if (!development) return undefined;
-  const first = incoming.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return first || undefined;
+export const CLIENT_IP_HEADER = "x-mssn-client-ip";
+
+/** Longer than any honest X-Forwarded-For; anything bigger is refused outright. */
+const MAX_FORWARDED_FOR_LENGTH = 2048;
+/** The longest textual IPv6 address (with an embedded IPv4 tail) is 45 characters. */
+const MAX_ADDRESS_LENGTH = 45;
+
+const IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+const IPV4 = new RegExp(`^${IPV4_OCTET}(?:\\.${IPV4_OCTET}){3}$`);
+const IPV6_GROUP = /^[0-9a-fA-F]{1,4}$/;
+
+/** Dotted-quad IPv4, no leading zeros, every octet 0-255. */
+export function isIPv4(value: string): boolean {
+  return value.length <= 15 && IPV4.test(value);
 }
 
 /**
- * The headers to send upstream: the incoming ones (Cookie, Origin, Content-Type and so on pass
- * through untouched), with any client-sent proxy secret replaced by ours and X-Forwarded-For
- * reduced to exactly one address, so the chain the backend sees starts with the real client.
- * With no secret (local development only) the client-sent one is still removed. Without a
- * trustworthy address X-Forwarded-For is dropped: the backend then counts the caller (Vercel),
- * which is coarse but cannot be forged.
+ * Textual IPv6 (RFC 4291 §2.2): eight groups of 1-4 hex digits, at most one "::", optionally an
+ * IPv4 address as the last 32 bits. No zone ids, brackets or ports.
  */
-export function backendRequestHeaders(incoming: Headers, secret: string | undefined, { development = false } = {}): Headers {
+export function isIPv6(value: string): boolean {
+  if (value.length < 2 || value.length > MAX_ADDRESS_LENGTH) return false;
+  const halves = value.split("::");
+  if (halves.length > 2) return false;
+  const split = (part: string) => (part === "" ? [] : part.split(":"));
+  const groups = [...split(halves[0]!), ...(halves.length === 2 ? split(halves[1]!) : [])];
+
+  let count = 0;
+  for (let i = 0; i < groups.length; i++) {
+    const group = groups[i]!;
+    if (group.includes(".")) {
+      // An embedded IPv4 address may only be the very end of the text.
+      if (i !== groups.length - 1 || !value.endsWith(group) || !isIPv4(group)) return false;
+      count += 2;
+    } else if (IPV6_GROUP.test(group)) {
+      count += 1;
+    } else {
+      return false;
+    }
+  }
+  // "::" stands for at least one group of zeros.
+  return halves.length === 2 ? count <= 7 : count === 8;
+}
+
+export function isIpAddress(value: string): boolean {
+  return isIPv4(value) || isIPv6(value);
+}
+
+/**
+ * The visitor's address from X-Forwarded-For as Netlify delivers it to proxy.ts: the LAST entry,
+ * which Netlify appends. Entries to its left are ignored, whatever they say. Undefined when the
+ * header is missing, oversized, or its last entry is not a well-formed address (no falling back
+ * to an earlier entry: those are the client's).
+ */
+export function lastForwardedFor(value: string | null | undefined): string | undefined {
+  if (!value || value.length > MAX_FORWARDED_FOR_LENGTH) return undefined;
+  const entries = value.split(",");
+  const last = entries[entries.length - 1]!.trim();
+  return isIpAddress(last) ? last : undefined;
+}
+
+/**
+ * The visitor's address for server code: only ever CLIENT_IP_HEADER, which proxy.ts set. Under
+ * `next dev` alone, if it is missing, the first X-Forwarded-For entry is used as before (there is
+ * no hosting proxy in front locally). Undefined means "unknown": callers outside development must
+ * then fail closed and not call the backend.
+ */
+export function clientAddress(incoming: Headers, { development = false } = {}): string | undefined {
+  const derived = incoming.get(CLIENT_IP_HEADER)?.trim();
+  if (derived && isIpAddress(derived)) return derived;
+  if (!development) return undefined;
+  const first = incoming.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return first && isIpAddress(first) ? first : undefined;
+}
+
+/** Client-controlled forwarding and internal headers that never go upstream as they arrived. */
+const DROPPED_UPSTREAM = ["x-forwarded-for", "x-real-ip", "client-ip", "forwarded", "x-nf-client-connection-ip", CLIENT_IP_HEADER, PATHNAME_HEADER];
+
+/**
+ * The headers to send upstream: the incoming ones (Cookie, Origin, Content-Type and so on pass
+ * through untouched), with any client-sent proxy secret replaced by ours, every client-sent
+ * forwarding header removed, and X-Forwarded-For set to exactly the one derived address.
+ * With no secret (local development only) the client-sent one is still removed.
+ *
+ * Null when the visitor's address is unknown outside development: the caller must not call the
+ * backend then, or every such visitor would share the caller's rate-limit bucket.
+ */
+export function backendRequestHeaders(incoming: Headers, secret: string | undefined, { development = false } = {}): Headers | null {
+  const client = clientAddress(incoming, { development });
+  if (!client && !development) return null;
+
   const headers = new Headers(incoming);
   headers.delete(PROXY_SECRET_HEADER);
   if (secret) headers.set(PROXY_SECRET_HEADER, secret);
-
-  const client = clientAddress(incoming, { development });
+  for (const name of DROPPED_UPSTREAM) headers.delete(name);
   if (client) headers.set("x-forwarded-for", client);
-  else headers.delete("x-forwarded-for");
-  // Not used by the backend, and nothing a visitor should be able to steer.
-  headers.delete("x-real-ip");
-  headers.delete(PATHNAME_HEADER);
   return headers;
 }
 
