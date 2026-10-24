@@ -132,7 +132,7 @@ export const adHocCommittees: AdHocCommittee[] = [
     summary: "Organises the Orientation Week programmes, reports to the executives and is responsible to the Executive Council.",
   },
   {
-    name: "Ramadan Committee",
+    name: "Feed a Soul Committee",
     summary:
       "Makes sure every Muslim student can fast with ease, providing Iftar and Sahur for those who stay on campus during Ramadan. Tafsir sessions hold in the evenings throughout the month.",
   },
