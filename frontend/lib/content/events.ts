@@ -6,6 +6,7 @@ export const eventCategories = {
   tutorial: "Academic Tutorials",
   sports: "Sports",
   "jihad-week": "Jihad Week",
+  "orientation-week": "Orientation Week",
   lecture: "Lectures",
   summit: "Summits & Conferences",
 } as const;
