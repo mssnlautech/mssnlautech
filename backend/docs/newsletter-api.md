@@ -130,7 +130,7 @@ All are validated at boot. A bad value stops the server with a message naming th
 
 Today the footer form (`components/site/newsletter-signup.tsx`) posts to a server action, `frontend/lib/newsletter/actions.ts`. That action calls Brevo's contacts API directly with `BREVO_API_KEY`, adds people to the list with no confirmation, and has no bot protection or rate limit. Replace it like this:
 
-1. **Make sure the `/api` rewrite exists** (`frontend/next.config.ts`, see [auth-api.md](auth-api.md#1-same-origin-access-through-a-next-rewrite)). The newsletter call goes through it like the auth calls.
+1. **Make sure the `/api` proxy rewrite exists** (`frontend/proxy.ts`, which also adds the proxy secret; see [auth-api.md](auth-api.md#1-same-origin-access-through-a-next-rewrite)). The newsletter call goes through it like the auth calls.
 
 2. **Call the endpoint from the browser, not from a server action.** A server action would reach the backend from the Next server. The backend would then see the Next server's IP for every visitor, so they would all share one rate-limit bucket, and the call would carry no browser `Origin`. In `newsletter-signup.tsx`, replace `useActionState(subscribeToNewsletter, ...)` with a submit handler:
 

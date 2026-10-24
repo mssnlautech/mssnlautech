@@ -27,14 +27,19 @@ export const redactPaths = [
   "*.*.password",
   "*.*.token",
   "*.*.email",
+  'headers["x-mssn-proxy-secret"]',
+  'req.headers["x-mssn-proxy-secret"]',
+  '*["x-mssn-proxy-secret"]',
 ];
 
 /** Drops the query string (reset links and similar carry tokens there) and everything else about the request. */
-const reqSerializer = (req: { id?: string; method?: string; url?: string; ip?: string }) => ({
+// remoteAddress is the TCP peer (on Render, its proxy). The forwarded client address is not
+// logged here: this line is written before the proxy secret has been checked, so it could be forged.
+const reqSerializer = (req: { id?: string; method?: string; url?: string; socket?: { remoteAddress?: string } }) => ({
   id: req.id,
   method: req.method,
   path: req.url?.split("?")[0],
-  remoteAddress: req.ip,
+  remoteAddress: req.socket?.remoteAddress,
 });
 
 /** Postgres errors carry the offending values in `detail`/`where`; keep only what is safe to log. */

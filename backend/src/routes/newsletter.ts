@@ -61,15 +61,15 @@ export function newsletterRoutes(deps: NewsletterRouteDeps): FastifyPluginAsync 
       const { email } = parseInput(z.object({ email: emailSchema }), { email: body.email });
 
       const ipDecision = await consume(db, [
-        { key: key("newsletter:ip-burst", request.ip), policy: policies.newsletterIpBurst },
-        { key: key("newsletter:ip", request.ip), policy: policies.newsletterIp },
+        { key: key("newsletter:ip-burst", request.clientIp), policy: policies.newsletterIpBurst },
+        { key: key("newsletter:ip", request.clientIp), policy: policies.newsletterIp },
       ]);
       if (!ipDecision.allowed) {
         throw new AppError(429, "rate_limited", "Too many attempts. Please wait a little before trying again.", ipDecision.retryAfterSec);
       }
 
       // Fails closed: missing, rejected or unverifiable tokens all stop here.
-      await verifyTurnstile(body.turnstileToken, request.ip);
+      await verifyTurnstile(body.turnstileToken, request.clientIp);
 
       // Per address, after the captcha so nobody can use up a stranger's allowance for free. A
       // limited address gets the normal answer and no email: a 429 would say someone just tried it.
