@@ -138,7 +138,7 @@ Done in the frontend:
 Still to do by hand:
 
 1. **Remove the Brevo variables from the frontend's host**, once the new form is deployed and working:
-   - Delete `BREVO_API_KEY` and `BREVO_LIST_ID` from the Vercel project (all environments).
+   - Delete `BREVO_API_KEY` and `BREVO_LIST_ID` from the frontend's host, in every environment, if they were ever set there.
    - Redeploy, then check the built output holds no Brevo key: `grep -r "xkeysib-" frontend/.next` should find nothing.
    - If the key the frontend held is also the backend's key, rotate it: create a new key in Brevo, put it in the backend service, delete the old one. The value that lived in the frontend's environment then stops working.
 2. **Contacts already on the list** from the old action were added without confirmation. They are unaffected. Decide separately whether to send them a re-permission campaign.
