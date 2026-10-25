@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { GpaPlanner } from "@/components/portal/gpa-planner";
 import { GpaEyeToggle } from "@/components/portal/gpa-privacy";
 import { PortalPageHeader } from "@/components/portal/page-header";
-import { getCurrentMember, getGpaSummary } from "@/lib/portal/data";
+import { getGpaSummary } from "@/lib/portal/data";
+import { requireMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "GPA planner" };
 
 export default async function GpaPage() {
-  const member = await getCurrentMember();
+  const member = await requireMember("/portal/gpa");
   const gpa = await getGpaSummary(member);
 
   return (
