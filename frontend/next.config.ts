@@ -1,7 +1,23 @@
 import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
 
-const nextConfig: NextConfig = {};
+// MSSN Press posts that were removed. Their old addresses (and share images) go to the press
+// list for good, so old links and search results don't end in a 404.
+const removedPressSlugs = [
+  "harmattan-semester-exam-timetable",
+  "khutbah-summary-sincerity-in-seeking-knowledge",
+  "welcome-fresh-students-orientation",
+];
+
+const nextConfig: NextConfig = {
+  async redirects() {
+    const slugs = removedPressSlugs.join("|");
+    return [
+      { source: `/press/:slug(${slugs})`, destination: "/press", permanent: true },
+      { source: `/press/:slug(${slugs})/:rest*`, destination: "/press", permanent: true },
+    ];
+  },
+};
 
 // MSSN Press articles are .mdx files in content/press, imported by the press routes.
 const withMDX = createMDX({
