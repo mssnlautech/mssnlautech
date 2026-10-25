@@ -27,7 +27,7 @@ The browser only ever talks to the frontend's own origin. The frontend's `proxy.
 | `backend/` | The Fastify API: auth, newsletter, rate limits, audit log, database schema and migrations. See [backend/README.md](backend/README.md). |
 | `backend/docs/` | API contracts, the database roles runbook, the production checklist and other design notes. |
 | `frontend/docs/` | Design reference notes. |
-| `.github/workflows/` | CI: the security workflow (secret scanning and dependency audits). |
+| `.github/workflows/` | CI: the quality checks (typecheck, lint, test, build) and the security workflow (secret scanning and dependency audits). |
 
 The two folders are independent npm projects, each with its own `package.json` and lockfile. There are no workspaces. The frontend never imports from `backend/` and never holds database credentials.
 
@@ -158,19 +158,21 @@ A summary. The detail is in [backend/README.md](backend/README.md) and [backend/
   - Turnstile on sign-up, password reset and newsletter signups. It fails closed if Cloudflare can't be reached.
   - The newsletter form also has a honeypot field.
   - Responses don't reveal whether an email address has an account.
-- **CI.** Secret scanning over the full git history, and a dependency audit that blocks on high or critical advisories in runtime dependencies.
+- **CI.** Secret scanning over the full git history, a dependency audit that blocks on high or critical advisories in runtime dependencies, and typecheck, lint, tests and build in both projects.
 
 ## CI and quality gates
 
-There is one workflow, [`.github/workflows/security.yml`](.github/workflows/security.yml). It runs on pull requests into `main` and on pushes to `main`.
+There are two workflows. [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the quality checks on pull requests and on pushes to `main`, but only when something under `backend/` or `frontend/` (or the workflow itself) changed. [`.github/workflows/security.yml`](.github/workflows/security.yml) runs on every pull request into `main` and every push to `main`. Neither uses secrets, and both have read-only access to the repository.
 
 | Job | What it does | Blocks a merge? |
 | --- | --- | --- |
+| Backend checks | `npm ci`, typecheck, lint, tests (on PGlite, no database service) and build in `backend/`, on Node 22. | Yes |
+| Frontend checks | `npm ci`, typecheck, lint, tests and build in `frontend/` (the build runs the press content check first), on Node 22. | Yes |
 | Gitleaks Secret Detection | Downloads a pinned Gitleaks release, checks its SHA-256, and scans the full git history. Any finding fails the job; values are redacted in the log. | Yes |
 | SCA & Package Audit | `npm audit --omit=dev --audit-level=high` in `backend/` and `frontend/`. A high or critical advisory in a runtime dependency fails it. | Yes |
 | Dev Dependency Audit (report only) | A full `npm audit` in both projects, written to the job summary. Never fails. | No |
 
-Tests, lint, typecheck and build are **not** run in CI yet (see [Status](#status)). Until they are, run them locally in both projects before opening a pull request. All three security jobs must be green before a pull request is merged. The repository's plan doesn't offer branch protection, so this is a team rule, not something GitHub enforces.
+Every job that ran must be green before a pull request is merged. The repository's plan doesn't offer branch protection, so this is a team rule, not something GitHub enforces.
 
 ## Deployment
 
@@ -206,7 +208,6 @@ Not done yet. Nothing below is described as working anywhere else in this file.
 | Member portal | Built, but switched off in production builds (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`). Sign-up confirmation and reset links point at portal pages, so it must be on before anyone can register. |
 | Portal features | Dues and payments, CBT, event tickets, GPA and hostel requests show sample data. The backend has no routes for them yet. |
 | Profile | There is no endpoint to update a member's profile, and `GET /api/me` doesn't return the email address. |
-| CI | No test, lint, typecheck or build jobs yet; only the security workflow. |
 | Brevo | Checking the daily sending limit against launch traffic is an open item in the production checklist. |
 | Content | Rental terms and photos are placeholders (placeholder terms are hidden on the page). Several content files are marked SAMPLE for the exec team to confirm. |
 
