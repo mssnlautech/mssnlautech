@@ -12,8 +12,7 @@ import { faculties, genders, levels, residentialAreas } from "@/lib/content/acad
 import type { Member } from "@/lib/portal/data";
 
 /**
- * The member's details. TODO(backend): there is no route to update a profile yet
- * (backend/docs/auth-api.md lists none), so the fields are shown but locked. When one exists,
+ * The member's details. TODO(backend): there is no route to update a profile yet, so the fields are shown but locked. When one exists,
  * submit them with apiRequest like the password form below.
  */
 export function ProfileForm({ member }: { member: Member }) {

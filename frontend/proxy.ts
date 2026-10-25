@@ -4,7 +4,7 @@ import { CLIENT_IP_HEADER, PATHNAME_HEADER, backendBaseUrl, backendRequestHeader
 // Forwards the browser's /api/* calls to the backend (BACKEND_URL), adding the shared proxy
 // secret. The browser only ever talks to this site, so the session cookie stays host-only and
 // no CORS is involved. Request cookies and Origin pass through as they are, and the backend's
-// response, Set-Cookie included, comes back unchanged. Contract: backend/docs/auth-api.md §1.
+// response, Set-Cookie included, comes back unchanged.
 //
 // The visitor's address is derived here, once, from the LAST X-Forwarded-For entry (the one
 // Netlify appends; see lib/backend-headers.ts) and handed on as CLIENT_IP_HEADER, a request header

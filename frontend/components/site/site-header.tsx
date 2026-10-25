@@ -12,7 +12,6 @@ import { features } from "@/lib/features";
 import { mainNav } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
-// Round outlined icon button shared by the menu and close controls (matches the hero arrows).
 /** The lime "Member portal" button, or a non-clickable "Coming soon" version until the portal launches. */
 function PortalButton({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
   const base = cn(buttonVariants({ size: "lg" }), "bg-brand-lime px-4 text-brand-deep", className);

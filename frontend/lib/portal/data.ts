@@ -1,4 +1,4 @@
-// Member portal data (PRD §4). The member comes from the backend (lib/auth/session.ts); dues,
+// Member portal data. The member comes from the backend (lib/auth/session.ts); dues,
 // tests, tickets, GPA and hostel requests have no backend routes yet, so these functions return
 // SAMPLE data. TODO(backend): replace each body when its route exists; the portal pages only
 // depend on the signatures.

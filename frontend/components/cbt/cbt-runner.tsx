@@ -101,14 +101,13 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
     if (next >= MAX_TAB_SWITCHES) submit("tabs", next);
   });
 
-  // Submit automatically when time runs out.
   useEffect(() => {
     if (!running || !attempt) return;
     const id = setTimeout(() => onTimeUp(), Math.max(0, attempt.endsAt - Date.now()));
     return () => clearTimeout(id);
   }, [running, attempt]);
 
-  // Anti-cheat: count every time the member leaves the test tab (PRD §4.2).
+  // Anti-cheat: count every time the member leaves the test tab.
   useEffect(() => {
     if (!running) return;
     const onVisibility = () => {
@@ -208,7 +207,6 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
 
   return (
     <div>
-      {/* Test bar: stays in view below the portal header */}
       <div className="sticky top-16 z-10 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8">
         <div className="min-w-0">
           <p className="truncate font-heading font-semibold text-primary">

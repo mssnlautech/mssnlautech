@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { CbtResult, CbtTestSummary } from "@/lib/cbt/types";
 import { cn } from "@/lib/utils";
 
-/** Topics scored below this share are flagged for revision ("weakness identification", PRD §4.2). */
+/** Topics scored below this share are flagged for revision. */
 const WEAK_BELOW = 60;
 
 const reasonNote = {

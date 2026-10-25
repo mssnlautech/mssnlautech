@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 type Notice = { tone: "success" | "error"; text: string; resend?: boolean };
 
-// Where the backend's confirmation link lands (backend/docs/auth-api.md, "Pages the backend links to").
+// Where the backend's email confirmation link sends the browser when it fails.
 const verifyErrors: Record<string, Notice> = {
   TOKEN_EXPIRED: { tone: "error", text: "That confirmation link has expired. Enter your email below and we'll send a new one.", resend: true },
   INVALID_TOKEN: { tone: "error", text: "That confirmation link isn't valid. Enter your email below and we'll send a new one.", resend: true },

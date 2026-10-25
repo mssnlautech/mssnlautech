@@ -8,7 +8,6 @@ import { Logo } from "@/components/site/logo";
 import { heroVerse } from "@/lib/content/home";
 import { features } from "@/lib/features";
 
-// What members get from the portal (PRD §4), shown beside the sign-in and sign-up forms.
 const benefits = [
   "Practise with timed CBT tutorials and Madrasah tests",
   "Register for events and keep your QR tickets",
@@ -16,11 +15,9 @@ const benefits = [
   "Plan your GPA and track your progress",
 ];
 
-// Sign-in pages have nothing worth ranking.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  // Sign-in, sign-up and password reset launch with the member portal (see lib/features.ts).
   if (!features.memberPortal) notFound();
 
   return (

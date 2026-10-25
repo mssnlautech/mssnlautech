@@ -73,7 +73,6 @@ export default async function DirectoratePage({ params }: PageProps<"/directorat
               <CardContent className="space-y-3 px-5">
                 {leadGroups.map((group) => (
                   <div key={group.campus ?? "all"} className="space-y-3">
-                    {/* Campus headings only when the directorate has leaders on more than one campus. */}
                     {leadGroups.length > 1 && group.campus && (
                       <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {group.campus === "Iseyin" ? "Iseyin campus" : group.campus}

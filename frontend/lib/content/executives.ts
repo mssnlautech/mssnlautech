@@ -1,20 +1,10 @@
-// Executive directory (PRD §3.1), from the official "Meet the Executives" flyer for the
-// 2026/2027 session, plus the Iseyin campus list. Faculty and departmental lists are still to be
-// supplied by the General Secretary; empty groups show "will be published soon".
-//
-// Iseyin is an extension of the Central Executive Council in Ogbomoso, so office numbers run on
-// across the two campuses: where Iseyin has a second seat for an office Ogbomoso holds once, the
-// Ogbomoso seat is "I" and Iseyin's carry on from "II" (Naaibul Ameer I / II, and so on).
-//
-// Each row below is one office. A person who holds several offices has one row per office with
-// the same name; the Executives page merges them into a single card.
 
 export const executivesSession = "2026/2027";
 
 export type Executive = {
   office: string;
   name?: string;
-  /** Department code and level as printed on the flyer, e.g. "CVE" and "500". */
+  /** Department code and level, e.g. "CVE" and "500". */
   department?: string;
   level?: string;
   phone?: string; // local format, e.g. 09056248487
@@ -22,7 +12,7 @@ export type Executive = {
   photo?: { src: string; alt: string };
   email?: string;
   directorate?: string; // directorate slug, links the card to that page
-  /** Picks the avatar icon. Set from which half of the official flyer the post is listed in. */
+  /** Picks the avatar icon. */
   gender?: "brother" | "sister";
 };
 
@@ -93,9 +83,6 @@ export const executiveGroups: ExecutiveGroup[] = [
     title: "Iseyin Campus Executives",
     description: `Iseyin is an extension of the Central Executive Council in Ogbomoso. These officers lead the society at the Iseyin campus for the ${executivesSession} session.`,
     campus: "Iseyin",
-    // From the Iseyin list. Names are as printed there (departments are Iseyin campus codes).
-    // Genders for the Bro./Sis. titles are taken from the office where it says Male/Female and
-    // otherwise from the name; correct a row's `gender` here if one is wrong.
     members: [
       { office: "Naaibul Ameer II", name: "Habeeblahi Abdwasii", department: "ANB", level: "400", phone: "08148024751", gender: "brother" },
       { office: "Da'wah Coordinator III", name: "AbdulAzeez Kamaldeen", department: "AEC", level: "300", phone: "07025433569", directorate: "dawah", gender: "brother" },

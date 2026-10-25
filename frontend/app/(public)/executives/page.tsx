@@ -50,7 +50,6 @@ export default function ExecutivesPage() {
                 The list for this session will be published soon.
               </p>
             ) : (
-              // Swipeable on phones, advancing every few seconds; a grid from tablet up.
               <MobileCarousel label={group.title} gridClassName="sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" autoPlayMs={4000}>
                 {cards.map((card) => (
                   <ExecutiveCard key={card.key} member={card} />
@@ -81,7 +80,6 @@ function ExecutiveCard({ member: m }: { member: ExecutiveCardData }) {
         </span>
       )}
       <div className="min-w-0 flex-1">
-        {/* A person who holds several offices lists them all, each linking to its own directorate. */}
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {m.offices.map((o, i) => (
             <Fragment key={o.office}>

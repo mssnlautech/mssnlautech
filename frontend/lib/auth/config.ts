@@ -1,4 +1,4 @@
-// Member account rules, as the backend enforces them (backend/docs/auth-api.md, "register").
+// Member account rules, as the backend enforces them.
 // The frontend checks these for quick feedback only; the backend checks everything again.
 
 /** Matric numbers are 10 digits starting with the year of entry, e.g. 2024000000. */

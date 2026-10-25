@@ -6,7 +6,7 @@ import { PATHNAME_HEADER, PROXY_SECRET_HEADER, backendBaseUrl, clientAddress } f
 
 // Who is signed in, for server components. Asks the backend's GET /api/me directly with
 // BACKEND_URL, forwarding the visitor's session cookie and adding the proxy secret. Neither the
-// secret nor the cookie value ever reaches the browser from here. Contract: backend/docs/auth-api.md.
+// secret nor the cookie value ever reaches the browser from here.
 
 /** Production cookie name first; `mssn_session` is the development name. */
 const SESSION_COOKIES = ["__Host-mssn_session", "mssn_session"] as const;

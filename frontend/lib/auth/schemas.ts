@@ -1,5 +1,5 @@
 // Client-side form checks, for instant feedback only. They mirror the backend's rules
-// (backend/docs/auth-api.md); the backend validates everything again and has the last word,
+// and the backend validates everything again and has the last word,
 // for example on disposable email domains and very common passwords.
 
 import { z } from "zod";

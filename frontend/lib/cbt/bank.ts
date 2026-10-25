@@ -1,7 +1,7 @@
 import "server-only";
 import type { CbtResult, CbtTestSummary, ClientQuestion, ReviewItem, SubmitReason } from "@/lib/cbt/types";
 
-// SAMPLE question bank (PRD §4.2). The Director of Studies and Madrasah Coordinator will
+// SAMPLE question bank. The Director of Studies and Madrasah Coordinator will
 // upload real banks through the admin area. This module is server-only so answers are
 // never bundled into browser code; the browser only ever receives ClientQuestion.
 

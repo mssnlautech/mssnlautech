@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-/** Header the frontend's /api proxy (Vercel) puts the shared secret in. */
+/** Header the frontend's /api proxy puts the shared secret in. */
 export const PROXY_SECRET_HEADER = "x-mssn-proxy-secret";
 
 /** The only path served without the secret: Render's health check. */
