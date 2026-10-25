@@ -11,7 +11,7 @@ export default function ForgotPasswordPage() {
   return (
     <>
       <h1 className="font-heading text-3xl font-semibold text-primary">Reset your password</h1>
-      <p className="mt-2 text-muted-foreground">Enter your school email and we&apos;ll send you a link to set a new password.</p>
+      <p className="mt-2 text-muted-foreground">Enter the email you signed up with and we&apos;ll send you a link to set a new password.</p>
       <div className="mt-8">
         <ForgotPasswordForm />
       </div>

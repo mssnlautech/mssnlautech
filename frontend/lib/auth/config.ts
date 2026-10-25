@@ -1,24 +1,13 @@
-// Member account rules (PRD §4.1).
-
-/**
- * Members sign up with their LAUTECH school email.
- * TODO: confirm the exact student domain (e.g. "student.lautech.edu.ng"). Until then any
- * address at lautech.edu.ng or one of its subdomains is accepted.
- */
-export const SCHOOL_EMAIL_DOMAIN = "lautech.edu.ng";
+// Member account rules, as the backend enforces them (backend/docs/auth-api.md, "register").
+// The frontend checks these for quick feedback only; the backend checks everything again.
 
 /** Matric numbers are 10 digits starting with the year of entry, e.g. 2024000000. */
 export const MIN_MATRIC_YEAR = 2000;
 
 export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
 
-const escapedDomain = SCHOOL_EMAIL_DOMAIN.replaceAll(".", "\\.");
-
-/** Matches name@lautech.edu.ng and name@<sub>.lautech.edu.ng (case-insensitive use). */
-export const schoolEmailRegex = new RegExp(`^[^\\s@]+@([a-z0-9-]+\\.)*${escapedDomain}$`, "i");
-
-/** Same rule for the HTML `pattern` attribute (implicitly anchored, no flags). */
-export const schoolEmailPattern = `[^\\s@]+@([A-Za-z0-9\\-]+\\.)*${escapedDomain}`;
+export const FULL_NAME_MAX_LENGTH = 120;
 
 export function isValidMatric(value: string, now = new Date()) {
   if (!/^\d{10}$/.test(value)) return false;

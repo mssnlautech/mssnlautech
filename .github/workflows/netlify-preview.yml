@@ -1,0 +1,67 @@
+# TODO: DELETE BEFORE MERGE. Throwaway Netlify DRAFT deploy to see which client-IP headers Netlify
+# really sends (frontend/app/iptest/route.ts and the /iptest block in frontend/proxy.ts).
+# Never deploys to production (no --prod) and passes no secrets to the build except the two
+# Netlify credentials the CLI needs to upload.
+name: netlify-preview
+
+on:
+  push:
+    branches: [chore/netlify-ip-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: netlify-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      # The Next.js runtime, declared in frontend/netlify.toml. --no-save keeps package.json and
+      # the lockfile untouched.
+      - run: npm install --no-save @netlify/plugin-nextjs@5.16.4
+
+      - name: Build and deploy a draft preview
+        id: deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          # Build-time values only. Deliberately no BACKEND_PROXY_SECRET: /api/* on this preview
+          # answers 503 and never reaches a real backend.
+          BACKEND_URL: https://example.invalid
+          NEXT_PUBLIC_COMING_SOON: "false"
+          NEXT_PUBLIC_FEATURE_MEMBER_PORTAL: "false"
+        run: |
+          # `netlify deploy` builds first unless --no-build is given, and without --prod it
+          # creates a draft deploy with its own URL.
+          npx --yes netlify-cli@27.14.0 deploy \
+            --message "ip header test ${GITHUB_SHA::7}" \
+            --json > "$RUNNER_TEMP/deploy.json"
+          deploy_url=$(jq -r '.deploy_url' "$RUNNER_TEMP/deploy.json")
+          echo "deploy_url=$deploy_url" >> "$GITHUB_OUTPUT"
+
+      - name: Preview URL
+        run: |
+          echo "Draft preview: ${{ steps.deploy.outputs.deploy_url }}"
+          echo "Probe:         ${{ steps.deploy.outputs.deploy_url }}/iptest"
+          echo "### Netlify draft preview" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.deploy.outputs.deploy_url }}/iptest" >> "$GITHUB_STEP_SUMMARY"
