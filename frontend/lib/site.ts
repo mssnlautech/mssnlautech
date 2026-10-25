@@ -10,6 +10,7 @@ export const mainNav = [
   { href: "/about", label: "About" },
   { href: "/press", label: "MSSN Press" },
   { href: "/events", label: "Events" },
+  { href: "/rentals", label: "Rentals" },
   { href: "/directorate", label: "Directorates" },
   { href: "/executives", label: "Executives" },
 ] as const;
