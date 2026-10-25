@@ -1,4 +1,4 @@
-// MSSN Press articles (PRD §3.2). Each article is content/press/<slug>.mdx and
+// MSSN Press articles. Each article is content/press/<slug>.mdx and
 // exports a `metadata` object matching PostMeta. Server-only (reads the file system).
 import fs from "node:fs/promises";
 import path from "node:path";

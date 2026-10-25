@@ -1,5 +1,4 @@
-// SAMPLE events. Replaced by the event management system (PRD §3.3) once the
-// backend is in place; until then the PRO/Media team edits this list.
+// SAMPLE events, edited by the PRO/Media team until the backend's event management replaces them.
 
 export const eventCategories = {
   usrah: "Usrah",

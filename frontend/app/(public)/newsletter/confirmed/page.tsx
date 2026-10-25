@@ -6,8 +6,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-// Where the link in the newsletter's confirmation email lands (NEWSLETTER_CONFIRM_REDIRECT_URL on
-// the backend). It takes no parameters and calls nothing.
+// Landing page for the newsletter confirmation link (NEWSLETTER_CONFIRM_REDIRECT_URL on the backend).
 export const metadata: Metadata = {
   title: "You're subscribed",
   description: "Your subscription to the MSSN LAUTECH newsletter is confirmed.",

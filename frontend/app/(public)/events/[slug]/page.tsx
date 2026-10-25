@@ -66,7 +66,6 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
           </dl>
 
           {event.requiresRegistration && (
-            // Registration and QR tickets arrive with member accounts (PRD §3.3).
             <div className="relative isolate overflow-hidden rounded-xl bg-brand-deep p-6 text-white">
               <HeroBackdrop size="card" />
               <p className="flex items-center gap-2 font-heading text-lg font-semibold">

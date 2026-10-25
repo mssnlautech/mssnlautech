@@ -5,7 +5,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef } from "react";
 
 // Cloudflare Turnstile (managed mode), loaded from Cloudflare's own script. The site key is public;
 // the secret lives only on the backend. Tokens work once and expire after about 5 minutes, so
-// forms call reset() after every submit, success or failure. Contract: backend/docs/auth-api.md §2.
+// forms call reset() after every submit, success or failure.
 
 type TurnstileApi = {
   render: (el: HTMLElement, options: Record<string, unknown>) => string;

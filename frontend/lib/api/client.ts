@@ -1,6 +1,5 @@
 // Small typed wrapper around fetch for the browser's calls to /api/* (proxied to the backend by
 // proxy.ts). It never throws: every outcome, network failure included, comes back as a result.
-// Contract: backend/docs/auth-api.md ("Conventions").
 //
 // Users only ever see the friendly messages below, never a raw code or server text. The one
 // exception is per-field validation messages, which the backend documents as safe to show.

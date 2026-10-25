@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-// Web versions cropped from public/mssn_logo.png (the brand-guide export).
 import logoColor from "@/public/brand/mssn-logo.png";
 import logoWhite from "@/public/brand/mssn-logo-white.png";
 

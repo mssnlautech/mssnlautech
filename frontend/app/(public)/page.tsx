@@ -43,7 +43,6 @@ export default async function HomePage() {
       <JsonLd data={homeJsonLd} />
       <HeroSlider slides={heroSlides} />
 
-      {/* About strip, with the prayer times card lifted over the hero on large screens */}
       <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-12 lg:grid-cols-[1fr_360px] lg:pt-0">
         <section aria-labelledby="about-heading" className="lg:pt-16">
           <p className="text-sm font-medium uppercase tracking-widest text-brand-green">Who we are</p>
@@ -66,8 +65,6 @@ export default async function HomePage() {
         </div>
       )}
 
-      {/* Rentals are new and meant to be seen: the first evergreen section, right after "About"
-          (and after the Golden Ink band while its entries are open). */}
       <div className="mx-auto max-w-6xl px-4 pt-14 sm:pt-20">
         <RentalsCta />
       </div>
@@ -105,7 +102,7 @@ export default async function HomePage() {
         </Section>
       </div>
 
-      {/* Giving banner — stub until the payment gateway (PRD §3.4) is live */}
+      {/* TODO(payments): online giving stays a stub until the payment gateway is live. */}
       <section aria-labelledby="giving-heading" className="mx-auto max-w-6xl px-4 pt-14 sm:pt-20">
         <div className="flex flex-col gap-6 rounded-2xl bg-brand-lime p-8 text-brand-deep sm:p-12 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl">

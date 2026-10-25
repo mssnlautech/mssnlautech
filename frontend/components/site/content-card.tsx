@@ -11,8 +11,8 @@ type Media =
   | { kind: "placeholder"; icon: IconSvgElement; tone?: "deep" | "lime" };
 
 /**
- * The one card used for Programs, Directorates, Executives and News (docs/DESIGN_REFERENCE.md §4:
- * no bespoke card styles per section).
+ * The one card used for Programs, Directorates, Executives and News, so no section
+ * grows its own card style.
  */
 export function ContentCard({
   media,

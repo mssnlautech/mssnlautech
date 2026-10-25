@@ -23,7 +23,7 @@ export type PortalNavItem = {
 const href = (slug: string) => (slug ? `/portal/${slug}` : "/portal");
 export const portalHref = href;
 
-/** Month-1 MVP sections (PRD §2 Phase 1). */
+/** Sections available now. */
 export const portalNav: PortalNavItem[] = [
   { slug: "", label: "Dashboard", shortLabel: "Home", icon: Home01Icon },
   {
@@ -62,7 +62,7 @@ export const portalNav: PortalNavItem[] = [
   },
 ];
 
-/** Phase 2 features, listed so members know what's coming (PRD §2 Phase 2). */
+/** Upcoming features, listed so members know what's coming. */
 export const comingSoonNav = [
   { label: "AI study tools", icon: AiBrain01Icon },
   { label: "Daily Dribbles", icon: FireIcon },

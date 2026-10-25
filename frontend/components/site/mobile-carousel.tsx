@@ -42,7 +42,7 @@ export function MobileCarousel({
   const trackRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [interacting, setInteracting] = useState(false);
-  const [stopped, setStopped] = useState(false); // pause button
+  const [stopped, setStopped] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
   const reducedMotion = useReducedMotion();
 
