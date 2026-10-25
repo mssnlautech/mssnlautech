@@ -3,6 +3,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { MDXContent } from "mdx/types";
+import { validateOriginalUrl } from "@/lib/content/press-checks.mjs";
 
 export const pressCategories = {
   campus: {
@@ -23,11 +24,15 @@ export type PressCategory = keyof typeof pressCategories;
 
 export type PostMeta = {
   title: string;
-  excerpt: string;
+  /** Shown under the title, on cards and as the page description. */
+  subtitle: string;
   category: PressCategory;
   date: string; // YYYY-MM-DD
   author: string;
+  /** A local file under public/ (scripts/check-press-content.mjs refuses anything else). */
   image?: { src: string; alt: string };
+  /** Where the post first appeared. Must be https on mssnlautech.substack.com. */
+  originalUrl?: string;
 };
 
 export type Post = PostMeta & { slug: string };
@@ -44,7 +49,10 @@ export async function getPostSlugs() {
 }
 
 async function load(slug: string) {
-  return (await import(`@/content/press/${slug}.mdx`)) as { default: MDXContent; metadata: PostMeta };
+  const mod = (await import(`@/content/press/${slug}.mdx`)) as { default: MDXContent; metadata: PostMeta };
+  // A bad originalUrl fails the build (every post is loaded while generating pages).
+  validateOriginalUrl(mod.metadata.originalUrl);
+  return mod;
 }
 
 /** Returns the article, or null if no file matches the slug. */

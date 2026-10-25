@@ -5,12 +5,30 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * ﷺ (U+FDFA) is not in Clash Display. This face covers that one character only (unicode-range),
+ * from fonts the visitor's system already has (nothing is downloaded): Geeza Pro on Apple devices,
+ * Noto Naskh Arabic on Android and Linux, Traditional Arabic and Arial on Windows. The metric
+ * overrides match Clash Display's (ascent 0.89, descent 0.25), so the taller Arabic fonts don't
+ * push the line apart.
+ */
+@font-face {
+  font-family: "Salawat";
+  src: local("Geeza Pro"), local("GeezaPro"), local("Noto Naskh Arabic"), local("NotoNaskhArabic-Regular"),
+    local("Traditional Arabic"), local("Arial Unicode MS"), local("Arial"), local("Segoe UI");
+  unicode-range: U+FDFA;
+  ascent-override: 89%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   /* Clash Display everywhere until a body font is chosen — docs/DESIGN_REFERENCE.md §7.2 */
-  --font-sans: var(--font-clash-display);
-  --font-heading: var(--font-clash-display);
+  --font-sans: "Salawat", var(--font-clash-display);
+  --font-heading: "Salawat", var(--font-clash-display);
   /* System Arabic fonts until an Arabic web font is chosen (§7.2). Clash Display has no Arabic glyphs. */
   --font-arabic: "Noto Naskh Arabic", "Amiri", "Scheherazade New", "Geeza Pro", "Traditional Arabic", serif;
 

@@ -9,7 +9,7 @@ export function PostCard({ post }: { post: Post }) {
       media={post.image ? { kind: "image", ...post.image } : { kind: "placeholder", icon: News01Icon, tone: "lime" }}
       eyebrow={pressCategories[post.category].label}
       title={post.title}
-      description={post.excerpt}
+      description={post.subtitle}
       href={`/press/${post.slug}`}
       meta={
         <>
