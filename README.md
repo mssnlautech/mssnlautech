@@ -216,7 +216,7 @@ Not done yet. Nothing below is described as working anywhere else in this file.
 - **Commit messages.** Short, plain, imperative, lower-case, prefixed with `feat:`, `fix:` or `chore:`. For example, `fix: show the salawat symbol without changing line height`. No tool or AI attribution lines.
 - **Before opening a pull request.** In each project you changed, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Say in the pull request what you ran.
 - **Secrets.** Never commit real values, connection strings or keys. Only `.env.example` files with placeholders are committed.
-- **Reporting a security issue.** TODO (exec team): add a private contact for security reports here. Don't open a public issue for a security problem.
+- **Reporting a security issue.** Email mssnlautech01@gmail.com. Don't open a public issue for a security problem.
 
 ## Documentation
 
@@ -236,4 +236,6 @@ Not done yet. Nothing below is described as working anywhere else in this file.
 
 ## Ownership and license
 
-TODO (exec team): decide who owns this code and under what license it is shared, then fill in this section. Until then no license is granted. The Clash Display font in `frontend/app/fonts/` is under its own license (see `ClashDisplay-LICENSE.txt` there), which forbids redistributing the font file.
+All rights reserved. Copyright MSSN LAUTECH.
+
+No license is granted for now. The exec team may choose a license later. The Clash Display font in `frontend/app/fonts/` is under its own license (see `ClashDisplay-LICENSE.txt` there), which forbids redistributing the font file.
