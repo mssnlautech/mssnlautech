@@ -1,6 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Mirrors the inner-page layout: deep-green title band, then a grid of cards.
 export default function PublicLoading() {
   return (
     <div role="status" aria-label="Loading">

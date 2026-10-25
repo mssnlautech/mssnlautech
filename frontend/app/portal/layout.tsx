@@ -16,7 +16,6 @@ export const metadata: Metadata = {
 };
 
 export default async function PortalLayout({ children }: LayoutProps<"/portal">) {
-  // Not released yet: every /portal page 404s (see lib/features.ts).
   if (!features.memberPortal) notFound();
   // Signed out: to /login. Every page checks again, since layouts don't re-render on navigation.
   const member = await requireMember();

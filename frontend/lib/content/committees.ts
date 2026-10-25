@@ -1,6 +1,4 @@
-// The society's committees, from the constitution (Section 1: Standing Committees, and
-// Sub-section 1: Ad Hoc Committees). Shown on the About page. Edit here when the constitution
-// changes; the wording is lightly tidied from the source text, not reinterpreted.
+// The society's committees, from the constitution. Shown on the About page.
 
 export const committeesIntro =
   "For effective administration of the society, these committees work in their specified areas and give regular reports to the Central Executive Council.";

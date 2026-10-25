@@ -21,7 +21,6 @@ export const metadata: Metadata = {
   alternates: { canonical: goldenInkPath },
 };
 
-// What the Google Form asks for, so entrants have everything ready before they open it.
 const formFields = [
   "Full name",
   "Student level",

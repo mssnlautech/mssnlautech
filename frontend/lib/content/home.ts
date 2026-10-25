@@ -1,4 +1,3 @@
-// Static homepage content for v1 (docs/DESIGN_REFERENCE.md §6: no CMS dependency).
 // Items marked SAMPLE are placeholders to be replaced with content from the executives.
 
 export type QuranVerse = {
@@ -67,7 +66,7 @@ export type ProgramGroup = {
   items: string[];
 };
 
-// SAMPLE — confirm the programme list with the Da'wah dixrectorate.
+// SAMPLE: confirm the programme list with the Da'wah directorate.
 export const programs: ProgramGroup[] = [
   {
     cadence: "Weekly",

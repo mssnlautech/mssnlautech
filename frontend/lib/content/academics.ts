@@ -1,4 +1,4 @@
-// Options for the member sign-up form (PRD §4.1).
+// Options for the member sign-up form.
 
 // TODO: confirm against LAUTECH's current list of faculties before launch.
 export const faculties = [
@@ -16,7 +16,7 @@ export const faculties = [
 
 export const levels = ["100", "200", "300", "400", "500", "600"] as const;
 
-// Residential hubs named in PRD §3.5, plus on-campus hostels.
+// Residential hubs, plus on-campus hostels.
 export const residentialAreas = [
   "On-campus hostel",
   "Under G",

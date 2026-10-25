@@ -9,7 +9,7 @@ import { TIME_ZONE, formatTime } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
-// LAUTECH, Ogbomoso (PRD §3.1).
+// LAUTECH, Ogbomoso.
 const OGBOMOSO = new Coordinates(8.1337, 4.2436);
 const QIBLA_BEARING = Math.round(Qibla(OGBOMOSO));
 

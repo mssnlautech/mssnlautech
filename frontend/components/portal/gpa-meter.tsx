@@ -24,7 +24,6 @@ export function GpaMeter({ gpa }: { gpa: GpaSummary }) {
       <p className="mt-1 text-sm font-medium">{hidden ? "Class hidden" : classification(gpa.cgpa)}</p>
 
       <div className="relative mt-8">
-        {/* Target marker above the track */}
         <div className="absolute -top-6 -translate-x-1/2 text-xs font-medium whitespace-nowrap text-primary" style={{ left: pct(gpa.target) }}>
           Target {formatGpa(gpa.target)}
         </div>

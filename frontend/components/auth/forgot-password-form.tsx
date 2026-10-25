@@ -9,7 +9,7 @@ import { failureState, formValues, invalidState } from "@/lib/auth/form-state";
 import { emailOnlySchema } from "@/lib/auth/schemas";
 import { useFormSubmit } from "@/lib/auth/use-form-submit";
 
-/** Always this, whether or not the address has an account (backend/docs/auth-api.md). */
+/** Always this, whether or not the address has an account. */
 const SENT = "If that email has an account, we have sent a link to reset your password. It works for 1 hour.";
 
 /** POST /api/auth/request-password-reset, with the Turnstile token in X-Turnstile-Token. */

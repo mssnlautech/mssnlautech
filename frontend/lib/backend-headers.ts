@@ -2,7 +2,7 @@
 // browser's /api/* calls, and lib/auth/session.ts for server components. No Next or Node imports
 // (proxy.ts may run in Netlify's edge runtime), so it can be unit tested on its own.
 //
-// Where the visitor's address comes from (measured on a Netlify preview with forged headers):
+// Where the visitor's address comes from on Netlify (measured with forged headers):
 // - x-real-ip and client-ip arrive exactly as the client sent them. Never trusted.
 // - x-nf-client-connection-ip is absent in proxy.ts, and in route handlers it is a Netlify
 //   internal hop, not the visitor. Not used.
@@ -12,9 +12,9 @@
 //   counting from the right is not stable there. That is why proxy.ts derives the address once
 //   and hands it on in CLIENT_IP_HEADER, and everything else reads only that header.
 // If the domain is ever put behind Cloudflare's proxy, the last entry becomes Cloudflare's address
-// and this must be revisited (backend/docs/production-checklist.md).
+// and this must be revisited.
 
-/** The backend refuses every request without this header (backend/docs/production-checklist.md §3). */
+/** The backend refuses every request without this header. */
 export const PROXY_SECRET_HEADER = "x-mssn-proxy-secret";
 
 /**
@@ -92,7 +92,7 @@ export function lastForwardedFor(value: string | null | undefined): string | und
 
 /**
  * The visitor's address for server code: only ever CLIENT_IP_HEADER, which proxy.ts set. Under
- * `next dev` alone, if it is missing, the first X-Forwarded-For entry is used as before (there is
+ * `next dev` alone, if it is missing, the first X-Forwarded-For entry is used (there is
  * no hosting proxy in front locally). Undefined means "unknown": callers outside development must
  * then fail closed and not call the backend.
  */

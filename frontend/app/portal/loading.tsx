@@ -1,7 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Generic portal skeleton: page title, a row of tiles and two panels. It sits inside the
-// portal layout, so the sidebar and header stay put while the page loads.
 export default function PortalLoading() {
   return (
     <div role="status" aria-label="Loading">

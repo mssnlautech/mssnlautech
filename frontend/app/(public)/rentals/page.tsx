@@ -88,7 +88,6 @@ export default function RentalsPage() {
       )}
 
       <Section id="questions" eyebrow="Questions" title="Rentals FAQ" className="max-w-3xl">
-        {/* Native <details>, as on the FAQ page: no JavaScript, light on low-end phones. */}
         <div className="divide-y divide-border rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
           {rentalFaqs.map((item) => (
             <details key={item.q} className="group">
