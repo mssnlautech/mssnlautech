@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CLIENT_IP_HEADER, PATHNAME_HEADER, backendBaseUrl, backendRequestHeaders, lastForwardedFor } from "@/lib/backend-headers";
-import { IP_TEST_HEADERS } from "@/lib/iptest";
 
 // Forwards the browser's /api/* calls to the backend (BACKEND_URL), adding the shared proxy
 // secret. The browser only ever talks to this site, so the session cookie stays host-only and
@@ -31,21 +30,6 @@ export function proxy(request: NextRequest) {
   const clientIp = lastForwardedFor(request.headers.get("x-forwarded-for"));
   if (clientIp) headers.set(CLIENT_IP_HEADER, clientIp);
 
-  // ── TEMPORARY: DELETE BEFORE MERGE (Netlify IP-header probe) ──────────────────────────────
-  // Only for the exact path /iptest: report what this proxy sees as x-debug-<header> response
-  // headers, then let app/iptest/route.ts answer. Returns before any backend or secret logic, so
-  // it works without BACKEND_PROXY_SECRET and changes nothing for /api/* or /portal/*.
-  // x-debug-<header> is what the client's request arrived with; x-debug-derived-client-ip is what
-  // this proxy derived and passes on as CLIENT_IP_HEADER, which the route handler then reports.
-  if (request.nextUrl.pathname === "/iptest") {
-    const response = NextResponse.next({ request: { headers } });
-    for (const name of IP_TEST_HEADERS) response.headers.set(`x-debug-${name}`, request.headers.get(name) ?? "(absent)");
-    response.headers.set("x-debug-derived-client-ip", clientIp ?? "(none)");
-    response.headers.set("cache-control", "no-store");
-    return response;
-  }
-  // ── END TEMPORARY ─────────────────────────────────────────────────────────────────────────
-
   if (!request.nextUrl.pathname.startsWith("/api/")) {
     headers.set(PATHNAME_HEADER, request.nextUrl.pathname);
     return NextResponse.next({ request: { headers } });
@@ -66,5 +50,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.rewrite(target, { request: { headers: upstream } });
 }
 
-// TEMPORARY: "/iptest" is only for the Netlify IP-header probe above. DELETE BEFORE MERGE.
-export const config = { matcher: ["/api/:path*", "/portal/:path*", "/login", "/register", "/iptest"] };
+export const config = { matcher: ["/api/:path*", "/portal/:path*", "/login", "/register"] };

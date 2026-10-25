@@ -1,11 +1,9 @@
-# TODO: DELETE BEFORE MERGE. Only for the throwaway Netlify IP-test preview
-# (.github/workflows/netlify-preview.yml). Production hosting is not configured here.
+# Netlify build settings for the frontend (base directory: frontend).
 
 [build]
   command = "npm run build"
   publish = ".next"
 
-# Netlify's Next.js runtime (OpenNext adapter). The workflow installs it with --no-save, so
-# package.json is unchanged.
+# Netlify's Next.js runtime (OpenNext adapter).
 [[plugins]]
   package = "@netlify/plugin-nextjs"
