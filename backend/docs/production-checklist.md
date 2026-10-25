@@ -32,14 +32,14 @@ Names only. Values go in the Render dashboard, never in the repo. Boot validates
 - [ ] `LOG_LEVEL` = `info` (optional; `info` is the default)
 - [ ] `COOKIE_SECRET`: not needed yet (no signed cookies)
 - [ ] Not set: `ALLOW_SEED` (the seed refuses to run in production anyway)
-- [ ] Service settings as in the root [README.md](../../README.md#render-settings): root `backend`, pre-deploy `npm run db:migrate`, health check `/health`
+- [ ] Service settings as in the root [README.md](../../README.md#backend-on-render): root `backend`, pre-deploy `npm run db:migrate`, health check `/health`
 
 ## 2. Vercel environment
 
-- [ ] `BACKEND_INTERNAL_URL`: the backend's **public** Render URL (`https://<service>.onrender.com`)
-- [ ] `BACKEND_PROXY_SECRET`: the same value as on Render. Server-side only: no `NEXT_PUBLIC_` prefix.
+- [ ] `BACKEND_URL`: the backend's **public** Render URL (`https://<service>.onrender.com`). Production environment only.
+- [ ] `BACKEND_PROXY_SECRET`: the same value as on Render. Server-side only: no `NEXT_PUBLIC_` prefix. Production environment only, not Preview, so preview deployments cannot call the production API.
 - [ ] `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: the real site key (it is public by design)
-- [ ] `frontend/proxy.ts` exists as shown in [auth-api.md](auth-api.md#1-same-origin-access-through-a-next-rewrite) and sets `x-mssn-proxy-secret` and a single-entry `x-forwarded-for` on every `/api/*` request
+- [ ] No `BREVO_*` variables on Vercel (the frontend no longer uses Brevo)
 - [ ] The Vercel project's Root Directory is `frontend`
 
 ## 3. The proxy secret
@@ -75,28 +75,41 @@ Rate limits, the audit log's IP hash and Turnstile's `remoteip` all use `request
 
 **The chain**, and what each hop does to `X-Forwarded-For`:
 
-1. **Browser → Vercel.** Vercel's documentation says its edge overwrites any `X-Forwarded-For` a client sends, and gives the client address in `x-real-ip`. Then `proxy.ts` replaces the header with exactly that one address. From here on, the header starts with the real client and has nothing the client wrote.
-2. **Vercel → Render.** Vercel's servers call the public Render URL. Render's edge sees a Vercel address as its client and appends it.
-3. **Inside Render.** Render forwards through its own proxies to our process. Render does not document how many. Community reports (not Render documentation) put a directly-called Express app at **3**, meaning the caller sits at position 3.
+1. **Browser → Netlify.** Measured on a Netlify preview with forged headers:
+   - `x-real-ip` and `client-ip` reach the frontend **exactly as the client sent them**, so they are never trusted.
+   - `x-nf-client-connection-ip` is absent in `proxy.ts`, and in route handlers it is a Netlify internal hop, so it isn't used.
+   - In `proxy.ts`, `X-Forwarded-For` is `<whatever the client sent>, <real client address>`: Netlify **appends the real address as the last entry**, and everything to its left is client-controlled.
+   - Further in (route handlers, server components) Netlify appends more internal hops, so counting from the right isn't stable there.
+2. **In `proxy.ts`.** It takes the last entry, checks it is a well-formed IPv4 or IPv6 address, and:
+   - passes it to server code as `x-mssn-client-ip`, deleting any client-sent value first;
+   - sends the backend `X-Forwarded-For` with exactly that one address, dropping the client's `X-Forwarded-For`, `x-real-ip`, `client-ip` and `Forwarded`.
 
-So when Render's caller is Vercel, Vercel sits at position 3 and the real client one further out:
+   **If the address can't be derived, it fails closed**: `/api/*` answers `503` and server components don't call the backend. From here on, the header has nothing the client wrote. The logic is in `frontend/lib/backend-headers.ts`, with tests.
+3. **Netlify → Render.** Netlify's servers call the public Render URL. Render's edge sees a Netlify address as its client and appends it.
+4. **Inside Render.** Render forwards through its own proxies to our process. Render does not document how many. Community reports (not Render documentation) put a directly-called Express app at **3**, meaning the caller sits at position 3.
+
+So when Render's caller is Netlify, Netlify sits at position 3 and the real client one further out:
 
 ```text
-positions:  0            1 … 2                 3                4
-            Render peer  Render's own hops     Vercel address   client (set by proxy.ts)
+positions:  0            1 … 2                 3                 4
+            Render peer  Render's own hops     Netlify address   client (set by proxy.ts)
 ```
 
-**Start with `TRUST_PROXY=4`.** Reasoning: 3 for Render (community figure), plus 1 for Vercel. It is a starting value, not a known one: the Render figure is unconfirmed, and Vercel may add an entry of its own on the outgoing call. The check below settles it.
+**Start with `TRUST_PROXY=4`.** Reasoning: 3 for Render (community figure), plus 1 for Netlify. It is a starting value, not a known one: the Render figure is unconfirmed, and Netlify may add an entry of its own on the outgoing call. The check below settles it.
+
+**If the domain is ever put behind Cloudflare's proxy** (orange cloud), the last `X-Forwarded-For` entry `proxy.ts` sees becomes Cloudflare's address instead of the visitor's. Revisit the logic in `frontend/lib/backend-headers.ts` before turning that on, or every visitor ends up sharing a Cloudflare address.
 
 Which way a wrong value fails, given that `proxy.ts` sends exactly one address:
 
-- **Too low** (e.g. 3): the backend sees a Vercel address. Every visitor then shares one rate-limit bucket and is locked out together.
+- **Too low** (e.g. 3): the backend sees a Netlify address. Every visitor then shares one rate-limit bucket and is locked out together.
 - **Too high**: Fastify runs off the end of the list and takes the leftmost entry, which is the address `proxy.ts` set, so it still works. Prefer the exact value anyway. If `proxy.ts` ever stopped overwriting the header, a too-high count would hand the choice of address to the visitor.
 - Without the secret, no value of `TRUST_PROXY` matters: the request is refused.
 
 ## 6. After the first deploy
 
-Run these against production (or a staging pair of Render and Vercel services set up the same way).
+Run these against production (or a staging pair of Render and Netlify sites set up the same way).
+
+- [ ] **After any hosting or DNS change** (a new host, a new domain, a CDN or Cloudflare proxy in front), rerun the forged-header test below. Which `X-Forwarded-For` entry is the real visitor depends on exactly what sits in front of the site.
 
 - [ ] **Direct calls are refused.** From your machine:
 
@@ -113,12 +126,13 @@ Run these against production (or a staging pair of Render and Vercel services se
   3. Through the site, with a forged header:
 
      ```sh
-     curl -i -H 'X-Forwarded-For: 6.6.6.6' https://<site>/api/me     # 401: through the proxy, not signed in
+     curl -i -H 'X-Forwarded-For: 6.6.6.6' -H 'X-Real-IP: 6.6.6.6' -H 'Client-IP: 6.6.6.6' -H 'X-Mssn-Client-Ip: 6.6.6.6' https://<site>/api/me
+     # 401: through the proxy, not signed in
      ```
 
   4. In Render's logs, find the `proxy secret accepted` line for that request. `clientIp` must be **your IP**.
-     - `6.6.6.6`: the forged value got through. `proxy.ts` is not overwriting `x-forwarded-for`; fix the frontend before launch.
-     - A Vercel, AWS or Cloudflare address: `TRUST_PROXY` is too low. Add 1, redeploy, repeat.
+     - `6.6.6.6`: a forged value got through. The host is not appending the real address last, or something in front changed; fix the frontend before launch.
+     - A Netlify, AWS or Cloudflare address: either `TRUST_PROXY` is too low (add 1, redeploy, repeat), or something in front of the site is now the last `X-Forwarded-For` entry (see the Cloudflare note above).
      - Your IP: done. If you want the exact value rather than one that runs off the end, lower `TRUST_PROXY` by 1 and repeat. The lowest value that still shows your IP is the exact one.
   5. Repeat once from a phone on mobile data. It should show the phone's address, not yours.
   6. Set `LOG_LEVEL` back to `info`.

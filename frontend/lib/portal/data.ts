@@ -1,22 +1,13 @@
-// Member portal data (PRD §4). Accounts are not connected yet, so everything here
-// returns SAMPLE data for one example member. When auth and the database land, replace
-// the bodies of these functions; the portal pages only depend on their signatures.
+// Member portal data (PRD §4). The member comes from the backend (lib/auth/session.ts); dues,
+// tests, tickets, GPA and hostel requests have no backend routes yet, so these functions return
+// SAMPLE data. TODO(backend): replace each body when its route exists; the portal pages only
+// depend on the signatures.
 
-import { connection } from "next/server";
 import { listTests } from "@/lib/cbt/bank";
 import { events } from "@/lib/content/events";
+import type { Member } from "@/lib/auth/session";
 
-export type Member = {
-  fullName: string;
-  firstName: string;
-  email: string;
-  matricNumber: string;
-  faculty: string;
-  department: string;
-  level: string;
-  gender: "male" | "female";
-  residentialArea: string;
-};
+export type { Member };
 
 export type DuesStatus = {
   session: string;
@@ -64,26 +55,8 @@ export type Dashboard = {
   gpa: GpaSummary;
 };
 
-/** Whether the portal is showing sample data (true until accounts are live). */
+/** Whether the portal shows sample data for dues, tests, tickets and GPA (true until their routes exist). */
 export const IS_PREVIEW = true;
-
-/** The signed-in member. TODO(auth): read the session; redirect to /login when signed out. */
-export async function getCurrentMember(): Promise<Member> {
-  // Render per request, as the real version will once it reads the session cookie,
-  // so dates like "upcoming tests" are never frozen at build time.
-  await connection();
-  return {
-    fullName: "Aisha Bello",
-    firstName: "Aisha",
-    email: "aisha.bello@lautech.edu.ng",
-    matricNumber: "2022000001",
-    faculty: "Engineering and Technology",
-    department: "Computer Engineering",
-    level: "300",
-    gender: "female",
-    residentialArea: "Under G",
-  };
-}
 
 /** Dues for the current session and past payments. TODO(payments): read from the ledger. */
 export async function getDues(_member: Member): Promise<{ current: DuesStatus; history: Payment[] }> {
