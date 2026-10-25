@@ -1,3 +1,5 @@
+// Office numbers run on across both campuses: Ogbomoso holds seat I and Iseyin's extra seats continue
+// from II. Accommodation Officer II is vacant and nobody is renumbered, so III and IV keep their titles.
 
 export const executivesSession = "2026/2027";
 
