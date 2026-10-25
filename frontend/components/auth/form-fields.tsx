@@ -22,6 +22,12 @@ function errorsFor(state: FormState, name: string) {
   return state.fieldErrors?.[name]?.map((message) => ({ message }));
 }
 
+/** The description and the error message, so screen readers read both with the field. */
+function describedBy(id: string, description: string | undefined, hasErrors: boolean) {
+  const ids = [description && `${id}-description`, hasErrors && `${id}-error`].filter(Boolean);
+  return ids.length > 0 ? ids.join(" ") : undefined;
+}
+
 export function TextField({
   name,
   label,
@@ -40,12 +46,12 @@ export function TextField({
         name={name}
         defaultValue={state.values?.[name]}
         aria-invalid={!!errors || undefined}
-        aria-describedby={description ? `${id}-description` : undefined}
+        aria-describedby={describedBy(id, description, !!errors)}
         className={cn(controlClass, className)}
         {...inputProps}
       />
       {description && <FieldDescription id={`${id}-description`}>{description}</FieldDescription>}
-      <FieldError errors={errors} />
+      <FieldError id={`${id}-error`} errors={errors} />
     </Field>
   );
 }
@@ -68,12 +74,12 @@ export function TextAreaField({
         name={name}
         defaultValue={state.values?.[name]}
         aria-invalid={!!errors || undefined}
-        aria-describedby={description ? `${id}-description` : undefined}
+        aria-describedby={describedBy(id, description, !!errors)}
         className={cn("min-h-24 rounded-lg bg-card px-3 py-2.5 text-base md:text-base", className)}
         {...textareaProps}
       />
       {description && <FieldDescription id={`${id}-description`}>{description}</FieldDescription>}
-      <FieldError errors={errors} />
+      <FieldError id={`${id}-error`} errors={errors} />
     </Field>
   );
 }
@@ -97,7 +103,7 @@ export function PasswordField({
           name={name}
           type={visible ? "text" : "password"}
           aria-invalid={!!errors || undefined}
-          aria-describedby={description ? `${id}-description` : undefined}
+          aria-describedby={describedBy(id, description, !!errors)}
           className={cn(controlClass, "pr-11")}
           {...inputProps}
         />
@@ -112,7 +118,7 @@ export function PasswordField({
         </button>
       </div>
       {description && <FieldDescription id={`${id}-description`}>{description}</FieldDescription>}
-      <FieldError errors={errors} />
+      <FieldError id={`${id}-error`} errors={errors} />
     </Field>
   );
 }
@@ -141,6 +147,7 @@ export function SelectField({
           name={name}
           defaultValue={state.values?.[name] ?? ""}
           aria-invalid={!!errors || undefined}
+          aria-describedby={describedBy(id, description, !!errors)}
           className={cn(
             controlClass,
             "w-full appearance-none border border-input pr-10 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20",
@@ -161,8 +168,8 @@ export function SelectField({
         </select>
         <HugeiconsIcon icon={ArrowDown01Icon} size={18} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground" />
       </div>
-      {description && <FieldDescription>{description}</FieldDescription>}
-      <FieldError errors={errors} />
+      {description && <FieldDescription id={`${id}-description`}>{description}</FieldDescription>}
+      <FieldError id={`${id}-error`} errors={errors} />
     </Field>
   );
 }
@@ -176,8 +183,9 @@ export function ChoiceField({
   required,
 }: BaseProps & { options: readonly { value: string; label: string }[]; required?: boolean }) {
   const errors = errorsFor(state, name);
+  const id = `field-${name}`;
   return (
-    <fieldset data-invalid={!!errors || undefined} className="flex flex-col gap-2">
+    <fieldset data-invalid={!!errors || undefined} aria-describedby={errors ? `${id}-error` : undefined} className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">{label}</legend>
       <div className="grid grid-cols-2 gap-3">
         {options.map((o) => (
@@ -197,25 +205,34 @@ export function ChoiceField({
           </label>
         ))}
       </div>
-      <FieldError errors={errors} />
+      <FieldError id={`${id}-error`} errors={errors} />
     </fieldset>
   );
 }
 
-/** Form-level message from the server action. */
-export function FormNotice({ state }: { state: FormState }) {
-  if (state.status === "idle" || !state.message) return null;
-  const unavailable = state.status === "unavailable";
+/**
+ * Form-level message. The live region is always in the page, so screen readers announce a new
+ * message when it appears (errors assertively, everything else politely).
+ */
+export function FormNotice({ state, children }: { state: FormState; children?: React.ReactNode }) {
+  const show = state.status !== "idle" && !!state.message;
+  const isError = state.status === "error";
   return (
-    <div
-      role={unavailable ? "status" : "alert"}
-      className={cn(
-        "flex gap-3 rounded-lg p-4 text-sm",
-        unavailable ? "bg-brand-tint text-primary" : "bg-destructive/10 text-destructive",
+    <div aria-live={isError ? "assertive" : "polite"} aria-atomic="true">
+      {show && (
+        <div
+          className={cn(
+            "flex gap-3 rounded-lg p-4 text-sm",
+            isError ? "bg-destructive/10 text-destructive" : "bg-brand-tint text-primary",
+          )}
+        >
+          <HugeiconsIcon icon={isError ? InformationCircleIcon : CheckmarkCircle02Icon} size={20} className="shrink-0" />
+          <div className="space-y-2">
+            <p>{state.message}</p>
+            {children}
+          </div>
+        </div>
       )}
-    >
-      <HugeiconsIcon icon={unavailable ? CheckmarkCircle02Icon : InformationCircleIcon} size={20} className="shrink-0" />
-      <p>{state.message}</p>
     </div>
   );
 }

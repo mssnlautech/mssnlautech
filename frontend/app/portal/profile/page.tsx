@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { LockIcon } from "@hugeicons/core-free-icons";
 import { PortalPageHeader } from "@/components/portal/page-header";
-import { ChangePasswordForm, ProfileForm } from "@/components/portal/profile-forms";
-import { getCurrentMember } from "@/lib/portal/data";
+import { ChangePasswordForm, ProfileForm, SignOutEverywhere } from "@/components/portal/profile-forms";
+import { requireMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
-  const member = await getCurrentMember();
+  const member = await requireMember("/portal/profile");
 
   return (
     <>
@@ -21,9 +21,10 @@ export default async function ProfilePage() {
           </h2>
 
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            {/* TODO(backend): GET /api/me returns no email address, so it can't be shown here yet. */}
             {[
-              ["School email", member.email],
               ["Matric number", member.matricNumber],
+              ["Membership", member.verificationStatus === "verified" ? "Confirmed" : "Awaiting confirmation"],
             ].map(([label, value]) => (
               <div key={label} className="rounded-lg bg-muted p-3">
                 <dt className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -34,7 +35,7 @@ export default async function ProfilePage() {
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-xs text-muted-foreground">To change your email or matric number, contact the General Secretary.</p>
+          <p className="mt-2 text-xs text-muted-foreground">To change your matric number, contact the General Secretary.</p>
 
           <div className="mt-6">
             <ProfileForm member={member} />
@@ -47,6 +48,9 @@ export default async function ProfilePage() {
           </h2>
           <div className="mt-4">
             <ChangePasswordForm />
+          </div>
+          <div className="mt-8 border-t border-border pt-6">
+            <SignOutEverywhere />
           </div>
         </section>
       </div>

@@ -26,8 +26,8 @@ export const socialIcons: Record<(typeof socials)[number]["network"], { icon: Ic
 };
 
 /**
- * `newsletterEnabled` comes from newsletterConfig(), which is server-only, so server callers
- * pass it in. Left out (e.g. by the client-side error page), the newsletter strip isn't shown.
+ * `newsletterEnabled` is whether the Turnstile site key is set (signups need it). Left out (e.g. by
+ * the client-side error page), the newsletter strip isn't shown.
  */
 export function SiteFooter({ newsletterEnabled }: { newsletterEnabled?: boolean }) {
   return (

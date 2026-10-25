@@ -18,6 +18,7 @@ import { PageHero } from "@/components/site/page-hero";
 import { Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { aboutPage } from "@/lib/content/about";
+import { adHocCommittees, committeesIntro, standingCommittees } from "@/lib/content/committees";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -59,7 +60,48 @@ export default function AboutPage() {
         <ProgramsGrid />
       </Section>
 
-      <section aria-labelledby="structure-heading" className="mx-auto max-w-6xl px-4 pb-20">
+      <div className="bg-brand-tint">
+        <Section id="committees" eyebrow="How we work" title="Our committees">
+          <p className="-mt-4 mb-8 max-w-3xl text-lg text-muted-foreground">{committeesIntro}</p>
+
+          <h3 className="font-heading text-xl font-semibold text-primary">Standing committees</h3>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {standingCommittees.map((c) => (
+              <ContentCard key={c.name} eyebrow={`Chair: ${c.chair}`} title={c.name} description={c.members}>
+                <ul className="space-y-2 text-sm">
+                  {c.duties.map((duty) => (
+                    <li key={duty} className="flex gap-2">
+                      <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-green" />
+                      {duty}
+                    </li>
+                  ))}
+                </ul>
+              </ContentCard>
+            ))}
+          </div>
+
+          <h3 className="mt-14 font-heading text-xl font-semibold text-primary">Ad hoc committees</h3>
+          <p className="mt-2 max-w-3xl text-muted-foreground">Set up for particular programmes and duties.</p>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {adHocCommittees.map((c) => (
+              <ContentCard key={c.name} title={c.name} description={c.summary}>
+                {c.details && (
+                  <ul className="space-y-2 text-sm">
+                    {c.details.map((d) => (
+                      <li key={d} className="flex gap-2">
+                        <span aria-hidden className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-green" />
+                        {d}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ContentCard>
+            ))}
+          </div>
+        </Section>
+      </div>
+
+      <section aria-labelledby="structure-heading" className="mx-auto max-w-6xl px-4 py-14 sm:py-20">
         <div className="relative isolate flex flex-col gap-6 overflow-hidden rounded-2xl bg-brand-deep p-8 text-white sm:p-12 md:flex-row md:items-center md:justify-between">
           <HeroBackdrop size="card" />
           <div className="max-w-xl">

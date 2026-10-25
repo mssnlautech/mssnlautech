@@ -6,7 +6,9 @@ import { ArrowLeft01Icon, InformationCircleIcon } from "@hugeicons/core-free-ico
 import { PortalBottomNav, PortalMobileMenu, PortalSidebar } from "@/components/portal/portal-nav";
 import { Logo } from "@/components/site/logo";
 import { features } from "@/lib/features";
-import { IS_PREVIEW, getCurrentMember } from "@/lib/portal/data";
+import { SessionRefresh } from "@/components/portal/session-refresh";
+import { requireMember } from "@/lib/auth/session";
+import { IS_PREVIEW } from "@/lib/portal/data";
 
 export const metadata: Metadata = {
   title: { default: "Member portal", template: "%s · Member portal" },
@@ -16,7 +18,8 @@ export const metadata: Metadata = {
 export default async function PortalLayout({ children }: LayoutProps<"/portal">) {
   // Not released yet: every /portal page 404s (see lib/features.ts).
   if (!features.memberPortal) notFound();
-  const member = await getCurrentMember();
+  // Signed out: to /login. Every page checks again, since layouts don't re-render on navigation.
+  const member = await requireMember();
   const initials = member.fullName
     .split(" ")
     .map((w) => w[0])
@@ -49,14 +52,23 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
           </span>
         </header>
 
+        {member.verificationStatus !== "verified" && (
+          <div role="note" className="flex items-center gap-2 border-b border-border bg-brand-tint px-4 py-2 text-sm text-primary lg:px-8">
+            <HugeiconsIcon icon={InformationCircleIcon} size={18} className="shrink-0" />
+            <span>
+              <strong className="font-semibold">Membership not confirmed yet.</strong> An executive will confirm your matric number. Until then, dues, tests and hostel requests stay locked.
+            </span>
+          </div>
+        )}
         {IS_PREVIEW && (
           <div role="note" className="flex items-center gap-2 border-b border-brand-lime/60 bg-brand-lime/30 px-4 py-2 text-sm text-brand-deep lg:px-8">
             <HugeiconsIcon icon={InformationCircleIcon} size={18} className="shrink-0" />
             <span>
-              <strong className="font-semibold">Preview.</strong> Sample data only; member accounts aren&apos;t live yet.
+              <strong className="font-semibold">Preview.</strong> Dues, tests, tickets and GPA show sample data until those features launch.
             </span>
           </div>
         )}
+        <SessionRefresh />
 
         <main className="flex-1 px-4 pt-6 pb-28 lg:px-8 lg:pb-12">
           <div className="mx-auto max-w-6xl">{children}</div>

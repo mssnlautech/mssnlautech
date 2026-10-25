@@ -1,9 +1,11 @@
 import { buildApp } from "./app";
+import { purgeStaleBuckets } from "./auth/rate-limit";
 import { createDb } from "./db";
 import { loadEnv, type Env } from "./env";
 import { createLogger } from "./logger";
 
 const SHUTDOWN_GRACE_MS = 10_000;
+const PURGE_EVERY_MS = 60 * 60 * 1000;
 
 async function main() {
   let env: Env;
@@ -17,7 +19,13 @@ async function main() {
 
   const log = createLogger(env.LOG_LEVEL);
   const { db, pool } = createDb(env.DATABASE_URL, log);
-  const app = await buildApp({ env, log, db, pool });
+  const app = await buildApp({ env, log, db, close: () => pool.end() });
+
+  // Housekeeping for the Postgres-backed rate limiter.
+  const purge = setInterval(() => {
+    purgeStaleBuckets(db).catch((err: unknown) => log.error({ errorName: err instanceof Error ? err.name : "unknown" }, "rate limit purge failed"));
+  }, PURGE_EVERY_MS);
+  purge.unref();
 
   let closing = false;
   const shutdown = async (reason: string, exitCode: number) => {
@@ -30,7 +38,7 @@ async function main() {
     }, SHUTDOWN_GRACE_MS);
     force.unref();
     try {
-      // Stops accepting connections, finishes in-flight requests, then the onClose hook ends the pool.
+      // Stops accepting connections, finishes in-flight requests and queued emails, then closes the pool.
       await app.close();
     } catch (err) {
       log.error({ err }, "error during shutdown");

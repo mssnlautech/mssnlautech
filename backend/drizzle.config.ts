@@ -1,11 +1,15 @@
 import { defineConfig } from "drizzle-kit";
 import { migrationEnvSchema, parseEnv } from "./src/env";
 
-// Local convenience: read backend/.env.local if present. On Render the variables come from the service.
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  // no file, fine
+// Local convenience: read backend/.env.local and backend/.env if present. .env.local takes
+// precedence, and a variable already set in the shell is never overwritten. On Render the
+// variables come from the service.
+for (const file of [".env.local", ".env"]) {
+  try {
+    process.loadEnvFile(file);
+  } catch {
+    // no file, fine
+  }
 }
 
 // Generating a migration only diffs the schema files and needs no database.

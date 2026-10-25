@@ -4,7 +4,7 @@ import { eventPages } from "@/lib/content/events";
 import { getPosts } from "@/lib/content/press";
 import { siteUrl } from "@/lib/site";
 
-const staticPaths = ["", "/about", "/press", "/events", "/events/golden-ink","/directorate", "/executives", "/faq", "/privacy", "/terms"];
+const staticPaths = ["", "/about", "/press", "/events", "/events/golden-ink", "/rentals", "/directorate", "/executives", "/faq", "/privacy", "/terms"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await getPosts();

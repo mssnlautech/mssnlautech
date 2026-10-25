@@ -8,7 +8,7 @@ import { dateTile } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Events",
-  description: "Usrah, academic tutorials, lectures, sports and Jihad Week at MSSN LAUTECH.",
+  description: "Usrah, academic tutorials, lectures, sports, Jihad Week and Orientation Week at MSSN LAUTECH.",
   alternates: { canonical: "/events" },
 };
 
@@ -45,7 +45,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
       <PageHero
         eyebrow="Events"
         title="Events calendar"
-        description="Usrah, academic tutorials, lectures, sports and Jihad Week, all in one place."
+        description="Usrah, academic tutorials, lectures, sports, Jihad Week and Orientation Week, all in one place."
       />
 
       <div className="mx-auto max-w-6xl px-4 py-12">
