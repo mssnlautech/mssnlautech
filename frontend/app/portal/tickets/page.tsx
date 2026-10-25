@@ -5,13 +5,14 @@ import { ArrowRight01Icon, Calendar03Icon, Location01Icon, QrCodeIcon } from "@h
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { formatEventWhen } from "@/lib/format";
-import { getCurrentMember, getTickets } from "@/lib/portal/data";
+import { getTickets } from "@/lib/portal/data";
+import { requireMember } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Events & tickets" };
 
 export default async function TicketsPage() {
-  const member = await getCurrentMember();
+  const member = await requireMember("/portal/tickets");
   const tickets = await getTickets(member);
 
   return (

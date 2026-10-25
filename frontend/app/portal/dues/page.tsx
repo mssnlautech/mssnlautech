@@ -5,7 +5,8 @@ import { PortalPageHeader } from "@/components/portal/page-header";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
-import { getCurrentMember, getDues } from "@/lib/portal/data";
+import { getDues } from "@/lib/portal/data";
+import { requireMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Dues & payments" };
 
@@ -15,7 +16,7 @@ const naira = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN
 const sadaqahAmounts = [500, 1000, 2000, 5000];
 
 export default async function DuesPage() {
-  const member = await getCurrentMember();
+  const member = await requireMember("/portal/dues");
   const { current, history } = await getDues(member);
   const paid = current.status === "paid";
 

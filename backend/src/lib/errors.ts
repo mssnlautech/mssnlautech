@@ -10,6 +10,8 @@ export class AppError extends Error {
     public readonly statusCode: number,
     public readonly code: string,
     message: string,
+    /** For 429s: seconds until the client may retry (sent as Retry-After). */
+    public readonly retryAfterSec?: number,
   ) {
     super(message);
     this.name = "AppError";
@@ -36,12 +38,18 @@ export type PublicError = {
   code: string;
   message: string;
   issues?: { path: string; message: string }[];
+  retryAfterSec?: number;
 };
 
 /** Maps any thrown value to what the client may see. Pure, so it is easy to test. */
 export function toPublicError(error: unknown): PublicError {
   if (error instanceof AppError) {
-    return { statusCode: error.statusCode, code: error.code, message: error.message };
+    return {
+      statusCode: error.statusCode,
+      code: error.code,
+      message: error.message,
+      ...(error.retryAfterSec ? { retryAfterSec: error.retryAfterSec } : {}),
+    };
   }
   if (error instanceof ZodError) {
     return {

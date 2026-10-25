@@ -5,30 +5,55 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
-import type { Pool } from "pg";
 import type { Logger } from "pino";
+import { createAuth, type Auth } from "./auth/auth";
+import { createOriginGuard } from "./auth/csrf";
+import { clientIpGetter, createProxyGuard } from "./auth/proxy";
+import { requireAuth } from "./auth/guards";
+import { Background, createBrevoMailer, type Mailer } from "./auth/mailer";
+import { createTurnstileVerifier, type TurnstileVerifier } from "./auth/turnstile";
 import type { Database } from "./db";
 import type { Env } from "./env";
 import { toPublicError } from "./lib/errors";
+import { createDoiClient } from "./newsletter/brevo";
+import { adminRoutes } from "./routes/admin";
+import { accountRoutes, publicAuthRoutes, type AuthRouteDeps } from "./routes/auth";
 import { healthRoutes } from "./routes/health";
+import { meRoutes } from "./routes/me";
+import { newsletterRoutes } from "./routes/newsletter";
 
 declare module "fastify" {
   interface FastifyInstance {
     config: Env;
     db: Database;
-    pool: Pool;
+    auth: Auth;
+    background: Background;
   }
 }
 
 /** Trust the nearest N proxies (same meaning as Express's numeric "trust proxy"). */
 const hopCount = (hops: number) => (_address: string, hop: number) => hop < hops;
 
-type Deps = { env: Env; log: Logger; db: Database; pool: Pool };
+type Deps = {
+  env: Env;
+  log: Logger;
+  db: Database;
+  /** Releases the database connection(s). Called once the server has stopped. */
+  close: () => Promise<void>;
+  /** Overrides for tests. Production builds the real Brevo mailer and Turnstile verifier from env. */
+  mailer?: Mailer;
+  verifyTurnstile?: TurnstileVerifier;
+  responseFloorMs?: number;
+  /** Stands in for fetch in the newsletter's Brevo calls (tests only). */
+  brevoFetch?: typeof fetch;
+};
 
-export async function buildApp({ env, log, db, pool }: Deps) {
+export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs, brevoFetch }: Deps) {
   const app = Fastify({
     loggerInstance: log,
-    // Express-style "trust proxy": how many hops to believe in X-Forwarded-For. See backend/README.md.
+    // Express-style "trust proxy": how many hops to believe in X-Forwarded-For. It only takes
+    // effect through request.clientIp, and only for requests that carried the proxy secret
+    // (auth/proxy.ts). See docs/production-checklist.md.
     trustProxy: typeof env.TRUST_PROXY === "number" ? hopCount(env.TRUST_PROXY) : env.TRUST_PROXY,
     // Our own id per request. An incoming x-request-id is untrusted and ignored.
     requestIdHeader: false,
@@ -43,11 +68,25 @@ export async function buildApp({ env, log, db, pool }: Deps) {
   // Node requires headersTimeout above keepAliveTimeout.
   (app.server as Server).headersTimeout = 66_000;
 
+  const background = new Background(log);
+  const theMailer =
+    mailer ??
+    createBrevoMailer({
+      apiKey: env.BREVO_API_KEY,
+      fromAddress: env.MAIL_FROM_ADDRESS,
+      fromName: env.MAIL_FROM_NAME,
+      replyTo: env.MAIL_REPLY_TO_ADDRESS,
+    });
+  const auth = createAuth({ env, db, mailer: theMailer, background, log });
+
   app.decorate("config", env);
   app.decorate("db", db);
-  app.decorate("pool", pool);
+  app.decorate("auth", auth);
+  app.decorate("background", background);
+  app.decorateRequest("auth", null);
   app.addHook("onClose", async () => {
-    await pool.end();
+    await background.idle();
+    await close();
   });
 
   await app.register(helmet, {
@@ -65,14 +104,23 @@ export async function buildApp({ env, log, db, pool }: Deps) {
 
   await app.register(cookie, env.COOKIE_SECRET ? { secret: env.COOKIE_SECRET } : {});
 
+  // Before the rate limiter: requests without the proxy secret stop here, and the limiter keys on
+  // the client address this decides.
+  app.decorateRequest("clientIp", { getter: clientIpGetter });
+  app.addHook("onRequest", createProxyGuard(env.BACKEND_PROXY_SECRET));
+
   await app.register(rateLimit, {
     global: true,
+    keyGenerator: (request) => request.clientIp,
     max: 100,
     timeWindow: "1 minute",
-    // In-memory counters: correct for one instance. Use a shared store before scaling out.
+    // Coarse, in-memory, per instance. The auth routes have their own Postgres-backed limits on top.
     errorResponseBuilder: (_req, context) =>
       Object.assign(new Error(`Too many requests. Try again in ${context.after}.`), { statusCode: context.statusCode }),
   });
+
+  // CSRF: every state-changing request needs an Origin from TRUSTED_ORIGINS. Runs before routing logic.
+  app.addHook("onRequest", createOriginGuard(env.TRUSTED_ORIGINS));
 
   app.addHook("onSend", async (request, reply) => {
     void reply.header("x-request-id", request.id);
@@ -90,13 +138,52 @@ export async function buildApp({ env, log, db, pool }: Deps) {
     } else {
       request.log.warn({ status: pub.statusCode, code: pub.code }, "request rejected");
     }
+    if (pub.retryAfterSec) void reply.header("retry-after", String(pub.retryAfterSec));
     void reply.status(pub.statusCode).send({
       error: { code: pub.code, message: pub.message, ...(pub.issues ? { issues: pub.issues } : {}) },
       requestId: request.id,
     });
   });
 
+  const routeDeps: AuthRouteDeps = {
+    env,
+    db,
+    auth,
+    mailer: theMailer,
+    background,
+    verifyTurnstile: verifyTurnstile ?? createTurnstileVerifier(env.TURNSTILE_SECRET_KEY),
+    responseFloorMs: responseFloorMs ?? 600,
+  };
+
+  // Public: health checks, the sign-up / sign-in / verify / reset flows and the newsletter signup.
+  // Nothing else belongs here.
   await app.register(healthRoutes);
+  await app.register(publicAuthRoutes(routeDeps));
+  await app.register(
+    newsletterRoutes({
+      env,
+      db,
+      verifyTurnstile: routeDeps.verifyTurnstile,
+      requestDoubleOptIn: createDoiClient({
+        apiKey: env.BREVO_API_KEY,
+        listId: env.BREVO_LIST_ID,
+        templateId: env.BREVO_DOI_TEMPLATE_ID,
+        redirectionUrl: env.NEWSLETTER_CONFIRM_REDIRECT_URL,
+        fetchImpl: brevoFetch,
+      }),
+      // Longer than the auth floor: the real path waits on Turnstile and Brevo, the others on neither.
+      responseFloorMs: responseFloorMs ?? 1_500,
+    }),
+  );
+
+  // Everything else is private by default: a new route registered inside this scope needs a
+  // verified, signed-in member without anyone having to remember to ask for it.
+  await app.register(async (scope) => {
+    scope.addHook("preHandler", requireAuth);
+    await scope.register(meRoutes);
+    await scope.register(accountRoutes(routeDeps));
+    await scope.register(adminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
+  });
 
   return app;
 }

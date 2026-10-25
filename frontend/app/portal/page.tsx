@@ -19,7 +19,8 @@ import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Badge } from "@/components/ui/badge";
 import { getPosts, pressCategories } from "@/lib/content/press";
 import { dateTile, formatDate, formatEventWhen } from "@/lib/format";
-import { getCurrentMember, getDashboard, getHostelRequest, type Ticket, type UpcomingTest } from "@/lib/portal/data";
+import { getDashboard, getHostelRequest, type Ticket, type UpcomingTest } from "@/lib/portal/data";
+import { requireMember } from "@/lib/auth/session";
 import { formatGpa } from "@/lib/portal/gpa";
 import { comingSoonNav } from "@/lib/portal/nav";
 
@@ -29,7 +30,7 @@ const naira = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN
 const shortDay = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" });
 
 export default async function DashboardPage() {
-  const member = await getCurrentMember();
+  const member = await requireMember("/portal");
   const { dues, tests, tickets, gpa } = await getDashboard(member);
   const hostel = await getHostelRequest(member);
   const news = (await getPosts()).slice(0, 2);

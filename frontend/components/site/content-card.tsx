@@ -22,6 +22,7 @@ export function ContentCard({
   href,
   meta,
   mediaAspect = "wide",
+  titleAs,
   children,
   className,
 }: {
@@ -33,9 +34,19 @@ export function ContentCard({
   meta?: React.ReactNode;
   /** "square" suits portraits (executive headshots). */
   mediaAspect?: "wide" | "square";
+  /** Makes the title a real heading, for cards listed under a section heading. */
+  titleAs?: "h2" | "h3";
   children?: React.ReactNode;
   className?: string;
 }) {
+  const titleContent = href ? (
+    <Link href={href} className="after:absolute after:inset-0 hover:underline">
+      {title}
+    </Link>
+  ) : (
+    title
+  );
+  const Heading = titleAs;
   return (
     <Card
       className={cn(
@@ -66,13 +77,7 @@ export function ContentCard({
         )}
         {eyebrow && <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{eyebrow}</p>}
         <CardTitle className="text-lg font-semibold text-primary">
-          {href ? (
-            <Link href={href} className="after:absolute after:inset-0 hover:underline">
-              {title}
-            </Link>
-          ) : (
-            title
-          )}
+          {Heading ? <Heading>{titleContent}</Heading> : titleContent}
         </CardTitle>
         {description && <CardDescription className="text-sm leading-relaxed">{description}</CardDescription>}
       </CardHeader>

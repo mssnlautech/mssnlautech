@@ -1,0 +1,9 @@
+# Netlify build settings for the frontend (base directory: frontend).
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+# Netlify's Next.js runtime (OpenNext adapter).
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

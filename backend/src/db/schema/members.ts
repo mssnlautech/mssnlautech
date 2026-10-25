@@ -2,14 +2,22 @@ import { sql } from "drizzle-orm";
 import { check, pgEnum, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { genderValues, levels } from "../../domain/academics";
 import { pk, timestamps } from "./_shared";
+import { user } from "./auth";
 
 export const genderEnum = pgEnum("gender", genderValues);
 export const levelEnum = pgEnum("level", levels);
 
 /**
- * Student profile, 1:1 with the auth user (Better Auth, next task). Email, password and
- * sessions live on the auth tables, never here. user_id gets a foreign key to the auth
- * user table in that task.
+ * A matric number typed at sign-up proves nothing, so every member starts unverified. Only an
+ * admin (through the audited endpoint) can set verified; sensitive data (dues, CBT, hostel
+ * requests, certificates) is gated on it.
+ */
+export const memberVerificationStatusEnum = pgEnum("member_verification_status", ["unverified", "verified"]);
+
+/**
+ * Student profile, 1:1 with the auth user (Better Auth). Email, password and sessions live on
+ * the auth tables, never here. Deleting the auth user removes the profile and, through it,
+ * the member's personal records (the payment ledger keeps its rows with member_id nulled).
  *
  * faculty / department / residential_area are plain text, validated by zod in the app,
  * because those lists are still unconfirmed and a Postgres enum is painful to change.
@@ -18,7 +26,7 @@ export const members = pgTable(
   "members",
   {
     id: pk(),
-    userId: text("user_id").notNull(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     fullName: text("full_name").notNull(),
     matricNumber: text("matric_number").notNull(),
     faculty: text("faculty").notNull(),
@@ -26,6 +34,7 @@ export const members = pgTable(
     level: levelEnum("level").notNull(),
     gender: genderEnum("gender").notNull(),
     residentialArea: text("residential_area").notNull(),
+    verificationStatus: memberVerificationStatusEnum("verification_status").notNull().default("unverified"),
     ...timestamps,
   },
   (t) => [
