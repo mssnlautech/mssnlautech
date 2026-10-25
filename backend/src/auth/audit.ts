@@ -1,0 +1,43 @@
+import { createHmac } from "node:crypto";
+import type { Database } from "../db";
+import { auditLog } from "../db/schema";
+
+/** Anything that can run an insert: the database or a transaction (so an action and its audit row commit together). */
+export type Writer = Pick<Database, "insert">;
+
+// Context only. Never put emails, passwords, tokens or free text in here.
+type Detail = Record<string, string | number | boolean | null>;
+
+export type AuditEvent = {
+  actorMemberId?: string | null;
+  action: string;
+  targetType?: string;
+  targetId?: string;
+  detail?: Detail;
+};
+
+/** HMAC-SHA256 of the client IP. The raw address is never stored. */
+export const hashIp = (secret: string, ip: string) => createHmac("sha256", secret).update(ip).digest("hex");
+
+export async function writeAudit(db: Writer, secret: string, ip: string | undefined, event: AuditEvent) {
+  await db.insert(auditLog).values({
+    actorMemberId: event.actorMemberId ?? null,
+    action: event.action,
+    targetType: event.targetType ?? null,
+    targetId: event.targetId ?? null,
+    ipHash: ip ? hashIp(secret, ip) : null,
+    detail: event.detail ?? null,
+  });
+}
+
+export const AuditAction = {
+  signInSuccess: "auth.sign_in",
+  signInFailure: "auth.sign_in_failed",
+  passwordChanged: "auth.password_changed",
+  passwordReset: "auth.password_reset",
+  sessionRevoked: "auth.session_revoked",
+  sessionsRevokedAll: "auth.sessions_revoked_all",
+  roleGranted: "role.granted",
+  roleRevoked: "role.revoked",
+  verificationChanged: "member.verification_changed",
+} as const;

@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { RegisterForm } from "@/components/auth/register-form";
+import { getCurrentMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Create an account",
   description: "Join the MSSN LAUTECH member portal.",
 };
 
-export default function RegisterPage() {
+export default async function RegisterPage() {
+  if ((await getCurrentMember()).status === "signed-in") redirect("/portal");
   return (
     <>
       <h1 className="font-heading text-3xl font-semibold text-primary">Create your account</h1>

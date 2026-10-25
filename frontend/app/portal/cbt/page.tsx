@@ -7,10 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { listTests } from "@/lib/cbt/bank";
 import type { CbtTestSummary } from "@/lib/cbt/types";
 import { formatEventWhen } from "@/lib/format";
+import { requireMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "CBT tests" };
 
-export default function CbtListPage() {
+export default async function CbtListPage() {
+  await requireMember("/portal/cbt");
   const tests = listTests();
   const practice = tests.filter((t) => t.opensAt === null);
   const scheduled = tests

@@ -2,45 +2,90 @@ name: Security Automation Pipeline
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
+
+permissions:
+  contents: read
 
 jobs:
   gitleaks-scan:
     name: Gitleaks Secret Detection
     runs-on: ubuntu-latest
+    env:
+      # Open-source gitleaks CLI from a pinned release. The checksum is the one published in that
+      # release's gitleaks_<version>_checksums.txt; the job stops if the download doesn't match.
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-          
-      - name: Run Gitleaks Scan
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0 # full history, so every commit is scanned
+          persist-credentials: false
+
+      - name: Install gitleaks
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+
+      - name: Scan full git history
+        # Every commit on every fetched ref. Any finding fails the job; values are redacted in the log.
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose --exit-code 1 --log-opts="--all" .'
 
   dependency-audit:
     name: SCA & Package Audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
-        
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 20
+          persist-credentials: false
 
-      - name: Audit Backend Dependencies
-        run: |
-          cd backend
-          npm ci
-          npm audit --audit-level=high
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
 
-      - name: Audit Frontend Dependencies
+      # npm audit reads package-lock.json, so nothing is installed and no install scripts run.
+      # Runtime dependencies only: a high or critical advisory fails the job.
+      - name: Audit backend runtime dependencies
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Audit frontend runtime dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
+  dev-dependency-audit:
+    name: Dev Dependency Audit (report only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      # Dev-only advisories (build and test tooling) are reported, never fail the job. Runtime
+      # advisories show up here too, but they are enforced by the job above.
+      - name: Report all advisories, dev tooling included
         run: |
-          cd frontend
-          npm ci
-          npm audit --audit-level=high
+          for pkg in backend frontend; do
+            echo "## npm audit: $pkg (all dependencies, report only)" >> "$GITHUB_STEP_SUMMARY"
+            if (cd "$pkg" && npm audit) > "$RUNNER_TEMP/audit-$pkg.txt" 2>&1; then
+              echo "No advisories." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning title=npm audit ($pkg)::Advisories found in dev or runtime dependencies; see the job summary."
+              { echo '```'; tail -n 60 "$RUNNER_TEMP/audit-$pkg.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            cat "$RUNNER_TEMP/audit-$pkg.txt"
+          done
