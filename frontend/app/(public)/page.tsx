@@ -5,7 +5,7 @@ import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { ContentCard } from "@/components/site/content-card";
 import { JsonLd, organization } from "@/components/site/json-ld";
 import { ProgramsGrid } from "@/components/site/programs-grid";
-import { PostCard } from "@/components/site/post-card";
+import { PostGrid } from "@/components/site/post-grid";
 import { HeroSlider } from "@/components/site/hero-slider";
 import { GoldenInkCta } from "@/components/site/golden-ink-cta";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
@@ -131,11 +131,7 @@ export default async function HomePage() {
             link={{ href: "/press", label: "All news" }}
             className="px-5 py-12 sm:px-10 sm:py-14"
           >
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {latestNews.map((post) => (
-                <PostCard key={post.slug} post={post} />
-              ))}
-            </div>
+            <PostGrid posts={latestNews} />
           </Section>
         </div>
       </div>
