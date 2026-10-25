@@ -1,93 +1,239 @@
 # MSSN LAUTECH
 
-Website and member platform for the Muslim Students' Society of Nigeria, LAUTECH branch. Two independent projects live in this repo: the frontend deploys to **Vercel**, the backend to **Render**. There are no npm workspaces: each folder has its own `package.json` and lockfile.
+The website and member platform of the Muslim Students' Society of Nigeria, LAUTECH branch. The public site serves students and visitors: news, events, executives, directorates, rentals and the newsletter. The member portal (sign-up, sign-in, profile, and later dues, tests, tickets and hostel requests) serves registered members.
 
-| Folder | What it is |
-| --- | --- |
-| [frontend/](frontend/) | The Next.js app: public site, member portal UI, press, events. Holds no database credentials and never imports from `backend/`. See [frontend/README.md](frontend/README.md). |
-| [backend/](backend/) | Standalone API (Fastify, Drizzle, Postgres on Neon). All data access and business logic live here. See [backend/README.md](backend/README.md). |
+**Status, in short:** the code is on `main` and its checks pass. Nothing is in production yet, and the member portal is switched off in production builds. Details in [Status](#status).
 
-The frontend's zod schemas exist for form feedback only. The backend validates everything again and trusts nothing it is sent.
+## Architecture
 
-The browser only ever talks to the frontend's origin. The frontend's `proxy.ts` forwards `/api/*` to the backend's public URL with a shared secret (`BACKEND_PROXY_SECRET`); the backend refuses every request without it except `/health`. Details: [frontend/README.md](frontend/README.md#how-it-talks-to-the-backend).
-
-## Backend on Render
-
-A Node web service. Set `NODE_VERSION` to `22`.
-
-| Setting | Value |
-| --- | --- |
-| Root directory | `backend` |
-| Build command | `npm ci && npm run build` |
-| Start command | `npm start` |
-| Pre-deploy command | `npm run db:migrate` |
-| Health check path | `/health` |
-
-Environment variable names (set values in the Render dashboard, never in the repo):
-
-- `NODE_ENV` (`production`)
-- `DATABASE_URL` (pooled Neon URL, used by the running API)
-- `DATABASE_URL_UNPOOLED` (direct Neon URL, used only by the pre-deploy migration)
-- `CORS_ALLOWED_ORIGINS`
-- `TRUST_PROXY`
-- `COOKIE_SECRET` (optional until signed cookies are used)
-- `BETTER_AUTH_SECRET`
-- `AUDIT_HMAC_SECRET`
-- `APP_URL`
-- `TRUSTED_ORIGINS`
-- `TURNSTILE_SECRET_KEY`
-- `BREVO_API_KEY`
-- `MAIL_FROM_ADDRESS`
-- `MAIL_FROM_NAME`
-- `BACKEND_PROXY_SECRET` (same value as on the frontend)
-- `MAIL_REPLY_TO_ADDRESS` (optional)
-- `BREVO_LIST_ID`
-- `BREVO_DOI_TEMPLATE_ID`
-- `NEWSLETTER_CONFIRM_REDIRECT_URL`
-- `LOG_LEVEL` (optional)
-
-`PORT` is provided by Render.
-
-## Frontend on Vercel
-
-| Setting | Value |
-| --- | --- |
-| Root Directory | `frontend` |
-| Framework preset | Next.js (build and output settings left at their defaults) |
-
-Environment variable names (values in the Vercel dashboard, never in the repo):
-
-- `BACKEND_URL`: the backend's public Render URL. **Production environment only.**
-- `BACKEND_PROXY_SECRET`: the same value as on Render; server-side only, never `NEXT_PUBLIC_`. **Production environment only**, so preview deployments cannot call the production API.
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
-- `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` (`true` opens sign-in, sign-up and the portal)
-- `NEXT_PUBLIC_COMING_SOON` (`false` shows the real home page)
-
-`NEXT_PUBLIC_*` values are read at build time and baked into the output. Changing one in the dashboard has no effect until the frontend is rebuilt and redeployed. The frontend no longer uses `BREVO_API_KEY` or `BREVO_LIST_ID`; delete them from Vercel if they are still there.
-
-### Build dependencies
-
-On Render, `npm ci` skips `devDependencies` when `NODE_ENV=production` is set during the build, so the backend keeps its build and migration tools (`tsup`, `drizzle-kit`) in `dependencies`. Vercel installs the frontend's `devDependencies` (TypeScript, Tailwind) as part of its build.
-
-## Working locally
-
-Run both, each in its own terminal:
-
-```
-cd backend  && npm ci && npm run dev   # http://localhost:10000
-cd frontend && npm ci && npm run dev   # http://localhost:3000
+```mermaid
+flowchart LR
+  B[Browser] -->|pages and /api/*| F["Next.js frontend<br/>proxy.ts on /api/*"]
+  F -->|"/api/* + X-Mssn-Proxy-Secret<br/>+ one X-Forwarded-For"| A[Fastify backend]
+  F -.->|server-side GET /api/me| A
+  A --> D[("Postgres on Neon")]
+  A --> E["Brevo<br/>email and newsletter"]
+  A --> T["Cloudflare Turnstile<br/>token check"]
+  B -.->|Turnstile widget| T
 ```
 
-- `frontend/.env.local`: `BACKEND_URL=http://localhost:10000`.
-- `BACKEND_PROXY_SECRET` must be **the same value in both** `.env.local` files, or empty in both (the backend then skips the check). Different values make every `/api` call answer 403.
-- `backend/.env.local`: `APP_URL` and `TRUSTED_ORIGINS` set to `http://localhost:3000`.
-- Turnstile: Cloudflare's always-pass test site key on the frontend, and the matching test secret on the backend.
+The browser only ever talks to the frontend's own origin. The frontend's `proxy.ts` forwards every `/api/*` request to the backend. On the way it adds a shared secret header, and it sets `X-Forwarded-For` to exactly one address: the real client address derived at the proxy, taken from the last `X-Forwarded-For` entry the host appends. The backend refuses every request without the secret except its health check, and it trusts the forwarded address only on requests that carried the secret. Because of that, the backend can have a public URL without anyone being able to call it directly with a made-up address to get around the per-IP rate limits. Server components that need the signed-in member call the backend's `GET /api/me` directly, with the same secret and address.
 
-Backend setup (Neon dev branch, migrations, seed) is in [backend/README.md](backend/README.md). Frontend details are in [frontend/README.md](frontend/README.md).
+## Repo layout
 
-## Before going live
+| Path | What it is |
+| --- | --- |
+| `frontend/` | The Next.js app: public site, member portal pages, MSSN Press, and the `/api` proxy. See [frontend/README.md](frontend/README.md). |
+| `backend/` | The Fastify API: auth, newsletter, rate limits, audit log, database schema and migrations. See [backend/README.md](backend/README.md). |
+| `backend/docs/` | API contracts, the database roles runbook, the production checklist and other design notes. |
+| `frontend/docs/` | Design reference notes. |
+| `.github/workflows/` | CI: the security workflow (secret scanning and dependency audits). |
 
-1. Backend: everything in [backend/docs/production-checklist.md](backend/docs/production-checklist.md), including the database roles.
-2. Vercel: Root Directory `frontend`. `BACKEND_URL` and `BACKEND_PROXY_SECRET` set for **Production only**, not Preview.
-3. `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL=true` before anyone can sign up. Otherwise the confirmation and reset links in the backend's emails land on a 404.
-4. After the first deploy, run the forged `X-Forwarded-For` test **through the site's proxy**, as described in [backend/docs/production-checklist.md](backend/docs/production-checklist.md#6-after-the-first-deploy). The backend must log your real IP, not the forged one.
+The two folders are independent npm projects, each with its own `package.json` and lockfile. There are no workspaces. The frontend never imports from `backend/` and never holds database credentials.
+
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| Frontend | Next.js 16 (App Router), React 19, Tailwind CSS 4, MDX for press posts |
+| Backend | Fastify 5, Drizzle ORM, Better Auth (email and password), pino logging |
+| Validation | zod, on both sides (the backend's checks are the ones that count) |
+| Database | Postgres on Neon. Tests use PGlite, an in-process Postgres. |
+| Tests | Vitest in both projects, plus Node's built-in test runner for the press content checks |
+| Email | Brevo (transactional email and the newsletter's double opt-in) |
+| Bot protection | Cloudflare Turnstile, plus a honeypot field on the newsletter form |
+| Hosting (intended) | Backend on Render, frontend on Netlify, database on Neon, DNS on Namecheap |
+
+## Getting started locally
+
+### Prerequisites
+
+- Node.js 22.12 or newer. The backend declares `"node": ">=22.12"` in `backend/package.json`. There is no `.nvmrc`. The commands below were checked with Node 24.
+- npm (comes with Node).
+- For the backend: a Neon project with a **development branch** of its own. Never point local development at the production branch.
+
+### Install
+
+```
+cd backend  && npm ci
+cd frontend && npm ci
+```
+
+### Environment files
+
+Each project has a `.env.example` listing every variable with a comment. Copy it to `.env.local` and fill it in. `.env*` files are git-ignored except `.env.example`; never commit real values.
+
+Backend (`backend/.env.example`):
+
+| Variable | What it is for |
+| --- | --- |
+| `NODE_ENV`, `PORT`, `LOG_LEVEL` | Runtime mode, port (default 10000) and log level. |
+| `DATABASE_URL` | Pooled Neon connection string, used by the running API. |
+| `DATABASE_URL_UNPOOLED` | Direct Neon connection string, used only by drizzle-kit for migrations. |
+| `CORS_ALLOWED_ORIGINS` | Exact origins allowed to call the API cross-origin. Leave empty: the browser goes through the frontend proxy. |
+| `TRUST_PROXY` | How many proxy hops to trust for the client address. `false` locally; must be set in production. |
+| `COOKIE_SECRET` | Optional, for signed cookies (none are used yet). |
+| `BACKEND_PROXY_SECRET` | Shared secret the frontend proxy sends. Optional locally, required in production. |
+| `BETTER_AUTH_SECRET` | Signs sessions and email links. |
+| `AUDIT_HMAC_SECRET` | Key for hashing client addresses in the audit log and rate-limit keys. |
+| `APP_URL`, `TRUSTED_ORIGINS` | The site's public origin, and the origins allowed to make state-changing requests. |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile secret, checked on sign-up, password reset and newsletter signups. |
+| `BREVO_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_REPLY_TO_ADDRESS` | Brevo email: key, sender, optional Reply-To. |
+| `BREVO_LIST_ID`, `BREVO_DOI_TEMPLATE_ID`, `NEWSLETTER_CONFIRM_REDIRECT_URL` | The newsletter list, the double opt-in template, and the page the confirmation link lands on. |
+| `ALLOW_SEED` | Must be `true` for the dev seed to run. Never set in production. |
+
+Frontend (`frontend/.env.example`):
+
+| Variable | What it is for |
+| --- | --- |
+| `BACKEND_URL` | Where the proxy forwards `/api/*`. Locally `http://localhost:10000`. Server-side only. |
+| `BACKEND_PROXY_SECRET` | Must equal the backend's value, or be empty on both sides locally. Server-side only. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turnstile site key (public). Cloudflare publishes always-pass test keys for local use. |
+| `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` | `true` turns on sign-in, sign-up and `/portal`. Off in production builds unless set. Read at build time. |
+
+All backend variables are validated at start-up. A bad or missing value stops the server with a message that names the variable, never its value.
+
+### Database and migrations
+
+1. In the Neon console, create a development branch and copy its pooled and direct connection strings into `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in `backend/.env.local`.
+2. `cd backend && npm run db:migrate` applies the migrations.
+3. Optional: `ALLOW_SEED=true npm run db:seed` loads fake development data. It refuses to run in production, and it is safe to run twice.
+
+Change the schema by editing `backend/src/db/schema/`, running `npm run db:generate`, reading the generated SQL, and committing it. Never edit a migration that has been applied anywhere.
+
+### Run it
+
+In two terminals:
+
+```
+cd backend  && npm run dev    # http://localhost:10000  (GET /health, GET /ready)
+cd frontend && npm run dev    # http://localhost:3000
+```
+
+For the two to work together locally, set in `backend/.env.local`: `APP_URL` and `TRUSTED_ORIGINS` to `http://localhost:3000`, and Cloudflare's always-pass Turnstile test secret. Set in `frontend/.env.local`: `BACKEND_URL=http://localhost:10000`, the matching test site key, and the same `BACKEND_PROXY_SECRET` as the backend (or leave it empty on both).
+
+### Checks
+
+Run these in each project before opening a pull request:
+
+| Command | Backend | Frontend |
+| --- | --- | --- |
+| `npm run typecheck` | `tsc --noEmit` | generates route types, then `tsc --noEmit` |
+| `npm run lint` | ESLint | ESLint |
+| `npm test` | Vitest on an in-process Postgres (no Neon needed) | Vitest, then the press content checks |
+| `npm run build` | bundles `dist/server.js` with tsup | runs the press content check, then `next build` |
+
+`npm start` runs the build output in each project.
+
+### Local gotchas
+
+- **`next dev` rewrites `frontend/AGENTS.md`** when it starts. Don't commit that change by accident.
+- **Run `npm run typecheck`, not plain `tsc`, in the frontend.** Route types like `PageProps` only exist after `next typegen` (or a build), so a bare `tsc` reports errors that aren't real.
+- **`npm ci` warns about an install script** (`unrs-resolver`) not yet approved. It is harmless for development.
+- **Every `/api` call answers 403** if the backend and frontend `BACKEND_PROXY_SECRET` values differ. **A `503` from the proxy** means `BACKEND_URL` is missing, or a production build is running without the secret.
+- **Migration `0003` fails on a dev branch seeded by an older seed** (its `members` rows point at users that don't exist). On a dev branch only, run `truncate members cascade;` in the Neon SQL editor, then migrate and seed again.
+- **`/ready` answers 503** when the database can't be reached. `/health` never touches the database.
+- **Backend test runs are slowish.** Each app under test starts a fresh in-process database and hashes real passwords.
+
+## Security model
+
+A summary. The detail is in [backend/README.md](backend/README.md) and [backend/docs](#documentation).
+
+- **Restricted database roles.** Two roles replace the owner role. A migrator role owns the schema and runs migrations over the direct connection. A limited app role is used at runtime: row access only, table by table, with insert and select only on the audit log, and no DDL. See [db-roles.md](backend/docs/db-roles.md).
+- **Session cookie.**
+  - Set by the backend and never read or stored by frontend code.
+  - In production it is `__Host-` prefixed, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` and has no `Domain`.
+  - Sessions last 7 days and slide forward at most once a day.
+  - Changing or resetting a password signs out the other sessions.
+- **Proxy secret.** Every backend request except `/health` must carry the shared secret, compared in constant time. The client address is believed only behind it, and the frontend derives it once at the proxy. Requests whose address can't be derived fail closed.
+- **Rate limits.**
+  - Stored in Postgres, so they survive restarts and are shared across instances.
+  - Keyed by an HMAC of the address or email, so no raw address or email is stored.
+  - Blocks grow with repeated abuse but are always capped and temporary.
+- **Audit log.**
+  - Append-only: the app role can't change it, and database triggers reject updates and deletes.
+  - It records sign-ins, password changes, role and verification changes, and session revokes.
+  - Client addresses are stored only as an HMAC.
+- **Public forms.**
+  - Turnstile on sign-up, password reset and newsletter signups. It fails closed if Cloudflare can't be reached.
+  - The newsletter form also has a honeypot field.
+  - Responses don't reveal whether an email address has an account.
+- **CI.** Secret scanning over the full git history, and a dependency audit that blocks on high or critical advisories in runtime dependencies.
+
+## CI and quality gates
+
+There is one workflow, [`.github/workflows/security.yml`](.github/workflows/security.yml). It runs on pull requests into `main` and on pushes to `main`.
+
+| Job | What it does | Blocks a merge? |
+| --- | --- | --- |
+| Gitleaks Secret Detection | Downloads a pinned Gitleaks release, checks its SHA-256, and scans the full git history. Any finding fails the job; values are redacted in the log. | Yes |
+| SCA & Package Audit | `npm audit --omit=dev --audit-level=high` in `backend/` and `frontend/`. A high or critical advisory in a runtime dependency fails it. | Yes |
+| Dev Dependency Audit (report only) | A full `npm audit` in both projects, written to the job summary. Never fails. | No |
+
+Tests, lint, typecheck and build are **not** run in CI yet (see [Status](#status)). Until they are, run them locally in both projects before opening a pull request. All three security jobs must be green before a pull request is merged. The repository's plan doesn't offer branch protection, so this is a team rule, not something GitHub enforces.
+
+## Deployment
+
+The intended production setup is below, as an outline. The step-by-step checklist, including the checks to run after the first deploy, is [backend/docs/production-checklist.md](backend/docs/production-checklist.md). What is done and what is pending is listed under [Status](#status).
+
+1. **Database (Neon).**
+   - Apply the migrations.
+   - Set up the migrator and app roles with [db-roles.sql](backend/docs/db-roles.sql), and check them with [db-roles-verify.sql](backend/docs/db-roles-verify.sql).
+   - Use the pooled URL for the app role and the direct URL for the migrator role.
+2. **Backend (Render web service).**
+   - Root directory `backend`, Node 22.
+   - Build `npm ci && npm run build`, start `npm start`, pre-deploy `npm run db:migrate`, health check `/health`.
+   - Set every backend variable listed above. `NODE_ENV=production` requires `BACKEND_PROXY_SECRET`, `TRUST_PROXY`, https origins and a real Turnstile secret.
+3. **Frontend (Netlify, deployed from GitHub Actions).**
+   - Netlify's Git integration needs a paid plan for private organisation repositories, so deploys are meant to run from a GitHub Actions workflow with the Netlify CLI.
+   - The build settings live in `frontend/netlify.toml`, which uses the Next.js runtime.
+   - Set `BACKEND_URL` and `BACKEND_PROXY_SECRET` for production only, plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the feature flag.
+4. **DNS (Namecheap).** Point the site's domain at Netlify.
+   - If the domain is ever put behind Cloudflare's proxy, the client-address logic in `frontend/lib/backend-headers.ts` must be revisited first.
+5. **After the first deploy.** Run the forged-header test from the checklist, confirm `TRUST_PROXY`, and create the first super admin with `npm run admin:create`.
+
+## Status
+
+Not done yet. Nothing below is described as working anywhere else in this file.
+
+| Item | State |
+| --- | --- |
+| Backend on Render | Not deployed. |
+| Frontend on Netlify | Not deployed. There is no deploy workflow in `.github/workflows/` yet; `frontend/netlify.toml` holds the build settings for when there is. |
+| DNS on Namecheap | Not moved to the new hosting. |
+| Database roles | Reported as applied to the production Neon database. This can't be checked from the repo; run `db-roles-verify.sql` to confirm. |
+| `TRUST_PROXY` hop count | A starting value (4) is suggested in the checklist. It needs confirming with the forged-header test after the first deploy. |
+| Member portal | Built, but switched off in production builds (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`). Sign-up confirmation and reset links point at portal pages, so it must be on before anyone can register. |
+| Portal features | Dues and payments, CBT, event tickets, GPA and hostel requests show sample data. The backend has no routes for them yet. |
+| Profile | There is no endpoint to update a member's profile, and `GET /api/me` doesn't return the email address. |
+| CI | No test, lint, typecheck or build jobs yet; only the security workflow. |
+| Brevo | Checking the daily sending limit against launch traffic is an open item in the production checklist. |
+| Content | Rental terms and photos are placeholders (placeholder terms are hidden on the page). Several content files are marked SAMPLE for the exec team to confirm. |
+
+## Contributing
+
+- **Branches.** Work on a feature branch and open a pull request into `main` instead of pushing to `main`.
+- **Commit messages.** Short, plain, imperative, lower-case, prefixed with `feat:`, `fix:` or `chore:`. For example, `fix: show the salawat symbol without changing line height`. No tool or AI attribution lines.
+- **Before opening a pull request.** In each project you changed, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Say in the pull request what you ran.
+- **Secrets.** Never commit real values, connection strings or keys. Only `.env.example` files with placeholders are committed.
+- **Reporting a security issue.** TODO (exec team): add a private contact for security reports here. Don't open a public issue for a security problem.
+
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [frontend/README.md](frontend/README.md) | Routes, where content is edited, the press content check, env vars, feature flags and the `/api` proxy. |
+| [frontend/docs/DESIGN_REFERENCE.md](frontend/docs/DESIGN_REFERENCE.md) | Design reference notes drawn from another MSSN branch's website: ideas to consider, not rules. |
+| [backend/README.md](backend/README.md) | Backend structure, routes, env validation, migrations, the seed, tests and the first super admin. |
+| [backend/docs/auth-api.md](backend/docs/auth-api.md) | The auth API contract: endpoints, errors, cookies, CSRF, rate limits and the frontend setup. |
+| [backend/docs/newsletter-api.md](backend/docs/newsletter-api.md) | The newsletter endpoint, its responses, Brevo double opt-in setup and the form's requirements. |
+| [backend/docs/production-checklist.md](backend/docs/production-checklist.md) | Everything to do before production traffic, including the client address and `TRUST_PROXY` checks. |
+| [backend/docs/db-roles.md](backend/docs/db-roles.md) | The database roles runbook: what each role may do, setup, verification, rollback and password rotation. |
+| [backend/docs/db-roles.sql](backend/docs/db-roles.sql) | Creates the migrator and app roles and sets their privileges. |
+| [backend/docs/db-roles-verify.sql](backend/docs/db-roles-verify.sql) | Read-only checks that the roles are set up correctly. |
+| [backend/docs/db-roles-rollback.sql](backend/docs/db-roles-rollback.sql) | Undoes the roles setup. |
+| [backend/docs/matric-conflicts.md](backend/docs/matric-conflicts.md) | The plan for when two people claim the same matric number. |
+
+## Ownership and license
+
+TODO (exec team): decide who owns this code and under what license it is shared, then fill in this section. Until then no license is granted. The Clash Display font in `frontend/app/fonts/` is under its own license (see `ClashDisplay-LICENSE.txt` there), which forbids redistributing the font file.

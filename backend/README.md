@@ -1,6 +1,6 @@
 # backend
 
-Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, and the newsletter signup (Brevo double opt-in). There are no business routes (dues, CBT, hostel, ...) yet. Deployed as its own Render service (settings in the [root README](../README.md)).
+Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, and the newsletter signup (Brevo double opt-in). There are no business routes (dues, CBT, hostel, ...) yet. It is meant to run as its own Render service. It isn't deployed yet; see Status in the [root README](../README.md#status).
 
 ## Layout
 
@@ -27,9 +27,34 @@ test/              vitest suites (run on an in-process Postgres)
 drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 ```
 
+## Routes
+
+| Method and path | Who can call it | What it does |
+| --- | --- | --- |
+| `GET /health` | anyone, no proxy secret needed | Liveness. Never touches the database. |
+| `GET /ready` | through the proxy | Readiness: `select 1` with a 3 s cap, `503` on failure. |
+| `POST /api/auth/register` | public | Sign-up: auth user, credential account and member profile in one transaction. |
+| `POST /api/auth/sign-in/email` | public | Sign in with email and password. |
+| `GET /api/auth/verify-email` | public | The email confirmation link. |
+| `POST /api/auth/send-verification-email` | public | Resend the confirmation email. |
+| `POST /api/auth/request-password-reset` | public | Send a reset link. |
+| `POST /api/auth/reset-password` | public | Set a new password with a reset token. |
+| `POST /api/auth/sign-out` | public | End the current session, if there is one. |
+| `POST /api/auth/change-password` | signed in | Change the password; signs out other sessions. |
+| `GET /api/auth/sessions` | signed in | List this member's sessions. |
+| `DELETE /api/auth/sessions/:id` | signed in | End one session. |
+| `POST /api/auth/sign-out-all` | signed in | End every session. |
+| `GET /api/me` | signed in | The current member and their roles. |
+| `PUT /api/admin/members/:matric/roles/:role` | super admin | Grant a role. |
+| `DELETE /api/admin/members/:matric/roles/:role` | super admin | Revoke a role. The last super admin can't be removed. |
+| `PUT /api/admin/members/:matric/verification` | super admin | Mark a member verified or unverified. |
+| `POST /api/newsletter/subscribe` | public | Start the Brevo double opt-in. |
+
+Every route except `/health` needs the proxy secret once `BACKEND_PROXY_SECRET` is set. "Signed in" means a confirmed, signed-in member. The full contracts are in [docs/auth-api.md](docs/auth-api.md) and [docs/newsletter-api.md](docs/newsletter-api.md).
+
 ## Local setup
 
-1. Node 22 or newer. `npm ci`.
+1. Node 22.12 or newer (`engines` in `package.json`). `npm ci`.
 2. In the Neon console create a **branch** of your project for development (never develop against the production branch). Copy its two connection strings: the **pooled** one (host contains `-pooler`) and the **direct** one.
 3. `cp .env.example .env.local` (a `.env` file works too; `.env.local` wins) and fill in every variable in it. The database ones:
    - `DATABASE_URL`: the pooled string. Used by the running API.
@@ -43,6 +68,17 @@ Scripts: `dev`, `build`, `start` (runs `dist/`), `lint`, `typecheck`, `test`, `d
 Migration `0003` adds a foreign key from `members.user_id` to the new auth `user` table. It fails if `members` already holds rows whose `user_id` is not a real auth user, which is exactly what the earlier dev seed created (`seed-user-aisha`, `seed-user-yusuf`). If you seeded your Neon dev branch, clear it first (dev branches only): `truncate members cascade;` in the SQL editor, then migrate and re-seed. The migrations run in one transaction, so a failure leaves the database unchanged.
 
 Changing the schema: edit `src/db/schema/`, run `npm run db:generate`, **read the SQL**, commit it. Never edit a migration that has been applied anywhere.
+
+## Environment validation
+
+`src/env.ts` validates every variable with zod once, at boot. On failure the server exits and prints each bad variable's name and the rule it broke, never its value. Beyond types and formats it checks that:
+
+- `DATABASE_URL` is the pooled Neon URL and `DATABASE_URL_UNPOOLED` the direct one;
+- `CORS_ALLOWED_ORIGINS` and `TRUSTED_ORIGINS` are exact origins with no wildcard or path, and `TRUSTED_ORIGINS` includes `APP_URL`;
+- `NEWSLETTER_CONFIRM_REDIRECT_URL` is a page on `APP_URL`;
+- `AUDIT_HMAC_SECRET` and `BACKEND_PROXY_SECRET` differ from `BETTER_AUTH_SECRET` and from each other.
+
+With `NODE_ENV=production` it also requires `BACKEND_PROXY_SECRET` and an explicit `TRUST_PROXY`, https for every origin and the newsletter redirect, and a real Turnstile secret rather than one of Cloudflare's test keys.
 
 ## Security baseline
 
@@ -58,11 +94,11 @@ Changing the schema: edit `src/db/schema/`, run `npm run db:generate`, **read th
 - **Shutdown**: on SIGTERM/SIGINT the server stops accepting connections, finishes in-flight requests, then ends the pool. A 10 s watchdog forces exit.
 - `/health` never touches the database. `/ready` runs `select 1` with a 3 s cap and answers `503` without detail on failure.
 
-### Client IP behind Vercel and Render (`TRUST_PROXY`)
+### Client IP behind the frontend host and Render (`TRUST_PROXY`)
 
 Rate limiting, the audit log's IP hash and Turnstile's `remoteip` all use `request.clientIp` (`src/auth/proxy.ts`), never `request.ip`, and lint refuses `request.ip`. `clientIp` is the `X-Forwarded-For` entry chosen by `TRUST_PROXY` **only** when the request carried `X-Mssn-Proxy-Secret` matching `BACKEND_PROXY_SECRET`. Otherwise (and on `/health`) it is the TCP peer. Requests without the secret are refused before they reach a route anyway, so a forged header gets nowhere.
 
-`TRUST_PROXY` is the number of proxy hops to trust, counted from the right. It must be set explicitly in production (boot fails otherwise), and plain `true` is not accepted. The hop count for browser → Vercel → Render → backend, the reasoning behind the starting value, and the forged-header check to run after the first deploy are in [docs/production-checklist.md](docs/production-checklist.md#client-ip-and-trust_proxy).
+`TRUST_PROXY` is the number of proxy hops to trust, counted from the right. It must be set explicitly in production (boot fails otherwise), and plain `true` is not accepted. The hop count for the production path, the reasoning behind the starting value, and the forged-header check to run after the first deploy are in [docs/production-checklist.md](docs/production-checklist.md#client-ip-and-trust_proxy).
 
 The hop-count logic itself is verified locally: with `X-Forwarded-For: 6.6.6.6, 203.0.113.7, 198.51.100.1` and a peer address of `10.0.0.9`, hops `1`, `2`, `3` give `198.51.100.1`, `203.0.113.7`, `6.6.6.6`, and `false` gives `10.0.0.9`.
 
@@ -110,6 +146,16 @@ How it is built:
 
 `npm run mail:test -- <address> --confirm` sends the real verification email to one address to check inbox placement. It prints only the HTTP status and Brevo's message id.
 
+## The first super admin
+
+There is no HTTP route for this. The person registers and confirms their email first. Then, with that environment's variables loaded:
+
+```
+npm run admin:create -- --email <their address>
+```
+
+It refuses to run with `NODE_ENV=production` unless `--confirm-production` is passed, and it writes an audit row. After that, the super admin grants other roles through the admin routes. For production, follow [docs/production-checklist.md](docs/production-checklist.md#8-the-first-super-admin).
+
 ## Tests
 
 `npm test` runs vitest on an in-process Postgres (PGlite) with every real migration applied, so no test can reach Neon. The setup removes `DATABASE_URL` and `DATABASE_URL_UNPOOLED` from the environment, and the app under test is handed its database directly. The suites cover sign-up and sign-in, enumeration, Turnstile, disposable domains, CSRF, rate limits, roles, verification status, session revocation, the audit trail, the newsletter signup (against a mocked Brevo), the database-roles SQL, and the env and logging rules. They are slowish: each app boots a fresh database and hashes real passwords.
@@ -142,4 +188,4 @@ Conventions: uuid keys from `gen_random_uuid()` (core Postgres, no extension); `
 - `0002_audit_log_append_only.sql`: the append-only triggers.
 - `0003_auth_tables.sql`: Better Auth's four tables, `rate_limits`, `members.verification_status`, and the foreign key from `members.user_id` to the auth user.
 
-Everything above has been applied to an in-process Postgres by the test suite, but `0003` has not been run on Neon. Review the SQL, clear any dev seed rows first (see the note under Local setup), and run `npm run db:migrate` on your Neon dev branch before anything else.
+The test suite applies every migration to an in-process Postgres on each run. Before migrating a Neon dev branch for the first time, review the SQL and clear any old dev seed rows (see the note under Local setup).
