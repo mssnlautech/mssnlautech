@@ -94,7 +94,7 @@ Names only. `.env.example` has a commented template; copy it to `.env.local`.
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | browser | Public. Without it the forms say the security check isn't set up, and the newsletter strip shows "Coming soon". Cloudflare publishes always-pass test site keys for development. |
 | `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` | build time | See [Feature flags](#feature-flags). |
 
-`NEXT_PUBLIC_*` values are baked in at build time, so changing one needs a new build. `.env.example` still mentions `NEXT_PUBLIC_COMING_SOON`; nothing reads it any more.
+`NEXT_PUBLIC_*` values are baked in at build time, so changing one needs a new build.
 
 ## Feature flags
 

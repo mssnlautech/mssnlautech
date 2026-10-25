@@ -1,6 +1,6 @@
 # Database roles: migrator and app
 
-Today the API connects as the project's owner role (`neondb_owner`), which can do anything: drop tables, rewrite the audit log, read other schemas. This guide replaces that with two roles:
+At runtime the API connects as the restricted app role, `mssn_app`. Migrations run as the migrator role, `mssn_migrator`. The project's owner role (`neondb_owner`) can do anything (drop tables, rewrite the audit log, read other schemas), so it is kept for break-glass use only. This guide covers the two roles: what each may do, how to set them up on a branch, how to verify, roll back and rotate them.
 
 | Role | Used by | Can | Cannot |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ All three run in `test/db-roles.test.ts` against an in-process Postgres (PGlite)
 - as a superuser;
 - as a **non-superuser owner with `CREATEROLE`**, the way `neondb_owner` is on Neon. That case reproduces both failures of the first Neon run and shows they are fixed.
 
-The test also runs the real app as `mssn_app` (sign-up, sign-in, sessions, role changes, newsletter, rate-limit cleanup, `admin:create`, the dev seed) and drizzle's migrator as `mssn_migrator`. The first rehearsal on a Neon branch found two problems (see [Notes from the first Neon run](#notes-from-the-first-neon-run)). **The fixed script has not been run on Neon yet**, so rehearse it on a dev branch again before production.
+The test also runs the real app as `mssn_app` (sign-up, sign-in, sessions, role changes, newsletter, rate-limit cleanup, `admin:create`, the dev seed) and drizzle's migrator as `mssn_migrator`. The first rehearsal on a Neon branch found two problems, both fixed in the script (see [Notes from the first Neon run](#notes-from-the-first-neon-run)). When setting the roles up on a new branch, rehearse on a dev branch first.
 
 ## What `mssn_app` may do
 

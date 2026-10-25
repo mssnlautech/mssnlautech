@@ -1,9 +1,9 @@
 # Production checklist
 
-Everything to do before the backend takes real traffic. The frontend runs on **Vercel** and proxies `/api/*` to the backend on **Render**, which has a public URL. Work through the sections in order and tick them off.
+Everything to do before the backend takes real traffic. The frontend runs on **Netlify**, deployed from GitHub Actions, and proxies `/api/*` to the backend on **Render**, which has a public URL. Work through the sections in order and tick them off.
 
 - [Render environment](#1-render-environment)
-- [Vercel environment](#2-vercel-environment)
+- [Netlify environment](#2-netlify-environment)
 - [The proxy secret](#3-the-proxy-secret)
 - [Turnstile](#4-turnstile)
 - [Database roles](#5-database-roles)
@@ -32,32 +32,37 @@ Names only. Values go in the Render dashboard, never in the repo. Boot validates
 - [ ] `LOG_LEVEL` = `info` (optional; `info` is the default)
 - [ ] `COOKIE_SECRET`: not needed yet (no signed cookies)
 - [ ] Not set: `ALLOW_SEED` (the seed refuses to run in production anyway)
-- [ ] Service settings as in the root [README.md](../../README.md#backend-on-render): root `backend`, pre-deploy `npm run db:migrate`, health check `/health`
+- [ ] Service settings as in the root [README.md](../../README.md#deployment): root `backend`, pre-deploy `npm run db:migrate`, health check `/health`
 
-## 2. Vercel environment
+## 2. Netlify environment
 
-- [ ] `BACKEND_URL`: the backend's **public** Render URL (`https://<service>.onrender.com`). Production environment only.
-- [ ] `BACKEND_PROXY_SECRET`: the same value as on Render. Server-side only: no `NEXT_PUBLIC_` prefix. Production environment only, not Preview, so preview deployments cannot call the production API.
+The frontend deploys to Netlify from a GitHub Actions workflow with the Netlify CLI, not through Netlify's Git integration (that needs a paid plan for private organisation repositories). The build settings are in `frontend/netlify.toml`. The site's base directory is `frontend`.
+
+- [ ] `BACKEND_URL`: the backend's **public** Render URL (`https://<service>.onrender.com`). Production context only.
+- [ ] `BACKEND_PROXY_SECRET`: the same value as on Render. Server-side only: no `NEXT_PUBLIC_` prefix. Production context only, not Deploy Previews or branch deploys, so those builds cannot call the production API (their `/api` calls answer `503`).
 - [ ] `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: the real site key (it is public by design)
-- [ ] No `BREVO_*` variables on Vercel (the frontend no longer uses Brevo)
-- [ ] The Vercel project's Root Directory is `frontend`
+- [ ] `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` as wanted for launch
+- [ ] No `BREVO_*` variables on Netlify (the frontend doesn't use Brevo)
+- [ ] The secrets the deploy workflow needs (the Netlify auth token and site id) are stored as GitHub Actions secrets, never in the repo
+- **Client IP.** `proxy.ts` takes the visitor's address from the **last** `X-Forwarded-For` entry, the one Netlify appends. It never uses `x-real-ip` or `client-ip`, which arrive exactly as the client sent them. If no address can be derived, the proxy fails closed (`503`). Details are in [Client IP and `TRUST_PROXY`](#client-ip-and-trust_proxy).
+- [ ] After any hosting or DNS change, rerun the forged-header test in [section 6](#6-after-the-first-deploy).
 
 ## 3. The proxy secret
 
 The backend refuses every request except `/health` unless `X-Mssn-Proxy-Secret` matches `BACKEND_PROXY_SECRET`. The comparison runs in constant time, and the refusal is a plain `403 forbidden` that does not say why. Only after that check does it believe `X-Forwarded-For`. Boot fails in production without the secret.
 
-- [ ] Generate it once: `openssl rand -base64 32` (32 random bytes). Paste it straight into Render and Vercel; do not put it in a file, a chat or a ticket.
-- [ ] Set it **identically** on Render (`BACKEND_PROXY_SECRET`) and on Vercel (`BACKEND_PROXY_SECRET`).
+- [ ] Generate it once: `openssl rand -base64 32` (32 random bytes). Paste it straight into Render and Netlify; do not put it in a file, a chat or a ticket.
+- [ ] Set it **identically** on Render (`BACKEND_PROXY_SECRET`) and on Netlify (`BACKEND_PROXY_SECRET`).
 - [ ] **Rotating** means changing both. The backend accepts one value at a time, so between the two changes every `/api` request fails with 403. Do it at a quiet hour:
   1. generate a new value;
-  2. set it on Render and on Vercel;
-  3. redeploy both, Render first (Vercel only picks up the new value on a new deployment);
-  4. check that sign-in works. The gap lasts about as long as the Vercel deployment.
+  2. set it on Render and on Netlify;
+  3. redeploy both, Render first (Netlify only picks up the new value on a new deploy);
+  4. check that sign-in works. The gap lasts about as long as the Netlify deploy.
 - [ ] Rotate it if it may have leaked (for example someone left the team who had dashboard access), and after anyone has pasted it somewhere they should not have.
 
 ## 4. Turnstile
 
-- [ ] `TURNSTILE_SECRET_KEY` on Render is the real secret from the Cloudflare dashboard (Turnstile → your widget → Settings), and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on Vercel is the matching site key.
+- [ ] `TURNSTILE_SECRET_KEY` on Render is the real secret from the Cloudflare dashboard (Turnstile → your widget → Settings), and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` on Netlify is the matching site key.
 - [ ] The widget's allowed hostnames include the production domain.
 - Boot refuses Cloudflare's published test secrets (`1x…AA`, `2x…AA`, `3x…AA`) in production, so a forgotten test key fails the deploy instead of letting every bot through.
 
