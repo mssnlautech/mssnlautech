@@ -15,6 +15,7 @@ import { createTurnstileVerifier, type TurnstileVerifier } from "./auth/turnstil
 import type { Database } from "./db";
 import type { Env } from "./env";
 import { toPublicError } from "./lib/errors";
+import { QuietHealthLogController } from "./lib/log-controller";
 import { createDoiClient } from "./newsletter/brevo";
 import { adminRoutes } from "./routes/admin";
 import { accountRoutes, publicAuthRoutes, type AuthRouteDeps } from "./routes/auth";
@@ -51,6 +52,7 @@ type Deps = {
 export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs, brevoFetch }: Deps) {
   const app = Fastify({
     loggerInstance: log,
+    logController: new QuietHealthLogController(),
     // Express-style "trust proxy": how many hops to believe in X-Forwarded-For. It only takes
     // effect through request.clientIp, and only for requests that carried the proxy secret
     // (auth/proxy.ts). See docs/production-checklist.md.
