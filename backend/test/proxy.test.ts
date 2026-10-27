@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
+import Fastify from "fastify";
 import { pino } from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { hashIp } from "../src/auth/audit";
 import { PROXY_SECRET_HEADER, proxySecretMatches } from "../src/auth/proxy";
 import { limiterKey } from "../src/auth/rate-limit";
+import { QuietHealthLogController } from "../src/lib/log-controller";
 import { loggerOptions } from "../src/logger";
 import { call, createVerifiedUser, makeApp, schema, signIn, type TestApp } from "./helpers";
 
@@ -114,6 +116,56 @@ describe("proxy secret", () => {
     const incoming = logged().find((l) => l.msg === "incoming request") as { req?: { remoteAddress?: string } } | undefined;
     expect(incoming?.req?.remoteAddress).not.toBe(FORGED);
     expect(lines.join("")).not.toContain(FORGED);
+  });
+});
+
+describe("request logging", () => {
+  const requestLines = () => logged().filter((l) => l.msg === "incoming request" || l.msg === "request completed");
+
+  it("writes no request lines for GET and HEAD /health, which still skips the proxy secret", async () => {
+    for (const method of ["GET", "HEAD"] as const) {
+      for (const url of ["/health", "/health?probe=1"]) {
+        const res = await t.app.inject({ method, url });
+        expect(res.statusCode, `${method} ${url}`).toBe(200);
+      }
+    }
+    expect(lines).toEqual([]);
+  });
+
+  it("still logs both request lines and the refusal warning for /ready and /api/me without the secret", async () => {
+    for (const url of ["/ready", "/api/me"]) {
+      lines.length = 0;
+      const res = await t.app.inject({ method: "GET", url });
+      expect(res.statusCode, url).toBe(403);
+      const reqId = res.headers["x-request-id"];
+      expect(requestLines().map((l) => [l.msg, l.reqId]), url).toEqual([
+        ["incoming request", reqId],
+        ["request completed", reqId],
+      ]);
+      expect(logged().find((l) => l.msg === "request without a valid proxy secret refused"), url).toMatchObject({ level: 40, path: url });
+    }
+  });
+
+  it("still logs request lines for a path that only looks like the health check", async () => {
+    const res = await t.app.inject({ method: "GET", url: "/health/" });
+    expect(res.statusCode).toBe(403);
+    expect(requestLines().map((l) => l.msg)).toEqual(["incoming request", "request completed"]);
+  });
+
+  it("still logs a /health response of 400 or above", async () => {
+    const out: string[] = [];
+    const app = Fastify({
+      loggerInstance: pino(loggerOptions("info"), { write: (s: string) => void out.push(s) }),
+      logController: new QuietHealthLogController(),
+    });
+    app.get("/health", async (_request, reply) => reply.status(503).send({ status: "down" }));
+    try {
+      expect((await app.inject({ method: "GET", url: "/health" })).statusCode).toBe(503);
+      const msgs = out.map((l) => JSON.parse(l) as { msg: string; res?: { statusCode?: number } });
+      expect(msgs.find((l) => l.msg === "request completed")?.res?.statusCode).toBe(503);
+    } finally {
+      await app.close();
+    }
   });
 });
 
