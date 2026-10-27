@@ -36,14 +36,23 @@ Names only. Values go in the Render dashboard, never in the repo. Boot validates
 
 ## 2. Netlify environment
 
-The frontend deploys to Netlify from a GitHub Actions workflow with the Netlify CLI, not through Netlify's Git integration (that needs a paid plan for private organisation repositories). The build settings are in `frontend/netlify.toml`. The site's base directory is `frontend`.
+The frontend deploys to Netlify from [`.github/workflows/netlify-deploy.yml`](../../.github/workflows/netlify-deploy.yml) with the Netlify CLI, not through Netlify's Git integration (that needs a paid plan for private organisation repositories). The build settings are in `frontend/netlify.toml`. The site's base directory is `frontend`.
+
+- The workflow runs on pushes to `main` that touch `frontend/`, and by hand ("Run workflow") for a redeploy. Pull requests get no deploy previews.
+- Lint, typecheck, tests and the press content check run first; if one fails, nothing is deployed.
+- `netlify deploy --prod --context production` builds in GitHub Actions with the site's **production-context** variables, read from Netlify, and publishes. Without `--context production` the CLI would use the `dev` context.
+- After the deploy, a smoke test fails the run if the home page doesn't answer 200 or if the newsletter form is disabled (the sign that `NEXT_PUBLIC_TURNSTILE_SITE_KEY` was missing at build time).
+
+Variables:
 
 - [ ] `BACKEND_URL`: the backend's **public** Render URL (`https://<service>.onrender.com`). Production context only.
 - [ ] `BACKEND_PROXY_SECRET`: the same value as on Render. Server-side only: no `NEXT_PUBLIC_` prefix. Production context only, not Deploy Previews or branch deploys, so those builds cannot call the production API (their `/api` calls answer `503`).
 - [ ] `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: the real site key (it is public by design)
 - [ ] `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` as wanted for launch
 - [ ] No `BREVO_*` variables on Netlify (the frontend doesn't use Brevo)
-- [ ] The secrets the deploy workflow needs (the Netlify auth token and site id) are stored as GitHub Actions secrets, never in the repo
+- [ ] Mark `BACKEND_PROXY_SECRET` as **Contains secret values** in Netlify, with the Functions scope. A CLI build then only sees a masked value, which is fine: the frontend reads it at runtime on Netlify, not at build time
+- [ ] Leave `NEXT_PUBLIC_TURNSTILE_SITE_KEY` **unmarked** (not secret), with the Builds scope. It is read at build time, and a CLI build only gets secret values masked
+- [ ] GitHub holds only `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`, as repository secrets. `BACKEND_PROXY_SECRET` is never put in GitHub
 - **Client IP.** `proxy.ts` takes the visitor's address from the **last** `X-Forwarded-For` entry, the one Netlify appends. It never uses `x-real-ip` or `client-ip`, which arrive exactly as the client sent them. If no address can be derived, the proxy fails closed (`503`). Details are in [Client IP and `TRUST_PROXY`](#client-ip-and-trust_proxy).
 - [ ] After any hosting or DNS change, rerun the forged-header test in [section 6](#6-after-the-first-deploy).
 
@@ -56,7 +65,7 @@ The backend refuses every request except `/health` unless `X-Mssn-Proxy-Secret` 
 - [ ] **Rotating** means changing both. The backend accepts one value at a time, so between the two changes every `/api` request fails with 403. Do it at a quiet hour:
   1. generate a new value;
   2. set it on Render and on Netlify;
-  3. redeploy both, Render first (Netlify only picks up the new value on a new deploy);
+  3. redeploy both, Render first. On Netlify, run the Netlify Deploy workflow by hand (Netlify only picks up the new value on a new deploy);
   4. check that sign-in works. The gap lasts about as long as the Netlify deploy.
 - [ ] Rotate it if it may have leaked (for example someone left the team who had dashboard access), and after anyone has pasted it somewhere they should not have.
 
