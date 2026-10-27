@@ -162,7 +162,7 @@ A summary. The detail is in [backend/README.md](backend/README.md) and [backend/
 
 ## CI and quality gates
 
-There are two workflows. [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the quality checks on pull requests and on pushes to `main`, but only when something under `backend/` or `frontend/` (or the workflow itself) changed. [`.github/workflows/security.yml`](.github/workflows/security.yml) runs on every pull request into `main` and every push to `main`. Neither uses secrets, and both have read-only access to the repository.
+There are three workflows. [`.github/workflows/netlify-deploy.yml`](.github/workflows/netlify-deploy.yml) deploys the frontend (see [Deployment](#deployment)). [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the quality checks on pull requests and on pushes to `main`, but only when something under `backend/` or `frontend/` (or the workflow itself) changed. [`.github/workflows/security.yml`](.github/workflows/security.yml) runs on every pull request into `main` and every push to `main`. Neither of those two uses secrets. All three have read-only access to the repository.
 
 | Job | What it does | Blocks a merge? |
 | --- | --- | --- |
@@ -187,9 +187,10 @@ The intended production setup is below, as an outline. The step-by-step checklis
    - Build `npm ci && npm run build`, start `npm start`, pre-deploy `npm run db:migrate`, health check `/health`.
    - Set every backend variable listed above. `NODE_ENV=production` requires `BACKEND_PROXY_SECRET`, `TRUST_PROXY`, https origins and a real Turnstile secret.
 3. **Frontend (Netlify, deployed from GitHub Actions).**
-   - Netlify's Git integration needs a paid plan for private organisation repositories, so deploys are meant to run from a GitHub Actions workflow with the Netlify CLI.
-   - The build settings live in `frontend/netlify.toml`, which uses the Next.js runtime.
-   - Set `BACKEND_URL` and `BACKEND_PROXY_SECRET` for production only, plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the feature flag.
+   - Netlify's Git integration needs a paid plan for private organisation repositories, so [`.github/workflows/netlify-deploy.yml`](.github/workflows/netlify-deploy.yml) deploys with the Netlify CLI instead.
+   - It runs on every push to `main` that touches `frontend/` (or the workflow), and by hand from the Actions tab for a redeploy. Pull requests get no deploy previews.
+   - It runs lint, typecheck, tests and the press content check first, and deploys nothing if one fails. Then `netlify deploy --prod --context production` builds with `frontend/netlify.toml` (the Next.js runtime) and publishes. A smoke test checks the home page answers 200 and that the newsletter form is enabled.
+   - GitHub holds only `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` as repository secrets. The site's variables live in Netlify: `BACKEND_URL` and `BACKEND_PROXY_SECRET` for the production context only, plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the feature flag. Never put `BACKEND_PROXY_SECRET` in GitHub.
 4. **DNS (Namecheap).** Point the site's domain at Netlify.
    - If the domain is ever put behind Cloudflare's proxy, the client-address logic in `frontend/lib/backend-headers.ts` must be revisited first.
 5. **After the first deploy.** Run the forged-header test from the checklist, confirm `TRUST_PROXY`, and create the first super admin with `npm run admin:create`.
@@ -201,7 +202,7 @@ Not done yet. Nothing below is described as working anywhere else in this file.
 | Item | State |
 | --- | --- |
 | Backend on Render | Not deployed. |
-| Frontend on Netlify | Not deployed. There is no deploy workflow in `.github/workflows/` yet; `frontend/netlify.toml` holds the build settings for when there is. |
+| Frontend on Netlify | Not deployed yet. The deploy workflow (`netlify-deploy.yml`) has not run against the real site. |
 | DNS on Namecheap | Not moved to the new hosting. |
 | Database roles | Reported as applied to the production Neon database. This can't be checked from the repo; run `db-roles-verify.sql` to confirm. |
 | `TRUST_PROXY` hop count | A starting value (4) is suggested in the checklist. It needs confirming with the forged-header test after the first deploy. |

@@ -1,0 +1,122 @@
+name: Netlify Deploy
+
+# Production deploys of the frontend. Netlify's Git integration needs a paid plan for private
+# organisation repositories, so the Netlify CLI deploys from here instead. Only main deploys;
+# pull requests get no deploy previews.
+#
+# Environment variables: the site's own variables (BACKEND_URL, BACKEND_PROXY_SECRET,
+# NEXT_PUBLIC_TURNSTILE_SITE_KEY, NEXT_PUBLIC_FEATURE_MEMBER_PORTAL) live in Netlify, not here.
+# `--context production` makes the CLI build read the production values from the site. Variables
+# marked "Contains secret values" reach a CLI build only in masked form, which is fine for
+# BACKEND_PROXY_SECRET: the frontend reads it at runtime on Netlify, never at build time.
+# The only GitHub secrets used are NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID, and only in the
+# deploy step.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/netlify-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One production deploy at a time. A newer run waits for the current one instead of cancelling
+# it half way through.
+concurrency:
+  group: netlify-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy frontend to Netlify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    env:
+      NETLIFY_CLI_VERSION: "27.12.1"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 22, as in ci.yml. netlify-cli 27 needs Node >=22.13.
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # Checks first. If any of them fails, nothing is deployed.
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Press content check
+        run: npm run check:content
+
+      - name: Install Netlify CLI
+        run: npm install --global "netlify-cli@${NETLIFY_CLI_VERSION}"
+
+      # Builds with netlify.toml (npm run build, which runs the press check again, then next build
+      # with the Netlify Next.js runtime) using the site's production-context variables, then
+      # publishes to production.
+      - name: Build and deploy to production
+        id: deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          netlify deploy --prod --context production \
+            --message "GitHub Actions: ${GITHUB_SHA::7}" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+          site_url=$(sed -n 's/^Production URL: <\(.*\)>$/\1/p' "$RUNNER_TEMP/deploy.log" | tail -n 1)
+          deploy_url=$(sed -n 's/^Unique deploy URL: <\(.*\)>$/\1/p' "$RUNNER_TEMP/deploy.log" | tail -n 1)
+          if [ -z "$site_url" ] || [ -z "$deploy_url" ]; then
+            echo "::error::Could not find the deploy URLs in the Netlify CLI output."
+            exit 1
+          fi
+          echo "site_url=$site_url" >> "$GITHUB_OUTPUT"
+          echo "deploy_url=$deploy_url" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Netlify production deploy"
+            echo "- Site: $site_url"
+            echo "- This deploy: $deploy_url"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The home page must answer 200. The newsletter button reads "Subscribe" only when
+      # NEXT_PUBLIC_TURNSTILE_SITE_KEY was set at build time, so its absence means the build did
+      # not get the production variables.
+      - name: Smoke test
+        env:
+          SITE_URL: ${{ steps.deploy.outputs.site_url }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.deploy_url }}
+        run: |
+          echo "Production URL: $SITE_URL"
+          echo "Deploy URL: $DEPLOY_URL"
+          for url in "$DEPLOY_URL" "$SITE_URL"; do
+            status=$(curl -sS -o "$RUNNER_TEMP/home.html" -w '%{http_code}' --retry 3 --retry-delay 5 --retry-all-errors "$url/")
+            echo "GET $url/ -> $status"
+            if [ "$status" != "200" ]; then
+              echo "::error::$url/ answered $status, expected 200."
+              exit 1
+            fi
+          done
+          if ! grep -q '>Subscribe</button>' "$RUNNER_TEMP/home.html"; then
+            echo "::error::The newsletter form is disabled on the live home page, so NEXT_PUBLIC_TURNSTILE_SITE_KEY was missing at build time. Check it is set for the production context in Netlify."
+            exit 1
+          fi
