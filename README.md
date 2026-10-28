@@ -2,7 +2,7 @@
 
 The website and member platform of the Muslim Students' Society of Nigeria, LAUTECH branch. The public site serves students and visitors: news, events, executives, directorates, rentals and the newsletter. The member portal (sign-up, sign-in, profile, and later dues, tests, tickets and hostel requests) serves registered members.
 
-**Status, in short:** the code is on `main` and its checks pass. Nothing is in production yet, and the member portal is switched off in production builds. Details in [Status](#status).
+**Status, in short:** the site is live at https://mssnlautech.org. The frontend runs on Netlify and the backend on Render. The member portal is switched off for launch and is still to be finished. Details in [Status](#status).
 
 ## Architecture
 
@@ -42,7 +42,7 @@ The two folders are independent npm projects, each with its own `package.json` a
 | Tests | Vitest in both projects, plus Node's built-in test runner for the press content checks |
 | Email | Brevo (transactional email and the newsletter's double opt-in) |
 | Bot protection | Cloudflare Turnstile, plus a honeypot field on the newsletter form |
-| Hosting (intended) | Backend on Render, frontend on Netlify, database on Neon, DNS on Namecheap |
+| Hosting | Backend on Render, frontend on Netlify, database on Neon, DNS on Namecheap |
 
 ## Getting started locally
 
@@ -176,7 +176,7 @@ Every job that ran must be green before a pull request is merged. The repository
 
 ## Deployment
 
-The intended production setup is below, as an outline. The step-by-step checklist, including the checks to run after the first deploy, is [backend/docs/production-checklist.md](backend/docs/production-checklist.md). What is done and what is pending is listed under [Status](#status).
+The production setup is below, as an outline. The step-by-step checklist, including the checks to run after the first deploy, is [backend/docs/production-checklist.md](backend/docs/production-checklist.md). What is done and what is pending is listed under [Status](#status).
 
 1. **Database (Neon).**
    - Apply the migrations.
@@ -191,26 +191,32 @@ The intended production setup is below, as an outline. The step-by-step checklis
    - It runs on every push to `main` that touches `frontend/` (or the workflow), and by hand from the Actions tab for a redeploy. Pull requests get no deploy previews.
    - It runs lint, typecheck, tests and the press content check first, and deploys nothing if one fails. Then `netlify deploy --prod --context production` builds with `frontend/netlify.toml` (the Next.js runtime) and publishes. A smoke test checks the home page answers 200 and that the newsletter form is enabled.
    - GitHub holds only `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` as repository secrets. The site's variables live in Netlify: `BACKEND_URL` and `BACKEND_PROXY_SECRET` for the production context only, plus `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the feature flag. Never put `BACKEND_PROXY_SECRET` in GitHub.
-4. **DNS (Namecheap).** Point the site's domain at Netlify.
+4. **DNS (Namecheap).** The domain stays at Namecheap and points at Netlify: an A record for the apex `mssnlautech.org` and a CNAME for `www`, which redirects to the apex.
+   - Leave the Brevo records (domain authentication for email) and the `event` subdomain as they are.
    - If the domain is ever put behind Cloudflare's proxy, the client-address logic in `frontend/lib/backend-headers.ts` must be revisited first.
 5. **After the first deploy.** Run the forged-header test from the checklist, confirm `TRUST_PROXY`, and create the first super admin with `npm run admin:create`.
 
 ## Status
 
-Not done yet. Nothing below is described as working anywhere else in this file.
-
 | Item | State |
 | --- | --- |
-| Backend on Render | Not deployed. |
-| Frontend on Netlify | Not deployed yet. The deploy workflow (`netlify-deploy.yml`) has not run against the real site. |
-| DNS on Namecheap | Not moved to the new hosting. |
+| Backend on Render | Live. |
+| Frontend on Netlify | Live at https://mssnlautech.org, deployed from GitHub Actions (`netlify-deploy.yml`) on every push to `main` that touches `frontend/`. |
+| DNS on Namecheap | Live. An A record for the apex and a CNAME for `www` point at Netlify. The Brevo records and the `event` subdomain are unchanged. |
 | Database roles | Reported as applied to the production Neon database. This can't be checked from the repo; run `db-roles-verify.sql` to confirm. |
 | `TRUST_PROXY` hop count | A starting value (4) is suggested in the checklist. It needs confirming with the forged-header test after the first deploy. |
-| Member portal | Built, but switched off in production builds (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`). Sign-up confirmation and reset links point at portal pages, so it must be on before anyone can register. |
+| Member portal | Switched off for launch (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`) and still to be finished. Sign-up confirmation and reset links point at portal pages, so it must be on before anyone can register. |
 | Portal features | Dues and payments, CBT, event tickets, GPA and hostel requests show sample data. The backend has no routes for them yet. |
 | Profile | There is no endpoint to update a member's profile, and `GET /api/me` doesn't return the email address. |
 | Brevo | Checking the daily sending limit against launch traffic is an open item in the production checklist. |
 | Content | Rental terms and photos are placeholders (placeholder terms are hidden on the page). Several content files are marked SAMPLE for the exec team to confirm. |
+
+### To do
+
+- **Render Starter plan.** Move the backend service to Render's Starter plan, so it doesn't sleep when idle and the first request after a quiet spell isn't slow.
+- **Member portal and the first super admin.** Finish the portal, switch it on, and create the first super admin with `npm run admin:create` (the person registers and confirms their email first). See the [production checklist](backend/docs/production-checklist.md#8-the-first-super-admin).
+- **Required CI checks.** Mark the CI and security jobs as required checks. This needs branch protection, which the repository's current plan doesn't offer; it needs GitHub Team.
+- **CI path filters.** `ci.yml` only runs when `backend/` or `frontend/` changes, so a pull request that touches neither never gets those jobs. Fix that before making them required, or a docs-only pull request would wait on them forever.
 
 ## Contributing
 

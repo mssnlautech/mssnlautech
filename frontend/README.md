@@ -145,9 +145,9 @@ Confirmation and reset emails link to `APP_URL`, so with the settings above they
 
 ## Deployment
 
-The plan is Netlify, with deploys run from a GitHub Actions workflow. `netlify.toml` holds the build settings: `npm run build`, publish `.next`, and the Next.js runtime plugin. Neither the workflow nor the Netlify site exists yet. When they do:
+The site is live on Netlify at https://mssnlautech.org, deployed from GitHub Actions (`.github/workflows/netlify-deploy.yml`) on every push to `main` that touches `frontend/`. `netlify.toml` holds the build settings: `npm run build`, publish `.next`, and the Next.js runtime plugin. The Netlify settings it relies on:
 
 - Set `BACKEND_URL` and `BACKEND_PROXY_SECRET` for production only. Without the secret, other builds' `/api` calls answer `503`, which keeps them off the production API.
 - Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, with the production domain in the widget's allowed hostnames.
 - Set `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` as wanted for launch.
-- After the first deploy, run the forged `X-Forwarded-For` check in [backend/docs/production-checklist.md](../backend/docs/production-checklist.md#6-after-the-first-deploy).
+- After any hosting or DNS change, run the forged `X-Forwarded-For` check in [backend/docs/production-checklist.md](../backend/docs/production-checklist.md#6-after-the-first-deploy).
