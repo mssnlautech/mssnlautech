@@ -33,6 +33,7 @@ type SocialNetwork = "instagram" | "facebook" | "x" | "youtube" | "whatsapp" | "
 /** Hosts each network's profile link may point to. Links must be https. */
 const socialHosts: Partial<Record<SocialNetwork, readonly string[]>> = {
   x: ["x.com", "twitter.com", "www.x.com", "www.twitter.com"],
+  tiktok: ["www.tiktok.com", "tiktok.com"],
 };
 
 /** Throws unless `url` is empty (no link yet) or an https link on one of the network's allowed hosts. */
@@ -45,11 +46,11 @@ export function validateSocialUrl(network: SocialNetwork, url: string) {
   return url;
 }
 
-// Icons without a url show in the footer but aren't clickable. TODO: TikTok link.
+// Icons without a url show in the footer but aren't clickable.
 export const socials: { network: SocialNetwork; url: string }[] = ([
   { network: "instagram", url: "https://www.instagram.com/mssnlautech/" },
   { network: "facebook", url: "https://www.facebook.com/people/Mssn-Lautech/61557194440979/" },
   { network: "x", url: "https://x.com/Mssn_LAUTECH" },
-  { network: "tiktok", url: "" },
+  { network: "tiktok", url: "https://www.tiktok.com/@mssn.lautech" },
   { network: "whatsapp", url: "https://whatsapp.com/channel/0029Vb5wrT09Gv7QJlIL3m3G" },
 ] as { network: SocialNetwork; url: string }[]).map((s) => ({ ...s, url: validateSocialUrl(s.network, s.url) }));
