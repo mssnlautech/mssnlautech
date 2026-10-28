@@ -29,6 +29,30 @@ export function proxySecretMatches(expected: Buffer, presented: string | string[
   return timingSafeEqual(expected, digest(presented));
 }
 
+/** Why a request's proxy secret was refused. Logged; never anything about the values themselves. */
+export type ProxySecretRefusal = "missing" | "mismatch" | "repeated";
+
+/** How many times the header appears in the raw request. Node joins repeats into one string in `headers`. */
+function headerCount(rawHeaders: readonly string[], name: string) {
+  let count = 0;
+  for (let i = 0; i < rawHeaders.length; i += 2) {
+    if (rawHeaders[i]!.toLowerCase() === name) count += 1;
+  }
+  return count;
+}
+
+/** Null when the request carries exactly one header with the right value, otherwise the reason. */
+export function proxySecretRefusal(
+  expected: Buffer,
+  rawHeaders: readonly string[],
+  presented: string | string[] | undefined,
+): ProxySecretRefusal | null {
+  const count = headerCount(rawHeaders, PROXY_SECRET_HEADER);
+  if (count > 1 || Array.isArray(presented)) return "repeated";
+  if (presented === undefined) return "missing";
+  return proxySecretMatches(expected, presented) ? null : "mismatch";
+}
+
 /**
  * Requests that passed the check (or every request when no secret is configured). Keyed by the
  * raw request object and private to this module, so no handler can mark a request as trusted.
@@ -61,8 +85,9 @@ export function createProxyGuard(secret: string | undefined) {
       verified.add(request.raw);
       return;
     }
-    if (!proxySecretMatches(expected, request.headers[PROXY_SECRET_HEADER])) {
-      request.log.warn({ path }, "request without a valid proxy secret refused");
+    const reason = proxySecretRefusal(expected, request.raw.rawHeaders, request.headers[PROXY_SECRET_HEADER]);
+    if (reason !== null) {
+      request.log.warn({ path, reason }, "request without a valid proxy secret refused");
       return reply.code(403).send({ error: { code: "forbidden", message: "This request was blocked." }, requestId: request.id });
     }
     verified.add(request.raw);
