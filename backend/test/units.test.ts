@@ -186,6 +186,24 @@ describe("environment validation", () => {
     }
   });
 
+  it("reads MEMBER_ACCOUNTS_ENABLED: on only for exactly true, off when unset, and refuses anything else without echoing it", () => {
+    expect(loadEnv(good()).MEMBER_ACCOUNTS_ENABLED).toBe(false);
+    expect(loadEnv({ ...good(), MEMBER_ACCOUNTS_ENABLED: "" }).MEMBER_ACCOUNTS_ENABLED).toBe(false);
+    expect(loadEnv({ ...good(), MEMBER_ACCOUNTS_ENABLED: "false" }).MEMBER_ACCOUNTS_ENABLED).toBe(false);
+    expect(loadEnv({ ...good(), MEMBER_ACCOUNTS_ENABLED: "true" }).MEMBER_ACCOUNTS_ENABLED).toBe(true);
+    for (const value of ["TRUE", "True", "1", "yes", "on", "true ", " true", "falseVALUE"]) {
+      let message = "";
+      try {
+        loadEnv({ ...good(), MEMBER_ACCOUNTS_ENABLED: value });
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message, JSON.stringify(value)).toContain("MEMBER_ACCOUNTS_ENABLED: must be true or false");
+      // The marker in "falseVALUE" proves no value is echoed.
+      expect(message).not.toContain("VALUE");
+    }
+  });
+
   it("checks the newsletter settings without echoing them", () => {
     for (const [name, value] of [
       ["BREVO_LIST_ID", "abc-LISTVALUE"],

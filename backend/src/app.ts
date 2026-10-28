@@ -7,6 +7,7 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
 import type { Logger } from "pino";
 import { createAuth, type Auth } from "./auth/auth";
+import { createAccountsSwitch } from "./auth/accounts-switch";
 import { createOriginGuard } from "./auth/csrf";
 import { clientIpGetter, createProxyGuard } from "./auth/proxy";
 import { requireAuth } from "./auth/guards";
@@ -110,6 +111,8 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
   // the client address this decides.
   app.decorateRequest("clientIp", { getter: clientIpGetter });
   app.addHook("onRequest", createProxyGuard(env.BACKEND_PROXY_SECRET));
+  // Member accounts switched off: /api/auth/* (except sign-out) is a 404 before anything else runs.
+  app.addHook("onRequest", createAccountsSwitch(env.MEMBER_ACCOUNTS_ENABLED));
 
   await app.register(rateLimit, {
     global: true,

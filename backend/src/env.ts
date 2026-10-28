@@ -102,6 +102,14 @@ const runtimeEnvSchema = z
     BREVO_DOI_TEMPLATE_ID: positiveId,
     /** Page on our site the confirmation link lands on. Same origin as APP_URL. */
     NEWSLETTER_CONFIRM_REDIRECT_URL: z.string("is required").min(1, "is required"),
+    /**
+     * Sign-up, sign-in, email confirmation and password reset. On only when exactly "true"; unset
+     * (or empty) or "false" means off, and anything else fails boot. Off: /api/auth/* except
+     * sign-out answers 404.
+     */
+    MEMBER_ACCOUNTS_ENABLED: z
+      .preprocess((v) => (v === "" ? undefined : v), z.enum(["true", "false"], "must be true or false").optional())
+      .transform((v) => v === "true"),
     /** HMAC key for hashing client IPs in the audit log and rate-limit keys. At least 32 characters. */
     AUDIT_HMAC_SECRET: z.string().min(32, "must be at least 32 characters"),
   })

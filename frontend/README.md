@@ -103,9 +103,10 @@ Flags live in `lib/features.ts`. Each reads a `NEXT_PUBLIC_` variable. Set it to
 There is one flag, `memberPortal` (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`). While it is off:
 
 - `/login`, `/register`, `/forgot-password`, `/reset-password` and everything under `/portal` return 404;
-- the header's "Member portal" button says "Coming soon".
+- the header's "Member portal" button says "Coming soon";
+- `proxy.ts` answers 404 for `/api/auth/*` itself and never forwards it, except `/api/auth/sign-out`. `/api/me` and the newsletter are forwarded as usual. The backend has its own switch, `MEMBER_ACCOUNTS_ENABLED`, and refuses those routes too while it is off.
 
-The code behind them is complete, and the backend's emails link to `/login` and `/reset-password`, so **turn the flag on before anyone can sign up**. Otherwise confirmation links land on a 404. The newsletter isn't behind the flag. It works as soon as the Turnstile site key is set.
+The code behind them is complete, and the backend's emails link to `/login` and `/reset-password`, so **turn the flag on before anyone can sign up**, after `MEMBER_ACCOUNTS_ENABLED=true` is set on Render. Otherwise confirmation links land on a 404. The newsletter isn't behind the flag. It works as soon as the Turnstile site key is set.
 
 The portal's dues, CBT, tickets, GPA and hostel pages still show sample data (`lib/portal/data.ts`, marked `TODO(backend)`), because the backend has no routes for them yet. A banner says so.
 
