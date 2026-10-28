@@ -128,6 +128,14 @@ export function backendRequestHeaders(incoming: Headers, secret: string | undefi
   return headers;
 }
 
+/**
+ * The backend's account routes: everything under /api/auth except sign-out. While the member
+ * portal is switched off, proxy.ts answers these with 404 itself and never forwards them.
+ */
+export function isMemberAccountApiPath(pathname: string): boolean {
+  return (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) && pathname !== "/api/auth/sign-out";
+}
+
 /** The backend's base URL, or null when it is not configured. Must be an absolute http(s) URL. */
 export function backendBaseUrl(value: string | undefined): URL | null {
   if (!value) return null;

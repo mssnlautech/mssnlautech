@@ -6,7 +6,7 @@ import { vi } from "vitest";
 import { buildApp } from "../src/app";
 import type { Mail, Mailer } from "../src/auth/mailer";
 import { PROXY_SECRET_HEADER } from "../src/auth/proxy";
-import { createTurnstileVerifier } from "../src/auth/turnstile";
+import { createTurnstileVerifier, type TurnstileVerifier } from "../src/auth/turnstile";
 import type { Database } from "../src/db";
 import * as schema from "../src/db/schema";
 import { loadEnv, type Env } from "../src/env";
@@ -43,6 +43,8 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     NEWSLETTER_CONFIRM_REDIRECT_URL: `${ORIGIN}/newsletter/confirmed`,
     TRUST_PROXY: "1",
     LOG_LEVEL: "silent",
+    // On by default so the account suites run; the switch's own tests turn it off.
+    MEMBER_ACCOUNTS_ENABLED: "true",
     ...overrides,
   });
 }
@@ -63,7 +65,7 @@ export type TestApp = {
  * Brevo newsletter calls go to `brevoFetch`, which by default answers 201 without leaving the process.
  */
 export async function makeApp(
-  opts: { db?: Database; env?: Record<string, string>; floorMs?: number; log?: Logger; brevoFetch?: typeof fetch } = {},
+  opts: { db?: Database; env?: Record<string, string>; floorMs?: number; log?: Logger; brevoFetch?: typeof fetch; verifyTurnstile?: TurnstileVerifier } = {},
 ): Promise<TestApp> {
   const created = opts.db ? null : await createTestDb();
   const db = opts.db ?? created!.db;
@@ -82,9 +84,11 @@ export async function makeApp(
       await created?.client.close();
     },
     mailer,
-    verifyTurnstile: async (token) => {
-      if (token !== GOOD_CAPTCHA) throw new AppError(400, "captcha_failed", "Verification failed. Please try again.");
-    },
+    verifyTurnstile:
+      opts.verifyTurnstile ??
+      (async (token) => {
+        if (token !== GOOD_CAPTCHA) throw new AppError(400, "captcha_failed", "Verification failed. Please try again.");
+      }),
     responseFloorMs: opts.floorMs ?? 0,
     brevoFetch: opts.brevoFetch ?? (async () => new Response("{}", { status: 201 })),
   });

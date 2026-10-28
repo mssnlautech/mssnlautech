@@ -11,6 +11,7 @@ Everything to do before the backend takes real traffic. The frontend runs on **N
 - [After the first deploy](#6-after-the-first-deploy)
 - [Brevo sending limits](#7-brevo-sending-limits)
 - [The first super admin](#8-the-first-super-admin)
+- [Opening member accounts](#9-opening-member-accounts)
 
 ## 1. Render environment
 
@@ -31,6 +32,7 @@ Names only. Values go in the Render dashboard, never in the repo. Boot validates
 - [ ] `BREVO_LIST_ID`, `BREVO_DOI_TEMPLATE_ID`, `NEWSLETTER_CONFIRM_REDIRECT_URL`
 - [ ] `LOG_LEVEL` = `info` (optional; `info` is the default)
 - [ ] `COOKIE_SECRET`: not needed yet (no signed cookies)
+- [ ] `MEMBER_ACCOUNTS_ENABLED`: leave unset (or `false`) until launch. While it is off, every `/api/auth/*` route except sign-out answers 404. See [section 9](#9-opening-member-accounts)
 - [ ] Not set: `ALLOW_SEED` (the seed refuses to run in production anyway)
 - [ ] Service settings as in the root [README.md](../../README.md#deployment): root `backend`, pre-deploy `npm run db:migrate`, health check `/health`
 
@@ -164,6 +166,7 @@ Run these against production (or a staging pair of Render and Netlify sites set 
 
 There is no HTTP route for this, on purpose.
 
+- [ ] Member accounts are open on the backend (`MEMBER_ACCOUNTS_ENABLED=true`, [section 9](#9-opening-member-accounts)). The person can't register otherwise.
 - [ ] The person registers on the live site and clicks the confirmation link.
 - [ ] Then, with the production environment, run once:
 
@@ -173,3 +176,18 @@ There is no HTTP route for this, on purpose.
 
   Run it in the Render service's Shell (it has the environment already), or locally with `DATABASE_URL` pointing at production as `mssn_app`. The command refuses to run with `NODE_ENV=production` unless `--confirm-production` is passed. It writes an audit row.
 - [ ] Check: that person's `GET /api/me` lists `super_admin`. Further roles are granted through the admin API, by a super admin.
+
+## 9. Opening member accounts
+
+Two switches keep sign-up, sign-in, email confirmation and password reset closed until launch:
+
+- `MEMBER_ACCOUNTS_ENABLED` on Render. While it isn't `true`, the backend answers 404 for every `/api/auth/*` route except sign-out.
+- `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` on Netlify. While it isn't `true`, the portal and sign-in pages are 404 and the proxy answers 404 for `/api/auth/*` (except sign-out) without forwarding.
+
+Turn them on in this order:
+
+- [ ] Set `MEMBER_ACCOUNTS_ENABLED=true` on Render and let the service restart.
+- [ ] Set `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL=true` for the production context on Netlify, then redeploy by running the Netlify Deploy workflow by hand. The flag is read at build time.
+- [ ] Check: `https://<site>/register` loads, and registering with your own address sends the confirmation email.
+
+The backend comes first so the pages never show a form whose requests would 404. Creating the first super admin ([section 8](#8-the-first-super-admin)) needs the backend switch on, because the person has to register and confirm their email first. To close accounts again, reverse the order: turn the Netlify flag off and redeploy, then set the Render switch back to `false`.

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { CLIENT_IP_HEADER, PATHNAME_HEADER, backendBaseUrl, backendRequestHeaders, lastForwardedFor } from "@/lib/backend-headers";
+import { CLIENT_IP_HEADER, PATHNAME_HEADER, backendBaseUrl, backendRequestHeaders, isMemberAccountApiPath, lastForwardedFor } from "@/lib/backend-headers";
+import { features } from "@/lib/features";
 
 // Forwards the browser's /api/* calls to the backend (BACKEND_URL), adding the shared proxy
 // secret. The browser only ever talks to this site, so the session cookie stays host-only and
@@ -16,6 +17,9 @@ import { CLIENT_IP_HEADER, PATHNAME_HEADER, backendBaseUrl, backendRequestHeader
 // The matcher must cover every path whose server code calls the backend: /api/*, /portal/* and
 // the auth pages that check the session (/login, /register). Server code anywhere else gets no
 // CLIENT_IP_HEADER, and lib/auth/session.ts then refuses to call the backend (fails closed).
+
+const notFound = () =>
+  NextResponse.json({ error: { code: "not_found", message: "Not found." }, requestId: null }, { status: 404 });
 
 const unavailable = () =>
   NextResponse.json(
@@ -34,6 +38,10 @@ export function proxy(request: NextRequest) {
     headers.set(PATHNAME_HEADER, request.nextUrl.pathname);
     return NextResponse.next({ request: { headers } });
   }
+
+  // Member portal off: sign-up, sign-in, confirmation and reset stop here, never reaching the
+  // backend (which refuses them too while MEMBER_ACCOUNTS_ENABLED is off). Sign-out stays open.
+  if (!features.memberPortal && isMemberAccountApiPath(request.nextUrl.pathname)) return notFound();
 
   const base = backendBaseUrl(process.env.BACKEND_URL);
   const secret = process.env.BACKEND_PROXY_SECRET || undefined;

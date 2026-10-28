@@ -80,6 +80,7 @@ Backend (`backend/.env.example`):
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile secret, checked on sign-up, password reset and newsletter signups. |
 | `BREVO_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_REPLY_TO_ADDRESS` | Brevo email: key, sender, optional Reply-To. |
 | `BREVO_LIST_ID`, `BREVO_DOI_TEMPLATE_ID`, `NEWSLETTER_CONFIRM_REDIRECT_URL` | The newsletter list, the double opt-in template, and the page the confirmation link lands on. |
+| `MEMBER_ACCOUNTS_ENABLED` | `true` opens sign-up, sign-in, email confirmation and password reset. Unset or `false`: every `/api/auth/*` route except sign-out answers 404. Any other value fails boot. `.env.example` turns it on for local development. |
 | `ALLOW_SEED` | Must be `true` for the dev seed to run. Never set in production. |
 
 Frontend (`frontend/.env.example`):
@@ -89,7 +90,7 @@ Frontend (`frontend/.env.example`):
 | `BACKEND_URL` | Where the proxy forwards `/api/*`. Locally `http://localhost:10000`. Server-side only. |
 | `BACKEND_PROXY_SECRET` | Must equal the backend's value, or be empty on both sides locally. Server-side only. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Turnstile site key (public). Cloudflare publishes always-pass test keys for local use. |
-| `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` | `true` turns on sign-in, sign-up and `/portal`. Off in production builds unless set. Read at build time. |
+| `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` | `true` turns on sign-in, sign-up and `/portal`. Off in production builds unless set. Read at build time. While it is off, the proxy also answers 404 for `/api/auth/*` (except sign-out) without forwarding. |
 
 All backend variables are validated at start-up. A bad or missing value stops the server with a message that names the variable, never its value.
 
@@ -194,6 +195,11 @@ The intended production setup is below, as an outline. The step-by-step checklis
 4. **DNS (Namecheap).** Point the site's domain at Netlify.
    - If the domain is ever put behind Cloudflare's proxy, the client-address logic in `frontend/lib/backend-headers.ts` must be revisited first.
 5. **After the first deploy.** Run the forged-header test from the checklist, confirm `TRUST_PROXY`, and create the first super admin with `npm run admin:create`.
+6. **Opening member accounts.** Two switches keep accounts closed until launch: `MEMBER_ACCOUNTS_ENABLED` on Render (the backend) and `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` on Netlify (the pages and the proxy). Turn them on in this order:
+   1. Set `MEMBER_ACCOUNTS_ENABLED=true` on Render. The service restarts.
+   2. Set `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL=true` on Netlify, then redeploy (run the Netlify Deploy workflow by hand), since it is read at build time.
+
+   Creating the first super admin needs the backend switch on, because that person has to register and confirm their email first. See [section 9 of the checklist](backend/docs/production-checklist.md#9-opening-member-accounts).
 
 ## Status
 

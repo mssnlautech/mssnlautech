@@ -80,6 +80,8 @@ Changing the schema: edit `src/db/schema/`, run `npm run db:generate`, **read th
 
 With `NODE_ENV=production` it also requires `BACKEND_PROXY_SECRET` and an explicit `TRUST_PROXY`, https for every origin and the newsletter redirect, and a real Turnstile secret rather than one of Cloudflare's test keys.
 
+`MEMBER_ACCOUNTS_ENABLED` is on only when it is exactly `true`. Unset, empty or `false` means off, and any other value fails boot without echoing it. While it is off, an `onRequest` hook (`src/auth/accounts-switch.ts`) answers the standard 404 for every route under `/api/auth` except `POST /api/auth/sign-out`, including routes added later. It runs right after the proxy-secret check and before the rate limiter, the Origin check and every handler, so a refused request writes no rows, sends no email and never calls Turnstile. `/api/me`, the newsletter, `/health` and `/ready` are not affected.
+
 ## Security baseline
 
 - **Env**: validated with zod at boot. Errors list variable names and rules, never values. `DATABASE_URL` must be the pooled Neon URL and the migration URL must be the direct one; mixing them up is rejected.
@@ -148,7 +150,7 @@ How it is built:
 
 ## The first super admin
 
-There is no HTTP route for this. The person registers and confirms their email first. Then, with that environment's variables loaded:
+There is no HTTP route for this. The person registers and confirms their email first, so `MEMBER_ACCOUNTS_ENABLED` must be `true`. Then, with that environment's variables loaded:
 
 ```
 npm run admin:create -- --email <their address>
