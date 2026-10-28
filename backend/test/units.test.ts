@@ -157,6 +157,35 @@ describe("environment validation", () => {
     ).toThrow(/https/);
   });
 
+  it("refuses the three secrets with leading or trailing whitespace in production, without echoing them", () => {
+    const complete = {
+      ...good(),
+      NODE_ENV: "production",
+      APP_URL: "https://example.org",
+      TRUSTED_ORIGINS: "https://example.org",
+      TRUST_PROXY: "1",
+      NEWSLETTER_CONFIRM_REDIRECT_URL: "https://example.org/newsletter/confirmed",
+      BACKEND_PROXY_SECRET: "p".repeat(40),
+    };
+    expect(() => loadEnv(complete)).not.toThrow();
+    const values = { BACKEND_PROXY_SECRET: "PROXYVALUE", BETTER_AUTH_SECRET: "AUTHVALUE", AUDIT_HMAC_SECRET: "AUDITVALUE" } as const;
+    for (const [name, marker] of Object.entries(values)) {
+      const base = `${marker}${"x".repeat(32)}`;
+      for (const padded of [` ${base}`, `${base} `, `\n${base}`, `${base}\n`, `${base}\r\n`, `\t${base}`]) {
+        let message = "";
+        try {
+          loadEnv({ ...complete, [name]: padded });
+        } catch (e) {
+          message = (e as Error).message;
+        }
+        expect(message, `${name}=${JSON.stringify(padded)}`).toContain(`${name}: must not start or end with whitespace or a newline`);
+        expect(message).not.toContain(marker);
+      }
+      // The same value without the padding is accepted.
+      expect(() => loadEnv({ ...complete, [name]: base }), name).not.toThrow();
+    }
+  });
+
   it("checks the newsletter settings without echoing them", () => {
     for (const [name, value] of [
       ["BREVO_LIST_ID", "abc-LISTVALUE"],

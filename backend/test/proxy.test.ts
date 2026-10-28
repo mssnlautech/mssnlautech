@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { request as httpRequest } from "node:http";
 import Fastify from "fastify";
 import { pino } from "pino";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -116,6 +117,79 @@ describe("proxy secret", () => {
     const incoming = logged().find((l) => l.msg === "incoming request") as { req?: { remoteAddress?: string } } | undefined;
     expect(incoming?.req?.remoteAddress).not.toBe(FORGED);
     expect(lines.join("")).not.toContain(FORGED);
+  });
+});
+
+describe("proxy secret refusal reasons", () => {
+  const SUPPLIED = "SUPPLIED-HEADER-VALUE-0123456789abcdef";
+  const refusals = () => logged().filter((l) => l.msg === "request without a valid proxy secret refused");
+
+  // Neither the configured secret nor anything the client sent may appear in any log line.
+  const expectNoSecretsLogged = () => {
+    const out = lines.join("");
+    for (const v of [SECRET, SUPPLIED]) expect(out).not.toContain(v);
+  };
+
+  /** A real HTTP request, so a repeated header reaches the server as separate header lines. */
+  // Listens once; afterAll's t.close() closes the server.
+  let port: string | undefined;
+  const rawGet = async (path: string, secretValues: string[]) => {
+    port ??= new URL(await t.app.listen({ host: "127.0.0.1", port: 0 })).port;
+    return new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const req = httpRequest(
+        { host: "127.0.0.1", port, path, method: "GET", agent: false, headers: { [PROXY_SECRET_HEADER]: secretValues } },
+        (res) => {
+          let body = "";
+          res.setEncoding("utf8");
+          res.on("data", (chunk: string) => (body += chunk));
+          res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+  };
+
+  it('logs reason "missing" when there is no header', async () => {
+    const res = await t.app.inject({ method: "GET", url: "/api/me" });
+    expect(res.statusCode).toBe(403);
+    expect(refusals()).toEqual([expect.objectContaining({ level: 40, path: "/api/me", reason: "missing", reqId: res.headers["x-request-id"] })]);
+    expectNoSecretsLogged();
+  });
+
+  it('logs reason "mismatch" for a wrong or empty value', async () => {
+    for (const value of [SUPPLIED, "", SECRET.slice(0, -1), `${SECRET} `]) {
+      lines.length = 0;
+      const res = await t.app.inject({ method: "GET", url: "/api/me", headers: { [PROXY_SECRET_HEADER]: value } });
+      expect(res.statusCode, JSON.stringify(value)).toBe(403);
+      expect(refusals().map((l) => l.reason), JSON.stringify(value)).toEqual(["mismatch"]);
+      expectNoSecretsLogged();
+    }
+  });
+
+  it('logs reason "repeated" when the header is sent more than once, even with the right value', async () => {
+    for (const values of [[SECRET, SECRET], [SUPPLIED, SECRET]]) {
+      lines.length = 0;
+      const res = await rawGet("/api/me", values);
+      expect(res.status).toBe(403);
+      expect(JSON.parse(res.body)).toMatchObject({ error: { code: "forbidden", message: "This request was blocked." } });
+      expect(refusals().map((l) => l.reason)).toEqual(["repeated"]);
+      expectNoSecretsLogged();
+    }
+  });
+
+  it("keeps the log line to the path, reason and request id", async () => {
+    await t.app.inject({ method: "GET", url: "/api/me?x=1", headers: { [PROXY_SECRET_HEADER]: SUPPLIED } });
+    const [line] = refusals();
+    expect(Object.keys(line!).sort()).toEqual(["level", "msg", "path", "reason", "reqId", "service", "time"].sort());
+    expect(line!.path).toBe("/api/me");
+  });
+
+  it("logs no refusal and no secret for the right value", async () => {
+    const res = await call(t, "GET", "/api/me");
+    expect(res.statusCode).toBe(401);
+    expect(refusals()).toEqual([]);
+    expectNoSecretsLogged();
   });
 });
 

@@ -165,6 +165,16 @@ const runtimeEnvSchema = z
       // It is also held by the frontend host, so it must not double as a key only the backend should have.
       ctx.addIssue({ code: "custom", path: ["BACKEND_PROXY_SECRET"], message: "must differ from BETTER_AUTH_SECRET and AUDIT_HMAC_SECRET" });
     }
+    // A pasted value with a stray space or newline would differ from the other side's copy and
+    // fail every check silently. Only the variable name is reported.
+    if (env.NODE_ENV === "production") {
+      for (const name of ["BACKEND_PROXY_SECRET", "BETTER_AUTH_SECRET", "AUDIT_HMAC_SECRET"] as const) {
+        const value = env[name];
+        if (value !== undefined && value !== value.trim()) {
+          ctx.addIssue({ code: "custom", path: [name], message: "must not start or end with whitespace or a newline" });
+        }
+      }
+    }
     if (env.NODE_ENV === "production" && env.TRUST_PROXY === undefined) {
       ctx.addIssue({ code: "custom", path: ["TRUST_PROXY"], message: "must be set explicitly in production (see backend/README.md)" });
     }
