@@ -10,6 +10,11 @@ export type Countdown = {
   /** Shown for the 24 hours after `target`. */
   todayMessage: string;
   link?: { href: string; label: string };
+  /**
+   * A teaser: the bar shows only the title and a "Coming soon" tag, with no date and no digits,
+   * and it disappears at `target` instead of showing `todayMessage`.
+   */
+  teaser?: boolean;
 };
 
 export const countdowns: Countdown[] = [
@@ -20,12 +25,15 @@ export const countdowns: Countdown[] = [
     todayMessage: "Resumption is today. Welcome back to campus!",
     link: { href: "/events", label: "See events" },
   },
+  // Not announced yet (goldenInkAnnounced in lib/content/golden-ink.ts). On announcement day, change
+  // this back to the deadline countdown: title "Golden Ink essay deadline", no teaser,
+  // todayMessage "Golden Ink submissions have closed. Judging is under way.", and the details link.
   {
-    id: "golden-ink-deadline-2026",
-    title: "Golden Ink essay deadline",
-    target: "2026-12-31T23:59:00+01:00", // matches goldenInk.deadline in lib/content/golden-ink.ts
-    todayMessage: "Golden Ink submissions have closed. Judging is under way.",
-    link: { href: "/events/golden-ink", label: "See details" },
+    id: "golden-ink-teaser-2026",
+    title: "The Golden Ink Essay Competition is coming",
+    target: "2026-12-31T23:59:00+01:00", // the teaser stops showing here at the latest
+    todayMessage: "",
+    teaser: true,
   },
   {
     id: "mis-1-2027",
@@ -45,7 +53,7 @@ export function activeCountdown(now: Date) {
   for (const c of sorted) {
     const target = new Date(c.target).getTime();
     if (t < target) return { countdown: c, phase: "counting" as const, msLeft: target - t };
-    if (t < target + DAY_MS) return { countdown: c, phase: "today" as const, msLeft: 0 };
+    if (!c.teaser && t < target + DAY_MS) return { countdown: c, phase: "today" as const, msLeft: 0 };
   }
   return null;
 }

@@ -11,6 +11,13 @@ export const goldenInkVerifyPath = `${goldenInkPath}/verify`;
  */
 export const goldenInkStage: "open" | "judging" | "results" = "open";
 
+/**
+ * False until the competition is announced to the public. While false, the homepage and Events
+ * banners and the countdown bar only say it is coming, with no prizes, deadline or link.
+ * Set to true (and redeploy) on announcement day.
+ */
+export const goldenInkAnnounced: boolean = false;
+
 export const goldenInk = {
   name: "Golden Ink Essay Competition",
   tagline: "Prove you can think.",

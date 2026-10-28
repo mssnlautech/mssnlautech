@@ -35,7 +35,17 @@ export function CountdownBar() {
   return (
     <section aria-label={`Countdown to ${countdown.title}`} className="bg-brand-lime text-brand-deep">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2">
-        {active?.phase === "today" ? (
+        {countdown.teaser ? (
+          <>
+            <p className="flex min-w-0 items-center gap-2 text-sm">
+              <HugeiconsIcon icon={Calendar03Icon} size={18} className="hidden shrink-0 sm:block" />
+              <span className="truncate font-semibold">{countdown.title}</span>
+            </p>
+            <span className="shrink-0 rounded-md bg-brand-deep px-2 py-1 font-heading text-xs font-semibold uppercase tracking-wide text-brand-neon sm:text-sm">
+              Coming soon
+            </span>
+          </>
+        ) : active?.phase === "today" ? (
           <p className="flex items-center gap-2 text-sm font-semibold">
             <HugeiconsIcon icon={Calendar03Icon} size={18} className="shrink-0" />
             {countdown.todayMessage}
