@@ -1,6 +1,6 @@
 # backend
 
-Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, and the newsletter signup (Brevo double opt-in). There are no business routes (dues, CBT, hostel, ...) yet. It is meant to run as its own Render service. It isn't deployed yet; see Status in the [root README](../README.md#status).
+Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, and the newsletter signup (Brevo double opt-in). There are no business routes (dues, CBT, hostel, ...) yet. It runs as its own Render service; see Status in the [root README](../README.md#status).
 
 ## Layout
 

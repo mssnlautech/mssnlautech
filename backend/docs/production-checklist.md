@@ -1,6 +1,6 @@
 # Production checklist
 
-Everything to do before the backend takes real traffic. The frontend runs on **Netlify**, deployed from GitHub Actions, and proxies `/api/*` to the backend on **Render**, which has a public URL. Work through the sections in order and tick them off.
+Everything to set up and check for production. The site is live at https://mssnlautech.org: the frontend runs on **Netlify**, deployed from GitHub Actions, and proxies `/api/*` to the backend on **Render**, which has a public URL. DNS is at Namecheap. What is still open is listed under Status in the [root README](../../README.md#status). Work through the sections in order and tick them off.
 
 - [Render environment](#1-render-environment)
 - [Netlify environment](#2-netlify-environment)
