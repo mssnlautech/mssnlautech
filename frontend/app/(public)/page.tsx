@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { ContentCard } from "@/components/site/content-card";
+import { CopyButton } from "@/components/site/copy-button";
 import { JsonLd, organization } from "@/components/site/json-ld";
 import { ProgramsGrid } from "@/components/site/programs-grid";
 import { PostGrid } from "@/components/site/post-grid";
@@ -102,7 +103,7 @@ export default async function HomePage() {
         </Section>
       </div>
 
-      {/* TODO(payments): online giving stays a stub until the payment gateway is live. */}
+      {/* TODO(payments): bank transfer only until the payment gateway is live. */}
       <section aria-labelledby="giving-heading" className="mx-auto max-w-6xl px-4 pt-14 sm:pt-20">
         <div className="flex flex-col gap-6 rounded-2xl bg-brand-lime p-8 text-brand-deep sm:p-12 md:flex-row md:items-center md:justify-between">
           <div className="max-w-xl">
@@ -113,12 +114,28 @@ export default async function HomePage() {
               Your Sadaqah, Zakat and dues fund welfare, Da&apos;wah and learning for Muslim students at LAUTECH.
             </p>
           </div>
-          <span
-            aria-disabled="true"
-            className={cn(buttonVariants({ size: "lg" }), "h-11 cursor-not-allowed px-6 text-base opacity-80")}
-          >
-            Online giving coming soon
-          </span>
+          <div className="rounded-xl bg-white/70 p-6 md:min-w-72">
+            <p className="text-sm font-medium uppercase tracking-widest text-brand-green">Account details</p>
+            <dl className="mt-3 grid gap-3">
+              <div>
+                <dt className="text-sm opacity-80">Account number</dt>
+                <dd className="flex items-center gap-3">
+                  <span className="font-heading text-2xl font-semibold tabular-nums tracking-wide select-all">
+                    0049538633
+                  </span>
+                  <CopyButton value="0049538633" label="Copy account number" />
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm opacity-80">Bank</dt>
+                <dd className="font-medium">GT Bank</dd>
+              </div>
+              <div>
+                <dt className="text-sm opacity-80">Account name</dt>
+                <dd className="font-medium">MSSN LAUTECH</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </section>
 
