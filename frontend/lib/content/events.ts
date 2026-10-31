@@ -63,12 +63,12 @@ export function weeklyProgrammesIn(category?: EventCategory) {
 
 export const events: MssnEvent[] = [
   {
-    slug: "muslim-innovators-summit-2027",
+    slug: "muslim-innovators-summit-2026",
     title: "Muslim Innovators Summit (MIS 1.0)",
     category: "summit",
-    // PLACEHOLDER date and times: event.mssnlautech.org still shows 21 March 2026. Confirm with the MIS team.
-    startsAt: "2027-03-20T09:00:00+01:00",
-    endsAt: "2027-03-20T18:00:00+01:00",
+    // Date confirmed as 12 December 2026. PLACEHOLDER times: confirm with the MIS team.
+    startsAt: "2026-12-12T09:00:00+01:00",
+    endsAt: "2026-12-12T18:00:00+01:00",
     venue: "Ogbomoso (exact venue shared with ticket holders)",
     summary:
       "The founding edition of the Muslim Innovators Summit: a day of talks, panels and a buildathon for Muslim founders, engineers and builders in tech. 150 seats, one room.",
