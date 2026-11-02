@@ -32,10 +32,11 @@ Worked out from what `src/` reads, writes and deletes. Nothing gets `TRUNCATE`, 
 | `verification` | select, insert, update, delete | Better Auth deletes used and expired confirmation and reset tokens |
 | `rate_limits` | select, insert, update, delete | upsert per attempt; a bucket is deleted after a provider outage, stale ones by the cleanup |
 | `member_roles` | select, insert, update, delete | granting and revoking; the revoke takes a `FOR UPDATE` lock, which needs `UPDATE` |
-| `user`, `account`, `members` | select, insert, update | sign-up, email confirmation, password changes, verification status. No account deletion exists, so no `DELETE` |
+| `cbt_questions` | select, insert, update, delete | staff remove a question nobody has answered yet; its answer key follows by `ON DELETE CASCADE`, which runs as the table owner. Granted by migration `0004` too |
+| `user`, `account`, `members` | select, insert, update | sign-up, email confirmation, password changes, verification status, profile edits. No account deletion exists, so no `DELETE` |
 | `roles` | select | reference data written only by migration `0001` |
 | `audit_log` | select, insert | append-only |
-| every other table (dues, payments, payment_events, events, tickets, gpa_records, hostel_requests, cbt_\*, golden_ink_\*) | select, insert, update | no routes yet; the dev seed inserts into them. `DELETE` waits until a feature needs it |
+| every other table (dues, dues_sessions, payments, payment_events, events, tickets, gpa_records, hostel_requests, the other cbt_\* tables, golden_ink_\*) | select, insert, update | the portal routes only add and change rows: cancelled tickets and closed requests are statuses, not deletions. Row locks (`FOR UPDATE`) need `UPDATE` |
 
 Also: `USAGE` on schema `public` (no `CREATE`), `CONNECT` on the database (no `CREATE`, no `TEMPORARY`), `USAGE, SELECT` on sequences (none exist today; all keys are uuids). `PUBLIC` loses its default `CONNECT` and `TEMPORARY` on the database, `USAGE` on `public`, and `EXECUTE` on our functions.
 

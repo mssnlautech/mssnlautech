@@ -1,6 +1,6 @@
 # backend
 
-Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, and the newsletter signup (Brevo double opt-in). There are no business routes (dues, CBT, hostel, ...) yet. It is meant to run as its own Render service. It isn't deployed yet; see Status in the [root README](../README.md#status).
+Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, the newsletter signup (Brevo double opt-in), and the member portal's routes: profile, GPA, hostel requests, event tickets, CBT, and dues and Sadaqah through Paystack ([docs/portal-api.md](docs/portal-api.md)). The frontend portal still shows sample data until it is wired to them. It is meant to run as its own Render service. It isn't deployed yet; see Status in the [root README](../README.md#status).
 
 ## Layout
 
@@ -13,15 +13,17 @@ src/
   auth/            Better Auth setup, registration, rate limiter, Turnstile, mailer, audit, guards
   admin/           the one-off admin:create and mail:test CLIs
   newsletter/      Brevo double opt-in client
-  routes/          health, auth (public + account), me, admin, newsletter
-  lib/             errors (AppError, public error mapping), cookie defaults
-  domain/          rules used by validation: academics lists, passwords, email, registration
+  payments/        Paystack client and webhook signature check, payment settlement
+  routes/          health, auth (public + account), me, admin, newsletter, gpa, hostel, events,
+                   cbt, cbt-admin, payments
+  lib/             errors (AppError, public error mapping), unique-violation lookup, cookie defaults, email formatting
+  domain/          rules used by validation: academics lists, passwords, email, registration, gpa, hostel, cbt
   db/
     index.ts       pg Pool + Drizzle client
     schema/        one file per domain (auth tables included)
     migrations/    generated SQL (do not edit applied ones), plus hand-written ones
     seed.ts        guarded runner; seed-data.ts holds the fake data
-docs/              auth-api.md, newsletter-api.md, db-roles (.md, .sql, -verify.sql, -rollback.sql),
+docs/              auth-api.md, newsletter-api.md, portal-api.md, db-roles (.md, .sql, -verify.sql, -rollback.sql),
                    matric-conflicts.md, production-checklist.md
 test/              vitest suites (run on an in-process Postgres)
 drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
@@ -44,13 +46,26 @@ drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 | `GET /api/auth/sessions` | signed in | List this member's sessions. |
 | `DELETE /api/auth/sessions/:id` | signed in | End one session. |
 | `POST /api/auth/sign-out-all` | signed in | End every session. |
-| `GET /api/me` | signed in | The current member and their roles. |
+| `GET /api/me` | signed in | The current member, their email and roles. |
+| `PATCH /api/me/profile` | signed in | Edit their own details. Name and gender lock once verified. |
 | `PUT /api/admin/members/:matric/roles/:role` | super admin | Grant a role. |
 | `DELETE /api/admin/members/:matric/roles/:role` | super admin | Revoke a role. The last super admin can't be removed. |
 | `PUT /api/admin/members/:matric/verification` | super admin | Mark a member verified or unverified. |
 | `POST /api/newsletter/subscribe` | public | Start the Brevo double opt-in. |
+| `GET`, `PUT /api/gpa` | signed in | The member's saved CGPA, target and planner draft. |
+| `GET`, `POST /api/hostel/requests` | signed in; posting needs a verified member | Their hostel requests; submit one (one open at a time). |
+| `GET /api/events/:slug`, `POST`/`DELETE /api/events/:slug/registration` | signed in | Seats left and their ticket; register (ticket emailed); cancel. |
+| `GET /api/tickets`, `GET /api/tickets/:code` | signed in | Their tickets. |
+| `/api/cbt/...` | verified member | List tests; start or resume an attempt; save answers; submit and get the result. |
+| `GET /api/dues`, `POST /api/dues/checkout` | verified member | This session's dues and history; pay through Paystack. |
+| `POST /api/payments/sadaqah/checkout`, `GET /api/payments`, `GET /api/payments/:reference` | signed in | Give Sadaqah; payment history; check a payment on return from Paystack. |
+| `POST /api/payments/paystack/webhook` | Paystack only (signature) | Records how a payment ended. No proxy secret. |
+| `/api/admin/hostel/...` | welfare, super admin | The hostel queue; review, match, close. |
+| `/api/admin/events/...`, `/api/admin/tickets/:code/check-in` | super admin | Ticketing details, attendee lists, door check-in. |
+| `/api/admin/cbt/...` | director of studies (tutorial), madrasah coordinator (madrasah), super admin | Tests, question banks with answer keys, results. |
+| `/api/admin/dues/sessions`, `/api/admin/payments` | super admin | Set a session's dues; the payment ledger. |
 
-Every route except `/health` needs the proxy secret once `BACKEND_PROXY_SECRET` is set. "Signed in" means a confirmed, signed-in member. The full contracts are in [docs/auth-api.md](docs/auth-api.md) and [docs/newsletter-api.md](docs/newsletter-api.md).
+Every route except `/health` and the Paystack webhook needs the proxy secret once `BACKEND_PROXY_SECRET` is set. "Signed in" means a confirmed, signed-in member. The full contracts are in [docs/auth-api.md](docs/auth-api.md), [docs/newsletter-api.md](docs/newsletter-api.md) and [docs/portal-api.md](docs/portal-api.md).
 
 ## Local setup
 
@@ -187,5 +202,6 @@ Conventions: uuid keys from `gen_random_uuid()` (core Postgres, no extension); `
 - `0001_seed_roles.sql`: the four role rows (idempotent).
 - `0002_audit_log_append_only.sql`: the append-only triggers.
 - `0003_auth_tables.sql`: Better Auth's four tables, `rate_limits`, `members.verification_status`, and the foreign key from `members.user_id` to the auth user.
+- `0004_portal_features.sql`: `dues_sessions`; `hostel_requests.move_in` and `contact_phone` (nullable only for older rows) and a partial unique index allowing one open request per member; and, by hand, `DELETE` on `cbt_questions` for `mssn_app` where that role exists. On a dev branch with several open hostel requests for one member, the index fails: close the extras first.
 
 The test suite applies every migration to an in-process Postgres on each run. Before migrating a Neon dev branch for the first time, review the SQL and clear any old dev seed rows (see the note under Local setup).

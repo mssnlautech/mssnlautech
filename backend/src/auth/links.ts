@@ -12,3 +12,6 @@ export const passwordResetUrl = (appUrl: string, token: string) =>
   `${appUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
 export const signInUrl = (appUrl: string) => `${appUrl}/login`;
+
+/** A member portal page, e.g. portalUrl(appUrl, "tickets/T-ABC"). Path segments are built by us, never from input. */
+export const portalUrl = (appUrl: string, path = "") => `${appUrl}/portal${path ? `/${path}` : ""}`;

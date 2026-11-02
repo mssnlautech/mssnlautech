@@ -60,10 +60,11 @@ export type TestApp = {
 /**
  * Builds the real app on a PGlite database. Email goes to the `sent` list. Turnstile accepts
  * only GOOD_CAPTCHA. Pass `db` to reuse a database (e.g. to prove limits survive a restart).
- * Brevo newsletter calls go to `brevoFetch`, which by default answers 201 without leaving the process.
+ * Brevo newsletter calls go to `brevoFetch`, which by default answers 201 without leaving the process,
+ * and Paystack calls to `paystackFetch`.
  */
 export async function makeApp(
-  opts: { db?: Database; env?: Record<string, string>; floorMs?: number; log?: Logger; brevoFetch?: typeof fetch } = {},
+  opts: { db?: Database; env?: Record<string, string>; floorMs?: number; log?: Logger; brevoFetch?: typeof fetch; paystackFetch?: typeof fetch } = {},
 ): Promise<TestApp> {
   const created = opts.db ? null : await createTestDb();
   const db = opts.db ?? created!.db;
@@ -87,6 +88,8 @@ export async function makeApp(
     },
     responseFloorMs: opts.floorMs ?? 0,
     brevoFetch: opts.brevoFetch ?? (async () => new Response("{}", { status: 201 })),
+    // Paystack is never reached from tests: by default every call fails like an outage.
+    paystackFetch: opts.paystackFetch ?? (async () => new Response("{}", { status: 500 })),
   });
   await app.ready();
   return {
@@ -134,7 +137,7 @@ type Call = {
 export const proxyHeaders = (t: TestApp): Record<string, string> =>
   t.env.BACKEND_PROXY_SECRET ? { [PROXY_SECRET_HEADER]: t.env.BACKEND_PROXY_SECRET } : {};
 
-export function call(t: TestApp, method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown, opts: Call = {}) {
+export function call(t: TestApp, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, body?: unknown, opts: Call = {}) {
   const headers: Record<string, string> = { "x-forwarded-for": opts.ip ?? `10.0.${nextId() % 250}.${nextId() % 250}`, ...opts.headers };
   const secret = opts.proxySecret === undefined ? t.env.BACKEND_PROXY_SECRET : opts.proxySecret;
   if (secret) headers[PROXY_SECRET_HEADER] = secret;
@@ -200,6 +203,19 @@ export async function giveRole(db: Database, matric: string, roleKey: string) {
   const [m] = await db.select({ id: schema.members.id }).from(schema.members).where(eq(schema.members.matricNumber, matric));
   const [r] = await db.select({ id: schema.roles.id }).from(schema.roles).where(eq(schema.roles.key, roleKey));
   await db.insert(schema.memberRoles).values({ memberId: m!.id, roleId: r!.id });
+}
+
+/** Marks a member verified directly in the database (test setup only; the real path is the admin route). */
+export async function verifyMember(db: Database, matric: string) {
+  const { eq } = await import("drizzle-orm");
+  await db.update(schema.members).set({ verificationStatus: "verified" }).where(eq(schema.members.matricNumber, matric));
+}
+
+/** A signed-in member whose matric number an admin has confirmed. */
+export async function createVerifiedMember(t: TestApp, overrides: Record<string, unknown> = {}) {
+  const u = await createSignedInUser(t, overrides);
+  await verifyMember(t.db, u.body.matricNumber as string);
+  return u;
 }
 
 export const fakeFetch = (impl: (url: string, init: RequestInit) => Promise<Response>) =>

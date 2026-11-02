@@ -6,6 +6,8 @@ import { AppError } from "../lib/errors";
 /** Everything a protected route may need to know about the caller. Set by requireAuth. */
 export type AuthContext = {
   userId: string;
+  /** The account's (lower-case, confirmed) email address. */
+  email: string;
   sessionId: string;
   memberId: string;
   roles: string[];
@@ -62,6 +64,7 @@ export async function requireAuth(request: FastifyRequest, reply: FastifyReply) 
 
   request.auth = {
     userId: current.user.id,
+    email: current.user.email,
     sessionId: current.session.id,
     memberId: member.id,
     roles: member.roles.map((r) => r.role.key),

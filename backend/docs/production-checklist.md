@@ -11,6 +11,7 @@ Everything to do before the backend takes real traffic. The frontend runs on **N
 - [After the first deploy](#6-after-the-first-deploy)
 - [Brevo sending limits](#7-brevo-sending-limits)
 - [The first super admin](#8-the-first-super-admin)
+- [Paystack](#9-paystack)
 
 ## 1. Render environment
 
@@ -29,6 +30,7 @@ Names only. Values go in the Render dashboard, never in the repo. Boot validates
 - [ ] `TURNSTILE_SECRET_KEY` (section 4)
 - [ ] `BREVO_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, optionally `MAIL_REPLY_TO_ADDRESS`
 - [ ] `BREVO_LIST_ID`, `BREVO_DOI_TEMPLATE_ID`, `NEWSLETTER_CONFIRM_REDIRECT_URL`
+- [ ] `PAYSTACK_SECRET_KEY` (section 9). Optional: leave it unset to launch without online payment
 - [ ] `LOG_LEVEL` = `info` (optional; `info` is the default)
 - [ ] `COOKIE_SECRET`: not needed yet (no signed cookies)
 - [ ] Not set: `ALLOW_SEED` (the seed refuses to run in production anyway)
@@ -173,3 +175,14 @@ There is no HTTP route for this, on purpose.
 
   Run it in the Render service's Shell (it has the environment already), or locally with `DATABASE_URL` pointing at production as `mssn_app`. The command refuses to run with `NODE_ENV=production` unless `--confirm-production` is passed. It writes an audit row.
 - [ ] Check: that person's `GET /api/me` lists `super_admin`. Further roles are granted through the admin API, by a super admin.
+
+## 9. Paystack
+
+Online dues and Sadaqah go through Paystack. Without `PAYSTACK_SECRET_KEY` the portal still shows dues and history, and checkout answers `503`. The API contract is in [portal-api.md](portal-api.md#dues-and-payments).
+
+- [ ] The Paystack business is verified (live keys need it), with payouts going to the society's account.
+- [ ] Set `PAYSTACK_SECRET_KEY` on Render: `sk_test_...` while testing, `sk_live_...` for launch. It is the only Paystack value the backend needs; it also verifies webhook signatures. Never put it on Netlify or in GitHub.
+- [ ] In Paystack (Settings → API Keys & Webhooks), set the **webhook URL** to the Render service directly: `https://<service>.onrender.com/api/payments/paystack/webhook`. That path is the one exception to the proxy secret: Paystack can't send it, so the HMAC signature is checked instead. Test and live mode each have their own webhook URL and keys.
+- [ ] Leave the **callback URL** in the dashboard empty. Each checkout sets it to `<APP_URL>/portal/dues`.
+- [ ] Before launch, set the session's dues as a super admin: `POST /api/admin/dues/sessions` with `{ "session": "2026/2027", "amountNaira": 2000 }`.
+- [ ] Test-mode run-through: pay dues with a Paystack test card, check that the portal shows it paid, the receipt email arrives, and Render's log has no `request rejected` for the webhook. Then switch to the live key and webhook URL.

@@ -107,7 +107,7 @@ There is one flag, `memberPortal` (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`). While i
 
 The code behind them is complete, and the backend's emails link to `/login` and `/reset-password`, so **turn the flag on before anyone can sign up**. Otherwise confirmation links land on a 404. The newsletter isn't behind the flag. It works as soon as the Turnstile site key is set.
 
-The portal's dues, CBT, tickets, GPA and hostel pages still show sample data (`lib/portal/data.ts`, marked `TODO(backend)`), because the backend has no routes for them yet. A banner says so.
+The portal's dues, CBT, tickets, GPA and hostel pages still show sample data (`lib/portal/data.ts`, marked `TODO(backend)`). A banner says so. The backend routes for them exist; [backend/docs/portal-api.md](../backend/docs/portal-api.md#replacing-the-sample-data) maps each function to its route.
 
 ## Running it with the backend locally
 

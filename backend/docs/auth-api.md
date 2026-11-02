@@ -278,7 +278,7 @@ Each returns `{ "status": "ok" }`, or `404` for an unknown matric number, `400` 
 
 ### Guarding portal pages
 
-Call `GET /api/me` from the browser when the portal loads. `401` → `/login`. Treat `verificationStatus !== "verified"` as "membership not confirmed yet": show the portal shell with a banner, and expect dues, CBT, hostel and certificate routes (when they exist) to answer `403 member_not_verified` until an admin verifies the member.
+Call `GET /api/me` from the browser when the portal loads. `401` → `/login`. Treat `verificationStatus !== "verified"` as "membership not confirmed yet": show the portal shell with a banner, and expect dues, CBT and hostel-request routes (and certificates, when they exist) to answer `403 member_not_verified` until an admin verifies the member.
 
 ## Roles and verification
 

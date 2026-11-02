@@ -8,6 +8,26 @@ export const paymentProviderEnum = pgEnum("payment_provider", ["paystack", "flut
 export const paymentStatusEnum = pgEnum("payment_status", ["pending", "succeeded", "failed", "abandoned", "refunded"]);
 export const paymentKindEnum = pgEnum("payment_kind", ["dues", "sadaqah", "donation"]);
 
+/**
+ * The dues set for each session. The current session is the latest one (sessions sort as text).
+ * A member's `dues` row is created from it the first time they open the dues page.
+ */
+export const duesSessions = pgTable(
+  "dues_sessions",
+  {
+    id: pk(),
+    /** e.g. "2026/2027" */
+    session: text("session").notNull(),
+    amountKobo: integer("amount_kobo").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique("dues_sessions_session_key").on(t.session),
+    check("dues_sessions_session_format", sql`${t.session} ~ '^[0-9]{4}/[0-9]{4}$'`),
+    check("dues_sessions_amount_positive", sql`${t.amountKobo} > 0`),
+  ],
+);
+
 /** What a member owes for a session. Money is integer kobo, never floats. */
 export const dues = pgTable(
   "dues",

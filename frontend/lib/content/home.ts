@@ -71,7 +71,7 @@ export const programs: ProgramGroup[] = [
   {
     cadence: "Weekly",
     icon: "weekly",
-    items: ["Jumu'ah prayer and khutbah", "Usrah study circles", "Madrasah classes", "Sisters' Circle meetings"],
+    items: ["Jumu'ah prayer and khutbah", "Al-Usrah", "Madrasah classes", "Sisters' Circle", "Cirlce of Eloquence"],
   },
   {
     cadence: "Every semester",
