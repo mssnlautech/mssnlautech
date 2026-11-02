@@ -154,16 +154,18 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM mssn_app;
 
 -- Baseline for every table, the same as future tables get (section 5): read, add and change rows.
--- Tables with no route yet (dues, payments, payment_events, events, tickets, gpa_records,
--- hostel_requests, cbt_*, golden_ink_*) get only this; the dev seed inserts into them.
+-- Every portal table (dues, dues_sessions, payments, payment_events, events, tickets,
+-- gpa_records, hostel_requests, cbt_*, golden_ink_*) gets only this unless listed below.
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO mssn_app;
 
 -- Rows the code deletes:
---   session       sign-out, "sign out everywhere", revoking one session, password change/reset
---   verification  used and expired email-confirmation and reset tokens (Better Auth)
---   rate_limits   a bucket given back after a provider outage, and the two-day cleanup
---   member_roles  revoking a role (routes/admin.ts)
-GRANT DELETE ON public.session, public.verification, public.rate_limits, public.member_roles TO mssn_app;
+--   session        sign-out, "sign out everywhere", revoking one session, password change/reset
+--   verification   used and expired email-confirmation and reset tokens (Better Auth)
+--   rate_limits    a bucket given back after a provider outage, and the two-day cleanup
+--   member_roles   revoking a role (routes/admin.ts)
+--   cbt_questions  removing a question nobody has answered (routes/cbt-admin.ts); its answer key
+--                  goes with it through ON DELETE CASCADE, which runs as the table owner
+GRANT DELETE ON public.session, public.verification, public.rate_limits, public.member_roles, public.cbt_questions TO mssn_app;
 
 -- Reference data: written only by migration 0001 (as the migrator). The app only looks roles up.
 REVOKE INSERT, UPDATE ON public.roles FROM mssn_app;

@@ -86,6 +86,8 @@ describe("db-roles.sql", () => {
       verification: ["SELECT", "INSERT", "UPDATE", "DELETE"],
       rate_limits: ["SELECT", "INSERT", "UPDATE", "DELETE"],
       member_roles: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      cbt_questions: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      dues_sessions: ["SELECT", "INSERT", "UPDATE"],
       roles: ["SELECT"],
       audit_log: ["SELECT", "INSERT"],
       user: ["SELECT", "INSERT", "UPDATE"],

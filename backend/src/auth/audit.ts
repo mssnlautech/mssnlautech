@@ -40,4 +40,12 @@ export const AuditAction = {
   roleGranted: "role.granted",
   roleRevoked: "role.revoked",
   verificationChanged: "member.verification_changed",
+  profileUpdated: "member.profile_updated",
+  hostelRequestUpdated: "hostel.request_updated",
+  eventSaved: "event.saved",
+  ticketCheckedIn: "ticket.checked_in",
+  cbtTestSaved: "cbt.test_saved",
+  cbtQuestionsChanged: "cbt.questions_changed",
+  duesSessionSaved: "dues.session_saved",
+  paymentSucceeded: "payment.succeeded",
 } as const;

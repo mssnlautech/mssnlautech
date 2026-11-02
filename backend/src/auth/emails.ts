@@ -75,3 +75,61 @@ export function registrationIncompleteEmail(p: { to: string; name: string; conta
     ),
   };
 }
+
+/** Welfare found a hostel. Hostel details are typed by a Welfare officer, so they are escaped like names. */
+export function hostelMatchedEmail(p: { to: string; name: string; reference: string; hostelName: string; area: string; contact: string; url: string }): Mail {
+  const greeting = `Assalamu alaikum ${firstName(p.name)},`;
+  const details = `${p.hostelName}, ${p.area}. Contact: ${p.contact}`;
+  return {
+    to: p.to,
+    subject: `Hostel request ${p.reference}: we found a match`,
+    text: `${greeting}\n\nThe Welfare Directorate has matched your hostel request ${p.reference}:\n${details}\n\nInspect the room in person before paying anything, and pay the landlord directly. MSSN never asks for rent or agent fees.\n\nDetails are also in your portal: ${p.url}`,
+    html: layout(
+      "We found you a hostel",
+      [
+        escapeHtml(greeting),
+        `The Welfare Directorate has matched your hostel request ${escapeHtml(p.reference)}:`,
+        `<strong>${escapeHtml(p.hostelName)}</strong>, ${escapeHtml(p.area)}<br>Contact: ${escapeHtml(p.contact)}`,
+        "Inspect the room in person before paying anything, and pay the landlord directly. MSSN never asks for rent or agent fees.",
+      ],
+      { label: "View in your portal", url: p.url },
+    ),
+  };
+}
+
+export function ticketEmail(p: { to: string; name: string; eventTitle: string; when: string; venue: string; code: string; url: string }): Mail {
+  const greeting = `Assalamu alaikum ${firstName(p.name)},`;
+  return {
+    to: p.to,
+    subject: `Your ticket: ${p.eventTitle}`,
+    text: `${greeting}\n\nYou're registered for ${p.eventTitle}.\nWhen: ${p.when}\nWhere: ${p.venue}\nTicket code: ${p.code}\n\nShow the QR code in your portal at the entrance: ${p.url}`,
+    html: layout(
+      "You're registered",
+      [
+        escapeHtml(greeting),
+        `You're registered for <strong>${escapeHtml(p.eventTitle)}</strong>.`,
+        `When: ${escapeHtml(p.when)}<br>Where: ${escapeHtml(p.venue)}<br>Ticket code: <strong>${escapeHtml(p.code)}</strong>`,
+        "Show the QR code in your portal at the entrance.",
+      ],
+      { label: "Open your ticket", url: p.url },
+    ),
+  };
+}
+
+export function paymentReceiptEmail(p: { to: string; name: string; description: string; amount: string; receipt: string; paidOn: string; url: string }): Mail {
+  const greeting = `Assalamu alaikum ${firstName(p.name)},`;
+  return {
+    to: p.to,
+    subject: `Receipt ${p.receipt}: ${p.description}`,
+    text: `${greeting}\n\nWe received your payment. JazakAllahu khairan.\n${p.description}: ${p.amount}\nReceipt: ${p.receipt}\nPaid on: ${p.paidOn}\n\nYour payment history is in your portal: ${p.url}`,
+    html: layout(
+      "Payment received",
+      [
+        escapeHtml(greeting),
+        "We received your payment. JazakAllahu khairan.",
+        `${escapeHtml(p.description)}: <strong>${escapeHtml(p.amount)}</strong><br>Receipt: ${escapeHtml(p.receipt)}<br>Paid on: ${escapeHtml(p.paidOn)}`,
+      ],
+      { label: "View your payments", url: p.url },
+    ),
+  };
+}

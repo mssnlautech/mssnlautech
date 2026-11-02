@@ -215,16 +215,18 @@ describe("/api/me", () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it("returns only the profile, roles and verification status", async () => {
+  it("returns only the profile, the caller's own email, roles and verification status", async () => {
     const u = await createSignedInUser(t);
     const res = await call(t, "GET", "/api/me", undefined, { cookie: u.cookie });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(Object.keys(body).sort()).toEqual(["profile", "roles", "verificationStatus"]);
+    expect(Object.keys(body).sort()).toEqual(["email", "profile", "roles", "verificationStatus"]);
+    expect(body.email).toBe(u.email);
     expect(body.verificationStatus).toBe("unverified");
     expect(body.roles).toEqual([]);
     expect(body.profile.matricNumber).toBe(u.body.matricNumber);
-    expect(JSON.stringify(body)).not.toContain(u.email);
+    // No internal ids or auth internals.
+    expect(Object.keys(body.profile).sort()).toEqual(["department", "faculty", "fullName", "gender", "level", "matricNumber", "residentialArea"]);
   });
 });
 

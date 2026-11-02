@@ -4,8 +4,12 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 /** Header the frontend's /api proxy puts the shared secret in. */
 export const PROXY_SECRET_HEADER = "x-mssn-proxy-secret";
 
-/** The only path served without the secret: Render's health check. */
-const OPEN_PATHS = new Set(["/health"]);
+/**
+ * Paths served without the secret: Render's health check, and Paystack's webhook, which calls
+ * Render directly and is believed only for its HMAC signature (routes/payments.ts).
+ */
+export const PAYSTACK_WEBHOOK_PATH = "/api/payments/paystack/webhook";
+const OPEN_PATHS = new Set(["/health", PAYSTACK_WEBHOOK_PATH]);
 
 declare module "fastify" {
   interface FastifyRequest {

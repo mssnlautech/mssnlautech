@@ -17,11 +17,18 @@ import type { Env } from "./env";
 import { toPublicError } from "./lib/errors";
 import { QuietHealthLogController } from "./lib/log-controller";
 import { createDoiClient } from "./newsletter/brevo";
+import { createPaystackClient } from "./payments/paystack";
 import { adminRoutes } from "./routes/admin";
 import { accountRoutes, publicAuthRoutes, type AuthRouteDeps } from "./routes/auth";
+import { cbtRoutes } from "./routes/cbt";
+import { cbtAdminRoutes } from "./routes/cbt-admin";
+import { eventRoutes } from "./routes/events";
+import { gpaRoutes } from "./routes/gpa";
 import { healthRoutes } from "./routes/health";
+import { hostelRoutes } from "./routes/hostel";
 import { meRoutes } from "./routes/me";
 import { newsletterRoutes } from "./routes/newsletter";
+import { paymentRoutes, paystackWebhookRoutes } from "./routes/payments";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -47,9 +54,11 @@ type Deps = {
   responseFloorMs?: number;
   /** Stands in for fetch in the newsletter's Brevo calls (tests only). */
   brevoFetch?: typeof fetch;
+  /** Stands in for fetch in Paystack calls (tests only). */
+  paystackFetch?: typeof fetch;
 };
 
-export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs, brevoFetch }: Deps) {
+export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs, brevoFetch, paystackFetch }: Deps) {
   const app = Fastify({
     loggerInstance: log,
     logController: new QuietHealthLogController(),
@@ -178,13 +187,26 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
     }),
   );
 
+  const portalDeps = { auditSecret: env.AUDIT_HMAC_SECRET, db, mailer: theMailer, background, appUrl: env.APP_URL };
+  const paystack = env.PAYSTACK_SECRET_KEY ? createPaystackClient({ secretKey: env.PAYSTACK_SECRET_KEY, fetchImpl: paystackFetch }) : null;
+
+  // Paystack's webhook: public, believed only for its signature. Its own scope, so its raw-body
+  // parser applies to nothing else.
+  await app.register(paystackWebhookRoutes({ ...portalDeps, paystack, secretKey: env.PAYSTACK_SECRET_KEY }));
+
   // Everything else is private by default: a new route registered inside this scope needs a
   // verified, signed-in member without anyone having to remember to ask for it.
   await app.register(async (scope) => {
     scope.addHook("preHandler", requireAuth);
-    await scope.register(meRoutes);
+    await scope.register(meRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
     await scope.register(accountRoutes(routeDeps));
     await scope.register(adminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
+    await scope.register(gpaRoutes({ db }));
+    await scope.register(hostelRoutes(portalDeps));
+    await scope.register(eventRoutes(portalDeps));
+    await scope.register(cbtRoutes({ db }));
+    await scope.register(cbtAdminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
+    await scope.register(paymentRoutes({ ...portalDeps, paystack }));
   });
 
   return app;

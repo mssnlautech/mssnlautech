@@ -104,6 +104,14 @@ const runtimeEnvSchema = z
     NEWSLETTER_CONFIRM_REDIRECT_URL: z.string("is required").min(1, "is required"),
     /** HMAC key for hashing client IPs in the audit log and rate-limit keys. At least 32 characters. */
     AUDIT_HMAC_SECRET: z.string().min(32, "must be at least 32 characters"),
+    /**
+     * Paystack secret key (sk_live_... or sk_test_...). Also verifies webhook signatures. Optional:
+     * without it the payment routes answer 503 and the rest of the API is unaffected.
+     */
+    PAYSTACK_SECRET_KEY: z.preprocess(
+      (v) => (v === "" ? undefined : v),
+      z.string().regex(/^sk_(live|test)_[A-Za-z0-9]{20,}$/, "must be a Paystack secret key (sk_live_... or sk_test_...)").optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     if (isNeon(env.DATABASE_URL) && !isPooler(env.DATABASE_URL)) {

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgEnum, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { check, index, pgEnum, pgTable, text, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { pk, randomCode, timestamps, tstz } from "./_shared";
 import { members } from "./members";
 
@@ -14,6 +14,13 @@ export const hostelRequests = pgTable(
     preferredArea: text("preferred_area").notNull(),
     roomType: text("room_type").notNull(),
     budgetLabel: text("budget_label").notNull(),
+    /**
+     * moveIn and contactPhone are required by the API (domain/hostel.ts). They are nullable only
+     * because requests from before migration 0004 have neither.
+     */
+    moveIn: text("move_in"),
+    /** WhatsApp number in +234 form; Welfare sends options there. Personal data. */
+    contactPhone: text("contact_phone"),
     notes: text("notes"),
     status: hostelRequestStatusEnum("status").notNull().default("submitted"),
     /** Filled by Welfare when matched. */
@@ -31,6 +38,10 @@ export const hostelRequests = pgTable(
     // Welfare's queue.
     index("hostel_requests_status_created_idx").on(t.status, t.createdAt),
     index("hostel_requests_matched_by_idx").on(t.matchedBy),
+    // One open request per member: a second one waits until Welfare matches or closes the first.
+    uniqueIndex("hostel_requests_one_open_key").on(t.memberId).where(sql`${t.status} in ('submitted', 'reviewing')`),
+    check("hostel_requests_contact_phone_format", sql`${t.contactPhone} is null or ${t.contactPhone} ~ '^\\+234[789][01][0-9]{8}$'`),
+    check("hostel_requests_move_in_length", sql`${t.moveIn} is null or char_length(${t.moveIn}) between 1 and 40`),
     check("hostel_requests_reference_upper", sql`${t.reference} = upper(${t.reference})`),
     check(
       "hostel_requests_text_length",

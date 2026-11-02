@@ -3,22 +3,13 @@ import { eq } from "drizzle-orm";
 import type { Database } from "../db";
 import { account, members, user } from "../db/schema";
 import type { RegisterInput } from "../domain/registration";
+import { uniqueViolation } from "../lib/db-errors";
 import type { Auth } from "./auth";
 import { accountExistsEmail, registrationIncompleteEmail } from "./emails";
 import { signInUrl } from "./links";
 import type { Background, Mailer } from "./mailer";
 
 export type RegisterOutcome = "created" | "email_taken" | "matric_taken";
-
-/** Postgres reports unique violations as code 23505 with the constraint name. Drizzle wraps the driver error in `cause`. */
-function uniqueViolation(err: unknown): string | null {
-  for (let e: unknown = err, depth = 0; e && depth < 4; depth++) {
-    const o = e as { code?: unknown; constraint?: unknown; cause?: unknown };
-    if (o.code === "23505") return typeof o.constraint === "string" ? o.constraint : "";
-    e = o.cause;
-  }
-  return null;
-}
 
 /**
  * Creates the auth user, its credential account and the member profile in ONE transaction, so
