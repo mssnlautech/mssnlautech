@@ -8,6 +8,7 @@ import { JsonLd, organization } from "@/components/site/json-ld";
 import { ProgramsGrid } from "@/components/site/programs-grid";
 import { PostGrid } from "@/components/site/post-grid";
 import { HeroSlider } from "@/components/site/hero-slider";
+import { EloquenceBook } from "@/components/site/eloquence-book";
 import { GoldenInkCta } from "@/components/site/golden-ink-cta";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { HostelCta } from "@/components/site/hostel-cta";
@@ -101,6 +102,10 @@ export default async function HomePage() {
             ))}
           </div>
         </Section>
+      </div>
+
+      <div className="mx-auto max-w-6xl px-4 pt-14 sm:pt-20">
+        <EloquenceBook />
       </div>
 
       {/* TODO(payments): bank transfer only until the payment gateway is live. */}

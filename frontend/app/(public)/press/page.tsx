@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { EloquenceCta } from "@/components/site/eloquence-cta";
 import { FilterChips } from "@/components/site/filter-chips";
 import { PageHero } from "@/components/site/page-hero";
 import { PostGrid } from "@/components/site/post-grid";
@@ -41,6 +42,7 @@ export default async function PressPage({ searchParams }: PageProps<"/press">) {
             No articles in this category yet.
           </p>
         )}
+        <EloquenceCta className="mt-16" />
       </div>
     </>
   );
