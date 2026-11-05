@@ -171,3 +171,28 @@
     transform: scaleX(1);
   }
 }
+
+/* Circle of Eloquence book animations (components/site/eloquence-art.tsx). */
+@keyframes book-leaf-turn {
+  0%,
+  15% {
+    transform: rotateY(0deg);
+  }
+  55%,
+  100% {
+    transform: rotateY(-180deg);
+  }
+}
+.book-leaf {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  animation: book-leaf-turn 4.8s ease-in-out infinite;
+}
+.book-leaf > * {
+  backface-visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-leaf {
+    animation: none;
+  }
+}

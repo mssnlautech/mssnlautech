@@ -88,7 +88,7 @@ export const directorates: Directorate[] = [
     description: [
       "The Editorial Board runs MSSN Press, covering campus news, weekly Khutbah summaries and analysis of world affairs, alongside the society's official publications.",
     ],
-    activities: ["Campus and LAUTECH news", "Friday Khutbah summaries", "World and current affairs", "Official publications"],
+    activities: ["Campus and LAUTECH news", "Friday Khutbah summaries", "World and current affairs", "Official publications", "Circle of Eloquence writing and speaking programme"],
     icon: "editorial",
   },
   {
