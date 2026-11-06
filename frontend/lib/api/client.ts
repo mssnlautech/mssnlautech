@@ -50,6 +50,21 @@ const MESSAGES: Record<string, string> = {
   newsletter_unavailable: "We couldn't sign you up just now. Please try again in a few minutes.",
   backend_unavailable: "This service isn't available right now. Please try again later.",
   network_error: "We couldn't reach the server. Check your connection and try again.",
+  // Portal
+  field_locked: "Your name and gender are confirmed. Contact the General Secretary to change them.",
+  already_paid: "You've already paid this session's dues.",
+  no_dues: "This session's dues haven't been set yet.",
+  payment_provider_error: "We couldn't reach the payment service. Please try again in a moment.",
+  payments_unavailable: "Online payment isn't available right now. Please try again later.",
+  test_not_open: "This test isn't open yet.",
+  test_closed: "This test has closed.",
+  attempt_used: "You've already taken this test.",
+  attempt_in_progress: "This test is already running in another tab.",
+  test_not_ready: "This test isn't ready yet. Please try again later.",
+  attempt_closed: "Time is up for this attempt.",
+  event_full: "Sorry, this event is full.",
+  registration_closed: "Registration for this event has closed.",
+  request_open: "You already have an open hostel request.",
 };
 
 /** The message to show for an error code. */

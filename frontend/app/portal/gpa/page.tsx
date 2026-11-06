@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { GpaPlanner } from "@/components/portal/gpa-planner";
 import { GpaEyeToggle } from "@/components/portal/gpa-privacy";
 import { PortalPageHeader } from "@/components/portal/page-header";
-import { getGpaSummary } from "@/lib/portal/data";
+import { getGpa } from "@/lib/portal/data";
 import { requireMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "GPA planner" };
 
 export default async function GpaPage() {
-  const member = await requireMember("/portal/gpa");
-  const gpa = await getGpaSummary(member);
+  await requireMember("/portal/gpa");
+  const gpa = await getGpa();
 
   return (
     <>
@@ -19,7 +19,13 @@ export default async function GpaPage() {
       >
         <GpaEyeToggle className="size-10 ring-1 ring-foreground/10" />
       </PortalPageHeader>
-      <GpaPlanner previousCgpa={gpa.cgpa} previousUnits={gpa.unitsCompleted} target={gpa.target} />
+      <GpaPlanner
+        previousCgpa={gpa.cgpa}
+        previousUnits={gpa.unitsCompleted}
+        target={gpa.target}
+        courses={gpa.planner?.courses ?? null}
+        savedAt={gpa.updatedAt}
+      />
     </>
   );
 }

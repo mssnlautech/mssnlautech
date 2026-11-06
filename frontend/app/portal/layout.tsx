@@ -8,7 +8,6 @@ import { Logo } from "@/components/site/logo";
 import { features } from "@/lib/features";
 import { SessionRefresh } from "@/components/portal/session-refresh";
 import { requireMember } from "@/lib/auth/session";
-import { IS_PREVIEW } from "@/lib/portal/data";
 
 export const metadata: Metadata = {
   title: { default: "Member portal", template: "%s · Member portal" },
@@ -56,14 +55,6 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
             <HugeiconsIcon icon={InformationCircleIcon} size={18} className="shrink-0" />
             <span>
               <strong className="font-semibold">Membership not confirmed yet.</strong> An executive will confirm your matric number. Until then, dues, tests and hostel requests stay locked.
-            </span>
-          </div>
-        )}
-        {IS_PREVIEW && (
-          <div role="note" className="flex items-center gap-2 border-b border-brand-lime/60 bg-brand-lime/30 px-4 py-2 text-sm text-brand-deep lg:px-8">
-            <HugeiconsIcon icon={InformationCircleIcon} size={18} className="shrink-0" />
-            <span>
-              <strong className="font-semibold">Preview.</strong> Dues, tests, tickets and GPA show sample data until those features launch.
             </span>
           </div>
         )}

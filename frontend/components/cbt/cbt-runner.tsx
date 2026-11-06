@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
@@ -12,18 +12,29 @@ import {
   LockIcon,
   PlayIcon,
 } from "@hugeicons/core-free-icons";
-import { startAttempt, submitAttempt } from "@/app/portal/cbt/actions";
 import { CbtResults } from "@/components/cbt/cbt-results";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { MAX_TAB_SWITCHES, type CbtResult, type CbtTestSummary, type ClientQuestion, type SubmitReason } from "@/lib/cbt/types";
+import { apiRequest } from "@/lib/api/client";
+import {
+  MAX_TAB_SWITCHES,
+  type CbtResult,
+  type CbtTestSummary,
+  type ClientQuestion,
+  type InProgressAttempt,
+  type SubmitReason,
+} from "@/lib/cbt/types";
 import { formatEventWhen } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
-type Attempt = { questions: ClientQuestion[]; startedAt: number; endsAt: number };
+/** `endsAt` is on this device's clock (see begin()). */
+type Attempt = { id: string; questions: ClientQuestion[]; endsAt: number };
+
+/** Save answers this long after the last change. */
+const SAVE_DELAY_MS = 1500;
 
 function formatClock(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -33,7 +44,12 @@ function formatClock(ms: number) {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-export function CbtRunner({ test }: { test: CbtTestSummary }) {
+/**
+ * Runs one attempt against the backend: POST .../attempts starts or resumes it (the server draws
+ * the questions and fixes the deadline), answers are saved as the member goes, and the server
+ * grades what it has stored.
+ */
+export function CbtRunner({ test, inProgress = false, alreadyTaken = false }: { test: CbtTestSummary; inProgress?: boolean; alreadyTaken?: boolean }) {
   const now = useNow();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -42,50 +58,54 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
   const [tabSwitches, setTabSwitches] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [result, setResult] = useState<CbtResult | null>(null);
+  const submitting = useRef(false);
 
   const running = attempt !== null && result === null;
-  const open = test.opensAt === null || (now !== null && new Date(test.opensAt) <= now);
+  const notYet = test.opensAt !== null && (now === null || new Date(test.opensAt) > now);
+  const closed = test.closesAt !== null && now !== null && new Date(test.closesAt) <= now;
 
-  function begin() {
+  async function begin() {
     setBusy(true);
     setError(null);
-    startTransition(async () => {
-      const res = await startAttempt(test.id);
-      if (res.ok) {
-        const startedAt = Date.now();
-        setAttempt({ questions: res.questions, startedAt, endsAt: startedAt + test.durationMinutes * 60_000 });
-        setAnswers({});
-        setFlagged(new Set());
-        setIndex(0);
-        setTabSwitches(0);
-      } else {
-        setError(res.message);
-      }
-      setBusy(false);
-    });
+    const path = `/api/cbt/tests/${encodeURIComponent(test.id)}/attempts` as const;
+    let res = await apiRequest<InProgressAttempt>(path, { method: "POST" });
+    // Two starts raced (another tab): asking again resumes the one that won.
+    if (!res.ok && res.error.code === "attempt_in_progress") res = await apiRequest<InProgressAttempt>(path, { method: "POST" });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error.message);
+      return;
+    }
+    const { attempt: a, questions, answers: saved } = res.data;
+    // The server's deadline. A new attempt counts its full length from now on this device's clock,
+    // so a phone whose clock is off doesn't lose (or gain) time; a resumed one can only go by expiresAt.
+    const serverLength = Date.parse(a.expiresAt) - Date.parse(a.startedAt);
+    const endsAt = res.status === 201 ? Date.now() + serverLength : Date.parse(a.expiresAt);
+    setAttempt({ id: a.id, questions, endsAt });
+    setAnswers(saved ?? {});
+    setFlagged(new Set());
+    setIndex(0);
+    setTabSwitches(a.tabSwitches);
+    setSaveFailed(false);
   }
 
-  function submit(reason: SubmitReason, switches = tabSwitches) {
-    if (!attempt || busy) return;
+  async function submit(reason: SubmitReason, switches = tabSwitches) {
+    if (!attempt || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setConfirmOpen(false);
     setError(null);
-    const elapsedSeconds = Math.round((Math.min(Date.now(), attempt.endsAt) - attempt.startedAt) / 1000);
-    startTransition(async () => {
-      const res = await submitAttempt({
-        testId: test.id,
-        questionIds: attempt.questions.map((q) => q.id),
-        answers,
-        tabSwitches: switches,
-        elapsedSeconds,
-        reason,
-      });
-      if (res.ok) setResult(res.result);
-      else setError(res.message);
-      setBusy(false);
+    const res = await apiRequest<{ result: CbtResult }>(`/api/cbt/attempts/${attempt.id}/submit`, {
+      method: "POST",
+      body: { answers, tabSwitches: switches, reason },
     });
+    submitting.current = false;
+    setBusy(false);
+    if (res.ok) setResult(res.data.result);
+    else setError(`${res.error.message} Your saved answers are kept; press Submit to try again.`);
   }
 
   function retake() {
@@ -94,12 +114,32 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
   }
 
   // Latest-value handlers for browser events (see React's useEffectEvent).
-  const onTimeUp = useEffectEvent(() => submit("time"));
+  const onTimeUp = useEffectEvent(() => void submit("time"));
   const onHidden = useEffectEvent(() => {
     const next = tabSwitches + 1;
     setTabSwitches(next);
-    if (next >= MAX_TAB_SWITCHES) submit("tabs", next);
+    if (next >= MAX_TAB_SWITCHES) void submit("tabs", next);
   });
+
+  // Save progress a moment after the last change, so a refresh or a dropped connection loses nothing.
+  useEffect(() => {
+    if (!running || !attempt) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const res = await apiRequest(`/api/cbt/attempts/${attempt.id}/answers`, {
+        method: "PUT",
+        body: { answers, tabSwitches },
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      if (!res.ok && res.error.code === "attempt_closed") onTimeUp();
+      else setSaveFailed(!res.ok);
+    }, SAVE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [running, attempt, answers, tabSwitches]);
 
   useEffect(() => {
     if (!running || !attempt) return;
@@ -118,7 +158,7 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     const onLinkClick = (e: MouseEvent) => {
       const link = (e.target as Element | null)?.closest("a[href]");
-      if (link && !window.confirm("Leave this test? Your answers will be lost.")) {
+      if (link && !window.confirm("Leave this test? Your answers are saved, but the timer keeps running.")) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -133,7 +173,7 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
     };
   }, [running]);
 
-  if (result) return <CbtResults test={test} result={result} onRetake={test.opensAt === null ? retake : undefined} />;
+  if (result) return <CbtResults test={test} result={result} onRetake={test.singleAttempt ? undefined : retake} />;
 
   if (!attempt) {
     return (
@@ -160,7 +200,9 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
         <h2 className="mt-8 font-semibold">Before you start</h2>
         <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
           <li>• The timer starts when you press Start and cannot be paused. Your test is submitted automatically when time runs out.</li>
+          <li>• Your answers are saved as you go. If your connection drops or the page reloads, come back here to carry on.</li>
           <li>• Questions and options appear in a random order.</li>
+          {test.singleAttempt && <li>• You can take this test only once.</li>}
           <li>
             • Stay on this page. Leaving the tab or app is recorded, and after {MAX_TAB_SWITCHES} times your test is submitted
             automatically.
@@ -175,16 +217,22 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
             <HugeiconsIcon icon={ArrowLeft01Icon} size={16} />
             All tests
           </Link>
-          {open ? (
-            <Button size="lg" onClick={begin} disabled={busy} className="h-11 px-6 text-base">
+          {inProgress ? (
+            <Button size="lg" onClick={() => void begin()} disabled={busy} className="h-11 px-6 text-base">
+              <HugeiconsIcon icon={PlayIcon} data-icon="inline-start" />
+              {busy ? "Loading…" : "Resume test"}
+            </Button>
+          ) : alreadyTaken ? (
+            <Locked>You&apos;ve taken this test. Your score is under Your results.</Locked>
+          ) : closed ? (
+            <Locked>This test has closed.</Locked>
+          ) : notYet ? (
+            <Locked>{test.opensAt && now ? `Opens ${formatEventWhen(test.opensAt)}` : "Checking…"}</Locked>
+          ) : (
+            <Button size="lg" onClick={() => void begin()} disabled={busy} className="h-11 px-6 text-base">
               <HugeiconsIcon icon={PlayIcon} data-icon="inline-start" />
               {busy ? "Loading…" : "Start test"}
             </Button>
-          ) : (
-            <p className="inline-flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm font-medium">
-              <HugeiconsIcon icon={LockIcon} size={18} />
-              {test.opensAt ? `Opens ${formatEventWhen(test.opensAt)}` : "Checking…"}
-            </p>
           )}
         </div>
       </div>
@@ -194,7 +242,8 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
   const question = attempt.questions[index];
   const total = attempt.questions.length;
   const answeredCount = attempt.questions.filter((q) => answers[q.id]?.trim()).length;
-  const remaining = now ? attempt.endsAt - now.getTime() : attempt.endsAt - attempt.startedAt;
+  // `now` is set from the first client render, long before any attempt exists.
+  const remaining = now ? attempt.endsAt - now.getTime() : 0;
   const timeTone = remaining <= 60_000 ? "critical" : remaining <= 5 * 60_000 ? "warning" : "normal";
   const setAnswer = (value: string) => setAnswers((a) => ({ ...a, [question.id]: value }));
   const toggleFlag = () =>
@@ -238,6 +287,12 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
         </p>
       )}
       {error && <p role="alert" className="mb-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+      {saveFailed && !error && (
+        <p role="status" className="mb-4 flex items-start gap-2 rounded-lg bg-amber-100 p-3 text-sm text-amber-900">
+          <HugeiconsIcon icon={Alert02Icon} size={18} className="mt-0.5 shrink-0" />
+          We couldn&apos;t save your latest answers. Keep going: they&apos;re sent again with your next change and when you submit.
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
         <section aria-labelledby="question-prompt" className="rounded-xl bg-card p-5 shadow-xs ring-1 ring-foreground/10 sm:p-6">
@@ -388,5 +443,14 @@ export function CbtRunner({ test }: { test: CbtTestSummary }) {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function Locked({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="inline-flex items-center gap-2 rounded-lg bg-muted px-4 py-3 text-sm font-medium">
+      <HugeiconsIcon icon={LockIcon} size={18} className="shrink-0" />
+      {children}
+    </p>
   );
 }

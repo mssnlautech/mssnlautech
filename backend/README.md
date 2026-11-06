@@ -1,6 +1,6 @@
 # backend
 
-Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, the newsletter signup (Brevo double opt-in), and the member portal's routes: profile, GPA, hostel requests, event tickets, CBT, and dues and Sadaqah through Paystack ([docs/portal-api.md](docs/portal-api.md)). The frontend portal still shows sample data until it is wired to them. It is meant to run as its own Render service. It isn't deployed yet; see Status in the [root README](../README.md#status).
+Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, the newsletter signup (Brevo double opt-in), and the member portal's routes: profile, GPA, hostel requests, event tickets, CBT, and dues and Sadaqah through Paystack ([docs/portal-api.md](docs/portal-api.md)). The frontend portal reads them (see [Frontend wiring](docs/portal-api.md#frontend-wiring)). It is meant to run as its own Render service. It isn't deployed yet; see Status in the [root README](../README.md#status).
 
 ## Layout
 

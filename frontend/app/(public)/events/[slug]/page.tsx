@@ -8,6 +8,13 @@ import { JsonLd, organization } from "@/components/site/json-ld";
 import { eventCategories, eventPages, getEvent } from "@/lib/content/events";
 import { formatEventWhen } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
+import { EventRegistration } from "@/components/events/event-registration";
+import { features } from "@/lib/features";
+
+/** Shown while online registration isn't available for an event. */
+const offlineRegistration = (
+  <p className="mt-2 text-sm text-white/80">Register through your directorate or Faculty GC.</p>
+);
 
 export function generateStaticParams() {
   return eventPages.map((e) => ({ slug: e.slug }));
@@ -72,9 +79,11 @@ export default async function EventPage({ params }: PageProps<"/events/[slug]">)
                 <HugeiconsIcon icon={Ticket01Icon} size={20} className="text-brand-lime" />
                 Registration required
               </p>
-              <p className="mt-2 text-sm text-white/80">
-                Online registration with QR tickets opens with member accounts. Until then, register through your directorate or Faculty GC.
-              </p>
+              {features.memberPortal ? (
+                <EventRegistration slug={event.slug} fallback={offlineRegistration} />
+              ) : (
+                offlineRegistration
+              )}
             </div>
           )}
         </aside>

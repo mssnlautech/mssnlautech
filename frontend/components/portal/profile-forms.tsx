@@ -1,49 +1,77 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { ChoiceField, FormNotice, PasswordField, SelectField, TextField } from "@/components/auth/form-fields";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api/client";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/config";
-import { failureState, formValues, invalidState, renameField, type FormState } from "@/lib/auth/form-state";
-import { changePasswordSchema } from "@/lib/auth/schemas";
+import { failureState, formValues, invalidState, renameField } from "@/lib/auth/form-state";
+import { changePasswordSchema, profileSchema } from "@/lib/auth/schemas";
 import { useFormSubmit } from "@/lib/auth/use-form-submit";
 import { faculties, genders, levels, residentialAreas } from "@/lib/content/academics";
-import type { Member } from "@/lib/portal/data";
+import type { Member } from "@/lib/auth/session";
 
 /**
- * The member's details. TODO(backend): there is no route to update a profile yet, so the fields are shown but locked. When one exists,
- * submit them with apiRequest like the password form below.
+ * The member's details: PATCH /api/me/profile. Once a member is verified, their name and gender
+ * are confirmed and only the General Secretary changes them, so those two are shown read-only.
  */
 export function ProfileForm({ member }: { member: Member }) {
-  const state: FormState = {
-    status: "unavailable",
-    message: "Editing your details online isn't available yet. To correct something, contact the General Secretary.",
-    values: {
-      fullName: member.fullName,
-      faculty: member.faculty,
-      department: member.department,
-      level: member.level,
-      gender: member.gender,
-      residentialArea: member.residentialArea,
-    },
+  const router = useRouter();
+  const verified = member.verificationStatus === "verified";
+  const initialValues = {
+    fullName: member.fullName,
+    faculty: member.faculty,
+    department: member.department,
+    level: member.level,
+    gender: member.gender,
+    residentialArea: member.residentialArea,
   };
+  const { state, pending, run } = useFormSubmit({ status: "idle", values: initialValues });
+
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    // Disabled (locked) fields aren't in the form data, so they are never sent.
+    const values = { ...initialValues, ...formValues(event.currentTarget) };
+    void run(async () => {
+      const schema = verified ? profileSchema.omit({ fullName: true, gender: true }) : profileSchema;
+      const parsed = schema.safeParse(values);
+      if (!parsed.success) return { ...invalidState(parsed.error), values };
+      const result = await apiRequest("/api/me/profile", { method: "PATCH", body: parsed.data });
+      if (!result.ok) return { ...failureState(result.error), values };
+      // The header and dashboard show the name and level too.
+      router.refresh();
+      return { status: "success", message: "Your details have been saved.", values };
+    });
+  }
 
   return (
-    <div className="space-y-5">
+    <form onSubmit={onSubmit} noValidate className="space-y-5">
       <FormNotice state={state} />
-      <fieldset disabled className="space-y-5 opacity-80">
-        <legend className="sr-only">Your details (read only)</legend>
-        <TextField name="fullName" label="Full name" state={state} autoComplete="name" />
-        <SelectField name="faculty" label="Faculty" state={state} options={faculties} />
-        <TextField name="department" label="Department" state={state} />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <SelectField name="level" label="Level" state={state} options={levels.map((l) => ({ value: l, label: `${l} Level` }))} />
-          <SelectField name="residentialArea" label="Where you live" state={state} options={residentialAreas} />
-        </div>
+      <fieldset disabled={verified} className="space-y-5 disabled:opacity-80">
+        <legend className="sr-only">Name and gender</legend>
+        <TextField
+          name="fullName"
+          label="Full name"
+          state={state}
+          autoComplete="name"
+          description={verified ? "Confirmed. Contact the General Secretary to change it." : undefined}
+        />
+      </fieldset>
+      <SelectField name="faculty" label="Faculty" state={state} options={faculties} />
+      <TextField name="department" label="Department" state={state} />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <SelectField name="level" label="Level" state={state} options={levels.map((l) => ({ value: l, label: `${l} Level` }))} />
+        <SelectField name="residentialArea" label="Where you live" state={state} options={residentialAreas} />
+      </div>
+      <fieldset disabled={verified} className="disabled:opacity-80">
+        <legend className="sr-only">Gender</legend>
         <ChoiceField name="gender" label="I am a" state={state} options={genders} />
       </fieldset>
-    </div>
+      <Button type="submit" size="lg" disabled={pending} className="h-11 px-6 text-base">
+        {pending ? "Saving…" : "Save details"}
+      </Button>
+    </form>
   );
 }
 

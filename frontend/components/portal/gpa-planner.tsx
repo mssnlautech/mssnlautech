@@ -1,23 +1,31 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Delete02Icon, RefreshIcon, ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
 import { GpaMeter } from "@/components/portal/gpa-meter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { apiRequest } from "@/lib/api/client";
 import { classification, formatGpa, grades, planSemester, type Grade, type PlannedCourse } from "@/lib/portal/gpa";
 import { setGpaHidden, useGpaHidden } from "@/lib/portal/use-gpa-hidden";
 import { cn } from "@/lib/utils";
 
+/** Where the planner used to live before it was saved to the account. Read once, to carry it over. */
 const STORAGE_KEY = "mssn:gpa-planner:v1";
+/** PUT /api/gpa takes at most this many courses. */
+const MAX_COURSES = 40;
+/** Save this long after the last change. */
+const SAVE_DELAY_MS = 1500;
 
 type PlannerState = { previousCgpa: string; previousUnits: string; target: string; courses: PlannedCourse[] };
+type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 // Not crypto.randomUUID(): it's unavailable on plain-http origins (e.g. testing on a phone over the LAN).
 const newCourse = (): PlannedCourse => ({ id: Math.random().toString(36).slice(2), code: "", units: 3, grade: "" });
 
-function load(defaults: PlannerState): PlannerState {
+/** The old on-device copy, if there is one. */
+function loadLocal(defaults: PlannerState): PlannerState {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) return { ...defaults, ...JSON.parse(saved) };
@@ -25,6 +33,25 @@ function load(defaults: PlannerState): PlannerState {
     // Storage unavailable (private mode, blocked): fall back to defaults.
   }
   return defaults;
+}
+
+const clamp = (v: string, max: number) => Math.min(max, Math.max(0, Number(v) || 0));
+
+/** The planner as PUT /api/gpa wants it. */
+function toRecord(s: PlannerState) {
+  return {
+    cgpa: Math.round(clamp(s.previousCgpa, 5) * 100) / 100,
+    target: Math.round(clamp(s.target, 5) * 100) / 100,
+    unitsCompleted: Math.round(clamp(s.previousUnits, 400)),
+    planner: {
+      courses: s.courses.slice(0, MAX_COURSES).map((c) => ({
+        id: c.id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || "c",
+        code: c.code.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 20),
+        units: Math.min(12, Math.max(0, c.units)),
+        grade: c.grade,
+      })),
+    },
+  };
 }
 
 // True only in the browser after hydration, so saved data never causes a mismatch.
@@ -35,13 +62,23 @@ const useIsClient = () =>
     () => false,
   );
 
-export function GpaPlanner(props: { previousCgpa: number; previousUnits: number; target: number }) {
+type PlannerProps = {
+  previousCgpa: number;
+  previousUnits: number;
+  target: number;
+  /** The saved planner, or null when the member hasn't saved one yet. */
+  courses: PlannedCourse[] | null;
+  /** When the record was last saved; null before the first save. */
+  savedAt: string | null;
+};
+
+export function GpaPlanner(props: PlannerProps) {
   const isClient = useIsClient();
   if (!isClient) return <div className="h-96 animate-pulse rounded-xl bg-card ring-1 ring-foreground/10" />;
   return <Planner {...props} />;
 }
 
-function Planner({ previousCgpa, previousUnits, target }: { previousCgpa: number; previousUnits: number; target: number }) {
+function Planner({ previousCgpa, previousUnits, target, courses, savedAt }: PlannerProps) {
   const hidden = useGpaHidden();
   const defaults: PlannerState = {
     previousCgpa: String(previousCgpa),
@@ -49,17 +86,40 @@ function Planner({ previousCgpa, previousUnits, target }: { previousCgpa: number
     target: formatGpa(target),
     courses: [newCourse(), newCourse(), newCourse()],
   };
-  const [state, setState] = useState<PlannerState>(() => load(defaults));
+  // The account's copy wins; before the first save, carry over what this device had.
+  const [state, setState] = useState<PlannerState>(() =>
+    savedAt ? { ...defaults, courses: courses?.length ? courses : defaults.courses } : loadLocal(defaults),
+  );
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const firstRender = useRef(true);
 
+  // Save a moment after the last change. Typing stays instant; only the last state is sent.
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore: the planner still works without saving.
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
     }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSaveStatus("saving");
+      const res = await apiRequest("/api/gpa", { method: "PUT", body: toRecord(state), signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setSaveStatus(res.ok ? "saved" : "error");
+      if (res.ok) {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // Nothing to clean up.
+        }
+      }
+    }, SAVE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [state]);
 
-  const num = (v: string, max: number) => Math.min(max, Math.max(0, Number(v) || 0));
+  const num = clamp;
   const plan = planSemester({
     previousCgpa: num(state.previousCgpa, 5),
     previousUnits: num(state.previousUnits, 400),
@@ -145,7 +205,8 @@ function Planner({ previousCgpa, previousUnits, target }: { previousCgpa: number
                     aria-label={`Course ${i + 1} code`}
                     placeholder="e.g. CSE201"
                     value={c.code}
-                    onChange={(e) => updateCourse(c.id, { code: e.target.value.toUpperCase() })}
+                    onChange={(e) => updateCourse(c.id, { code: e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, "") })}
+                    maxLength={20}
                     className="h-10 bg-card px-2 text-base md:text-base"
                   />
                   <select
@@ -189,6 +250,7 @@ function Planner({ previousCgpa, previousUnits, target }: { previousCgpa: number
               variant="outline"
               size="lg"
               onClick={() => setState((s) => ({ ...s, courses: [...s.courses, newCourse()] }))}
+              disabled={state.courses.length >= MAX_COURSES}
               className="mt-4 h-10 px-4"
             >
               <HugeiconsIcon icon={Add01Icon} data-icon="inline-start" />
@@ -242,7 +304,15 @@ function Planner({ previousCgpa, previousUnits, target }: { previousCgpa: number
             )}
           </section>
           {targetMessage && <p className="rounded-xl bg-brand-deep p-5 text-sm leading-relaxed text-white">{targetMessage}</p>}
-          <p className="px-1 text-xs text-muted-foreground">Saved on this device only.</p>
+          <p role="status" className={cn("px-1 text-xs", saveStatus === "error" ? "text-destructive" : "text-muted-foreground")}>
+            {saveStatus === "saving"
+              ? "Saving…"
+              : saveStatus === "error"
+                ? "Couldn't save your changes. They'll be saved with your next change."
+                : saveStatus === "saved" || savedAt
+                  ? "Saved to your account."
+                  : "Changes save to your account automatically."}
+          </p>
         </aside>
       </div>
     </div>

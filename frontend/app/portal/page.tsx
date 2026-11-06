@@ -19,7 +19,7 @@ import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Badge } from "@/components/ui/badge";
 import { getPosts, pressCategories } from "@/lib/content/press";
 import { dateTile, formatDate, formatEventWhen } from "@/lib/format";
-import { getDashboard, getHostelRequest, type Ticket, type UpcomingTest } from "@/lib/portal/data";
+import { LOCKED, getDashboard, type Dues, type Locked, type Ticket, type UpcomingTest } from "@/lib/portal/data";
 import { requireMember } from "@/lib/auth/session";
 import { formatGpa } from "@/lib/portal/gpa";
 import { comingSoonNav } from "@/lib/portal/nav";
@@ -31,8 +31,7 @@ const shortDay = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "nume
 
 export default async function DashboardPage() {
   const member = await requireMember("/portal");
-  const { dues, tests, tickets, gpa } = await getDashboard(member);
-  const hostel = await getHostelRequest(member);
+  const { dues, tests, tickets, gpa, hostel } = await getDashboard();
   const news = (await getPosts()).slice(0, 2);
   const nextTest = tests[0];
   const nextTicket = tickets[0];
@@ -47,17 +46,7 @@ export default async function DashboardPage() {
       </div>
 
       <section aria-label="Overview" className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatTile
-          label={`Dues ${dues.session}`}
-          icon={Wallet01Icon}
-          status={
-            dues.status === "paid"
-              ? { tone: "good", icon: CheckmarkCircle02Icon, label: "Paid" }
-              : { tone: "warning", icon: Alert02Icon, label: "Unpaid" }
-          }
-          detail={dues.status === "paid" ? `Paid ${dues.paidAt ? formatDate(dues.paidAt) : ""}` : `${naira.format(dues.amount)} due`}
-          action={dues.status === "unpaid" ? { href: "/portal/dues", label: "Pay dues" } : undefined}
-        />
+        <DuesTile dues={dues} />
         <StatTile
           label="Upcoming tests"
           icon={TaskDone01Icon}
@@ -169,6 +158,31 @@ export default async function DashboardPage() {
         </div>
       </div>
     </>
+  );
+}
+
+function DuesTile({ dues }: { dues: Dues | Locked }) {
+  if (dues === LOCKED) return <StatTile label="Dues" icon={Wallet01Icon} value="–" detail="Opens once your membership is confirmed" />;
+  const current = dues.current;
+  if (!current) return <StatTile label="Dues" icon={Wallet01Icon} value="–" detail="Not set for this session yet" />;
+  if (current.status === "unpaid") {
+    return (
+      <StatTile
+        label={`Dues ${current.session}`}
+        icon={Wallet01Icon}
+        status={{ tone: "warning", icon: Alert02Icon, label: "Unpaid" }}
+        detail={`${naira.format(current.amount)} due`}
+        action={{ href: "/portal/dues", label: "Pay dues" }}
+      />
+    );
+  }
+  return (
+    <StatTile
+      label={`Dues ${current.session}`}
+      icon={Wallet01Icon}
+      status={{ tone: "good", icon: CheckmarkCircle02Icon, label: current.status === "waived" ? "Waived" : "Paid" }}
+      detail={current.status === "waived" ? "No payment needed" : `Paid ${current.paidAt ? formatDate(current.paidAt) : ""}`}
+    />
   );
 }
 
