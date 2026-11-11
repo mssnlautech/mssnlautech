@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createMDX from "@next/mdx";
+import { circleOfEloquence } from "./lib/content/eloquence";
 
 // MSSN Press posts that were removed. Their old addresses (and share images) go to the press
 // list for good, so old links and search results don't end in a 404.
@@ -15,6 +16,9 @@ const nextConfig: NextConfig = {
     return [
       { source: `/press/:slug(${slugs})`, destination: "/press", permanent: true },
       { source: `/press/:slug(${slugs})/:rest*`, destination: "/press", permanent: true },
+      // Short links to the Editorial Board's programme, which is hosted elsewhere. Temporary
+      // (307) so browsers don't cache them if the programme moves to another address.
+      ...circleOfEloquence.paths.map((source) => ({ source, destination: circleOfEloquence.url, permanent: false })),
     ];
   },
 };

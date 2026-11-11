@@ -8,7 +8,7 @@ The member portal's routes: GPA, profile, hostel, events and tickets, CBT, dues 
 - Every route here needs a signed-in member with a confirmed email (`401 unauthorized` otherwise). Routes marked **verified** also need an admin to have confirmed the matric number (`403 member_not_verified` otherwise). The page should say "your membership is awaiting confirmation", not "access denied".
 - Money is always integer **kobo** (`amountKobo`). Divide by 100 for naira. Times are ISO 8601 strings in UTC; show them in WAT.
 
-Contents: [Profile](#profile) · [GPA](#gpa) · [Hostel](#hostel) · [Events and tickets](#events-and-tickets) · [CBT](#cbt) · [Dues and payments](#dues-and-payments) · [Staff routes](#staff-routes) · [Replacing the sample data](#replacing-the-sample-data)
+Contents: [Profile](#profile) · [GPA](#gpa) · [Hostel](#hostel) · [Events and tickets](#events-and-tickets) · [CBT](#cbt) · [Dues and payments](#dues-and-payments) · [Staff routes](#staff-routes) · [Frontend wiring](#frontend-wiring)
 
 ## Profile
 
@@ -224,9 +224,9 @@ Each section's roles live in one constant in the route file, so widening access 
 | --- | --- | --- |
 | `GET /api/admin/hostel/requests?status=open\|submitted\|reviewing\|matched\|closed&limit&offset` | welfare, super admin | Open requests oldest first (others newest first), with `whatsapp` and the member's name, matric, gender and level |
 | `PATCH /api/admin/hostel/requests/:reference` | welfare, super admin | `{ status: "reviewing" }`, `{ status: "matched", match: { hostelName, area, contact } }` or `{ status: "closed" }`. A match emails the member. `closed` is final (`409 invalid_transition`). Audited |
-| `PUT /api/admin/events/:slug` | super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. Audited |
-| `GET /api/admin/events/:slug/tickets` | super admin | Attendee list |
-| `POST /api/admin/tickets/:code/check-in` | super admin (`CHECKIN_ROLES`) | Marks a ticket used and answers who holds it. `409 already_checked_in` / `ticket_cancelled`. Audited |
+| `PUT /api/admin/events/:slug` | PRO, super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. Audited |
+| `GET /api/admin/events/:slug/tickets` | PRO, super admin | Attendee list |
+| `POST /api/admin/tickets/:code/check-in` | PRO, super admin (`CHECKIN_ROLES`) | Marks a ticket used and answers who holds it. `409 already_checked_in` / `ticket_cancelled`. Audited |
 | `GET /api/admin/cbt/tests` | director of studies, madrasah coordinator, super admin | Tests of the kinds the caller manages, with `bankSize` and `attempts` |
 | `POST /api/admin/cbt/tests` | as above, per kind | `{ slug, kind, title, courseCode?, description, opensAt?, closesAt?, durationMinutes, questionCount, singleAttempt? }`. Created unpublished |
 | `PATCH /api/admin/cbt/tests/:id` | as above | Any of those fields (not `slug`/`kind`), plus `isPublished`. `409 bank_too_small` if publishing without enough questions |
@@ -235,20 +235,31 @@ Each section's roles live in one constant in the route file, so widening access 
 | `PUT` / `DELETE /api/admin/cbt/questions/:questionId` | as above | Edit (graded attempts keep their marks), or delete one nobody has answered (`409 question_in_use`) |
 | `GET /api/admin/cbt/tests/:id/attempts` | as above | Results, best first |
 | `POST /api/admin/dues/sessions` | super admin | `{ session: "2026/2027", amountNaira }`. The latest session is the current one. Unpaid dues already raised follow a corrected amount. Audited |
-| `GET /api/admin/payments?status&kind&limit&offset` | super admin | The ledger with payer names, plus `count` and `totalKobo` for the filter |
+| `GET /api/admin/payments?status&kind&limit&offset` | financial secretary (read-only), super admin | The ledger with payer names, plus `count` and `totalKobo` for the filter |
 
 A director of studies manages `tutorial` tests and the madrasah coordinator manages `madrasah` tests. A test of the other kind answers `404`, not `403`.
 
-## Replacing the sample data
+## Frontend wiring
 
-`frontend/lib/portal/data.ts` still returns SAMPLE data, with `IS_PREVIEW = true`. Per function:
+The portal reads these routes; there is no sample data left. Server components read through `frontend/lib/backend.ts` (`backendGet`) and `frontend/lib/portal/data.ts`, which turns `member_not_verified` into `LOCKED` so pages can say "awaiting confirmation". Browser calls use `apiRequest` from `frontend/lib/api/client.ts`:
 
-| Function | Route |
+| Where | Routes |
 | --- | --- |
-| `getDues` | `GET /api/dues`; naira = `amountKobo / 100` |
-| `getTickets`, `getTicket` | `GET /api/tickets`, `GET /api/tickets/:code` |
-| `getGpaSummary` | `GET /api/gpa`. When it's `null`, keep a neutral default (CGPA 0, target 4, 0 units) |
-| `getHostelRequest` | `GET /api/hostel/requests`, first entry or `null` |
-| `getDashboard` | the above, plus `GET /api/cbt/tests` for upcoming tests |
+| `components/portal/payments.tsx` | dues and Sadaqah checkout, and the `?reference=` return (polls `GET /api/payments/:reference`) |
+| `components/cbt/cbt-runner.tsx` | start/resume, debounced answer saves, submit |
+| `components/portal/gpa-planner.tsx` | `PUT /api/gpa`, debounced |
+| `components/portal/profile-forms.tsx` | `PATCH /api/me/profile` |
+| `components/events/event-registration.tsx` | `GET /api/events/:slug`, `POST .../registration` on event pages |
 
-Then `app/portal/cbt/[testId]/actions.ts` and `lib/cbt/bank.ts` give way to the CBT routes, and the profile form (`components/portal/profile-forms.tsx`) can unlock its fields and submit to `PATCH /api/me/profile`.
+The hostel page is still a written brief with dummy data; only the dashboard's hostel card reads `GET /api/hostel/requests`.
+
+### Running it locally
+
+A Neon dev branch (never production) is enough: put its owner connection strings in `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in `backend/.env.local`, run `npm run db:migrate` and `npm run dev`, and set `BACKEND_URL=http://localhost:10000` in `frontend/.env.local`. Cloudflare's Turnstile test keys work in development (secret `1x0000000000000000000000000000000AA`, site key `1x00000000000000000000AA`). Without a Brevo key no confirmation email arrives, so after registering confirm the account by hand on the dev branch:
+
+```sql
+update "user" set email_verified = true where email = 'you@example.com';
+update members set verification_status = 'verified' where user_id = (select id from "user" where email = 'you@example.com');
+```
+
+Without `BACKEND_URL` (or with the backend down) every portal page shows the error page, not the sign-in page: "unavailable" is deliberately not treated as "signed out".

@@ -21,8 +21,8 @@ export default async function ProfilePage() {
           </h2>
 
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-            {/* TODO(backend): GET /api/me returns no email address, so it can't be shown here yet. */}
             {[
+              ["Email", member.email],
               ["Matric number", member.matricNumber],
               ["Membership", member.verificationStatus === "verified" ? "Confirmed" : "Awaiting confirmation"],
             ].map(([label, value]) => (
@@ -35,7 +35,7 @@ export default async function ProfilePage() {
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-xs text-muted-foreground">To change your matric number, contact the General Secretary.</p>
+          <p className="mt-2 text-xs text-muted-foreground">To change your email or matric number, contact the General Secretary.</p>
 
           <div className="mt-6">
             <ProfileForm member={member} />

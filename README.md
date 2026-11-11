@@ -207,7 +207,7 @@ Not done yet. Nothing below is described as working anywhere else in this file.
 | Database roles | Reported as applied to the production Neon database. This can't be checked from the repo; run `db-roles-verify.sql` to confirm. |
 | `TRUST_PROXY` hop count | A starting value (4) is suggested in the checklist. It needs confirming with the forged-header test after the first deploy. |
 | Member portal | Built, but switched off in production builds (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`). Sign-up confirmation and reset links point at portal pages, so it must be on before anyone can register. |
-| Portal features | The backend has routes for dues and payments (Paystack), CBT, event tickets, GPA and hostel requests ([backend/docs/portal-api.md](backend/docs/portal-api.md)). The portal pages still show sample data until they are wired to them. |
+| Portal features | The backend has routes for dues and payments (Paystack), CBT, event tickets, GPA and hostel requests ([backend/docs/portal-api.md](backend/docs/portal-api.md)). The portal pages are wired to them, except the hostel page, which is still a brief. Not yet tested end to end against a running backend; the portal stays hidden in production (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`). |
 | Profile | There is no endpoint to update a member's profile, and `GET /api/me` doesn't return the email address. |
 | Brevo | Checking the daily sending limit against launch traffic is an open item in the production checklist. |
 | Content | Rental terms and photos are placeholders (placeholder terms are hidden on the page). Several content files are marked SAMPLE for the exec team to confirm. |

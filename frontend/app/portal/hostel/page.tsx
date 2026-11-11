@@ -55,6 +55,8 @@ const sampleRequests: HostelRequest[] = [
     preferredArea: "Under G",
     roomType: "Self-contain",
     budgetLabel: "₦100,000 – ₦200,000",
+    moveIn: "asap",
+    notes: "Near Engineering",
     status: "reviewing",
   },
   {
@@ -63,6 +65,8 @@ const sampleRequests: HostelRequest[] = [
     preferredArea: "Adenike",
     roomType: "Single room",
     budgetLabel: "Under ₦100,000",
+    moveIn: "asap",
+    notes: null,
     status: "matched",
     match: { hostelName: "Al-Barakah Lodge", area: "Adenike", contact: "Mr Adewale, 0803 000 0000" },
   },

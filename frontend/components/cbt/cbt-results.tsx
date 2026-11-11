@@ -4,6 +4,7 @@ import { Alert02Icon, ArrowLeft01Icon, CancelCircleIcon, CheckmarkCircle02Icon, 
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Button } from "@/components/ui/button";
 import type { CbtResult, CbtTestSummary } from "@/lib/cbt/types";
+import { formatEventWhen } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Topics scored below this share are flagged for revision. */
@@ -91,7 +92,12 @@ export function CbtResults({ test, result, onRetake }: { test: CbtTestSummary; r
         <h2 id="review-heading" className="font-heading text-lg font-semibold text-primary">
           Answers and explanations
         </h2>
-        <ol className="mt-5 divide-y divide-border">
+        {result.reviewAvailableAt && (
+          <p className="mt-3 rounded-lg bg-muted p-4 text-sm text-muted-foreground">
+            So nobody can pass them on, answers and explanations appear here once the test closes, {formatEventWhen(result.reviewAvailableAt)}.
+          </p>
+        )}
+        <ol className="mt-5 divide-y divide-border empty:hidden">
           {result.review.map((r, i) => (
             <li key={r.id} className="py-5 first:pt-0 last:pb-0">
               <p

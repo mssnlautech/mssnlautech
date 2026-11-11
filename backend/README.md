@@ -1,6 +1,6 @@
 # backend
 
-Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, the newsletter signup (Brevo double opt-in), and the member portal's routes: profile, GPA, hostel requests, event tickets, CBT, and dues and Sadaqah through Paystack ([docs/portal-api.md](docs/portal-api.md)). The frontend portal still shows sample data until it is wired to them. It is meant to run as its own Render service. It isn't deployed yet; see Status in the [root README](../README.md#status).
+Standalone API for MSSN LAUTECH: Fastify, Drizzle ORM, Postgres on Neon, Better Auth for accounts. It has the security baseline, `GET /health` and `GET /ready`, email-and-password authentication with roles, the newsletter signup (Brevo double opt-in), and the member portal's routes: profile, GPA, hostel requests, event tickets, CBT, and dues and Sadaqah through Paystack ([docs/portal-api.md](docs/portal-api.md)). The frontend portal reads them (see [Frontend wiring](docs/portal-api.md#frontend-wiring)). It is meant to run as its own Render service. It isn't deployed yet; see Status in the [root README](../README.md#status).
 
 ## Layout
 
@@ -61,9 +61,10 @@ drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 | `POST /api/payments/sadaqah/checkout`, `GET /api/payments`, `GET /api/payments/:reference` | signed in | Give Sadaqah; payment history; check a payment on return from Paystack. |
 | `POST /api/payments/paystack/webhook` | Paystack only (signature) | Records how a payment ended. No proxy secret. |
 | `/api/admin/hostel/...` | welfare, super admin | The hostel queue; review, match, close. |
-| `/api/admin/events/...`, `/api/admin/tickets/:code/check-in` | super admin | Ticketing details, attendee lists, door check-in. |
+| `/api/admin/events/...`, `/api/admin/tickets/:code/check-in` | PRO, super admin | Ticketing details, attendee lists, door check-in. |
 | `/api/admin/cbt/...` | director of studies (tutorial), madrasah coordinator (madrasah), super admin | Tests, question banks with answer keys, results. |
-| `/api/admin/dues/sessions`, `/api/admin/payments` | super admin | Set a session's dues; the payment ledger. |
+| `/api/admin/dues/sessions` | super admin | Set a session's dues. |
+| `/api/admin/payments` | financial secretary (read-only), super admin | The payment ledger. |
 
 Every route except `/health` and the Paystack webhook needs the proxy secret once `BACKEND_PROXY_SECRET` is set. "Signed in" means a confirmed, signed-in member. The full contracts are in [docs/auth-api.md](docs/auth-api.md), [docs/newsletter-api.md](docs/newsletter-api.md) and [docs/portal-api.md](docs/portal-api.md).
 
@@ -181,7 +182,7 @@ Conventions: uuid keys from `gen_random_uuid()` (core Postgres, no extension); `
 
 - **members** is a profile keyed to the auth user by `user_id` (text, unique), not by reusing the auth id as the primary key. This keeps our uuids independent of whatever id format the auth library uses. The portal loads the member by `user_id` anyway, so it costs no extra query. A foreign key to the auth `user` table (`ON DELETE CASCADE`) was added with the auth tables, so a profile can never outlive or precede its account. No email and no password hash live here. `verification_status` (`unverified` by default, `verified`) records whether an admin has confirmed the matric number. `matric_number` is unique with a check for 10 digits starting `20`. Faculty, department and residential area are plain text (those lists are unconfirmed and enums are painful to change); level and gender are enums.
 - **Case-insensitive uniqueness**: instead of `lower()` expression indexes, identity-like text (emails, codes, slugs, references) is stored in one canonical case enforced by a `CHECK`, with a plain unique index. Lookups then use a normal index. The app must normalise before insert and lookup (lower-case emails and slugs, upper-case codes).
-- **roles / member_roles**: roles are rows (seeded by migration `0001`), a member has none by default. Role grants are plain rows; only a super admin should be allowed to write them (enforce in the API).
+- **roles / member_roles**: roles are rows (seeded by migrations `0001` and `0005`, one per admin-dashboard office), a member has none by default. Role grants are plain rows; only a super admin should be allowed to write them (enforce in the API).
 - **dues / payments / payment_events**: `payments.member_id` is `SET NULL` on member deletion so the ledger survives account erasure. `UNIQUE(provider, provider_reference)` makes charge creation idempotent; `payment_events` has `UNIQUE(provider, event_id)` so replayed webhooks are ignored (insert first, process only if the insert succeeded). A succeeded payment must have `paid_at` and a receipt reference (check constraint). Kobo is `integer`: max about ₦21 million per row.
 - **events / tickets**: `tickets.event_slug` references `events.slug` (as requested), with `ON UPDATE CASCADE` and `ON DELETE RESTRICT`. Ticket codes default in the database to `T-` plus 16 hex characters from `gen_random_uuid()` (about 60 random bits), so a code is never sequential even if the app forgets to set one. One ticket per member per event.
 - **gpa_records**: one per member. CGPA and target are `numeric(3,2)` (returned as strings by `pg`). The planner draft is `jsonb`, size-capped to 20 KB because the client supplies it.

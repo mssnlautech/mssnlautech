@@ -69,6 +69,15 @@ describe("dues", () => {
     await call(t, "POST", "/api/admin/dues/sessions", { session: "2026/2027", amountNaira: 2000 }, { cookie: admin.cookie });
   });
 
+  it("lets the Financial Secretary read the ledger but not set dues", async () => {
+    const fs = await createSignedInUser(t);
+    await giveRole(t.db, fs.body.matricNumber as string, "financial_secretary");
+    const plain = await createSignedInUser(t);
+    expect((await call(t, "GET", "/api/admin/payments", undefined, { cookie: fs.cookie })).statusCode).toBe(200);
+    expect((await call(t, "GET", "/api/admin/payments", undefined, { cookie: plain.cookie })).statusCode).toBe(403);
+    expect((await call(t, "POST", "/api/admin/dues/sessions", { session: "2026/2027", amountNaira: 1 }, { cookie: fs.cookie })).statusCode).toBe(403);
+  });
+
   it("pays dues through checkout and the signed webhook, once, with one receipt", async () => {
     const m = await createVerifiedMember(t);
     const checkout = await call(t, "POST", "/api/dues/checkout", undefined, { cookie: m.cookie });

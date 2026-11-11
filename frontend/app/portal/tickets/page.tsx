@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Events & tickets" };
 
 export default async function TicketsPage() {
-  const member = await requireMember("/portal/tickets");
-  const tickets = await getTickets(member);
+  await requireMember("/portal/tickets");
+  const tickets = await getTickets();
 
   return (
     <>
@@ -45,7 +45,10 @@ export default async function TicketsPage() {
                     {t.venue}
                   </span>
                   <span className="mt-2 flex items-center justify-between">
-                    <span className="font-mono text-xs text-muted-foreground">{t.code}</span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {t.code}
+                      {t.status === "checked_in" && <span className="ml-2 font-sans font-medium text-brand-green">Checked in</span>}
+                    </span>
                     <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
                       Show ticket
                       <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
@@ -64,8 +67,7 @@ export default async function TicketsPage() {
 
       <p className="mt-8 rounded-xl bg-card p-5 text-sm text-muted-foreground ring-1 ring-foreground/10">
         <strong className="font-semibold text-foreground">How registration works:</strong> open an event that needs
-        registration and tap Register. Your QR ticket appears here straight away and is also emailed to you. Online
-        registration opens when member accounts go live.
+        registration and tap Register. Your QR ticket appears here straight away and is also emailed to you.
       </p>
     </>
   );

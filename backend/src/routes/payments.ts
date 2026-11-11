@@ -14,8 +14,11 @@ import { formatDay, formatKobo } from "../lib/format";
 import { PaymentProviderError, paystackSignatureValid, toOutcome, transactionData, type PaystackClient } from "../payments/paystack";
 import { applyOutcome, newPaymentReference } from "../payments/settle";
 
-/** Who sets dues and sees the ledger. Kept to super admins until a treasurer role exists. */
+/** Who sets the dues amount for a session (System config on the dashboard). */
 export const PAYMENT_ADMIN_ROLES = ["super_admin"] as const;
+
+/** Who may read the payments ledger. The Financial Secretary's access is read-only. */
+export const LEDGER_ROLES = ["financial_secretary", "super_admin"] as const;
 
 export const SADAQAH_MIN_NAIRA = 100;
 export const SADAQAH_MAX_NAIRA = 1_000_000;
@@ -284,7 +287,7 @@ export function paymentRoutes(deps: Deps): FastifyPluginAsync {
     });
 
     // The ledger, newest first, with who paid.
-    app.get("/api/admin/payments", { preHandler: requireRole(...PAYMENT_ADMIN_ROLES) }, async (request) => {
+    app.get("/api/admin/payments", { preHandler: requireRole(...LEDGER_ROLES) }, async (request) => {
       const q = parseInput(ledgerQuery, request.query);
       const filters: SQL[] = [];
       if (q.status) filters.push(eq(payments.status, q.status));
