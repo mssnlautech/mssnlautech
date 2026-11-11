@@ -8,7 +8,7 @@ export const roles = pgTable(
   "roles",
   {
     id: pk(),
-    /** director_of_studies | madrasah_coordinator | welfare | super_admin */
+    /** super_admin | pro | general_secretary | financial_secretary | director_of_studies | madrasah_coordinator | welfare (routes/admin.ts ROLE_KEYS) */
     key: text("key").notNull(),
     name: text("name").notNull(),
     description: text("description"),

@@ -1,13 +1,25 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, like, max, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { AuditAction, writeAudit } from "../auth/audit";
 import { requireRole } from "../auth/guards";
 import type { Database } from "../db";
-import { memberRoles, members, roles } from "../db/schema";
+import { memberRoles, members, roles, session, user } from "../db/schema";
 import { AppError, parseInput } from "../lib/errors";
 
-export const ROLE_KEYS = ["director_of_studies", "madrasah_coordinator", "welfare", "super_admin"] as const;
+/**
+ * Every admin role, one per office on the admin dashboard (PRD §5.1). Rows come from the
+ * 0001 and 0005 migrations; the admin dashboard's lib/admin/roles.ts uses the same keys.
+ */
+export const ROLE_KEYS = [
+  "super_admin",
+  "pro",
+  "general_secretary",
+  "financial_secretary",
+  "director_of_studies",
+  "madrasah_coordinator",
+  "welfare",
+] as const;
 
 /**
  * Who may change a member's verification status. Kept to super admins until the exact
@@ -20,7 +32,57 @@ const roleParams = z.object({ matric: matricParam, role: z.enum(ROLE_KEYS) });
 const verificationParams = z.object({ matric: matricParam });
 const verificationBody = z.object({ status: z.enum(["unverified", "verified"]) });
 
+const memberListQuery = z.object({
+  status: z.enum(["unverified", "verified", "all"]).default("unverified"),
+  /** Digits: a matric number prefix. Anything else: part of the name. */
+  q: z.string().trim().max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
+
 const notFound = () => new AppError(404, "not_found", "Not found.");
+
+/** LIKE wildcards in what an admin typed are matched literally. */
+const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** What an admin sees of a member. */
+const memberColumns = {
+  id: members.id,
+  matricNumber: members.matricNumber,
+  fullName: members.fullName,
+  email: user.email,
+  faculty: members.faculty,
+  department: members.department,
+  level: members.level,
+  gender: members.gender,
+  verificationStatus: members.verificationStatus,
+  registeredAt: members.createdAt,
+};
+
+type MemberRow = Pick<typeof members.$inferSelect, "id" | "matricNumber" | "fullName" | "faculty" | "department" | "level" | "gender" | "verificationStatus"> & {
+  email: string;
+  registeredAt: Date;
+};
+
+/** Each member's role keys, in one query for the whole page. */
+async function rolesFor(db: Pick<Database, "select">, memberIds: string[]) {
+  const byMember = new Map<string, { key: string; since: Date }[]>();
+  if (memberIds.length === 0) return byMember;
+  const rows = await db
+    .select({ memberId: memberRoles.memberId, key: roles.key, since: memberRoles.createdAt })
+    .from(memberRoles)
+    .innerJoin(roles, eq(roles.id, memberRoles.roleId))
+    .where(inArray(memberRoles.memberId, memberIds))
+    .orderBy(asc(memberRoles.createdAt));
+  for (const r of rows) byMember.set(r.memberId, [...(byMember.get(r.memberId) ?? []), { key: r.key, since: r.since }]);
+  return byMember;
+}
+
+const toAdminView = ({ id: _id, registeredAt, ...m }: MemberRow, held: { key: string }[] = []) => ({
+  ...m,
+  registeredAt: registeredAt.toISOString(),
+  roles: held.map((r) => r.key),
+});
 
 async function memberByMatric(db: Pick<Database, "select">, matric: string) {
   const [row] = await db
@@ -34,6 +96,77 @@ export function adminRoutes(opts: { auditSecret: string; db: Database }): Fastif
   const { auditSecret, db } = opts;
 
   return async (app) => {
+    // Members for the verification queue: unverified oldest first (nobody waits longest by
+    // accident), otherwise newest first. Searchable by matric number prefix or name.
+    app.get("/api/admin/members", { preHandler: requireRole(...VERIFIER_ROLES) }, async (request) => {
+      const q = parseInput(memberListQuery, request.query);
+      const filters: SQL[] = [];
+      if (q.status !== "all") filters.push(eq(members.verificationStatus, q.status));
+      if (q.q) {
+        filters.push(
+          /^\d+$/.test(q.q)
+            ? like(members.matricNumber, `${likeEscape(q.q)}%`)
+            : ilike(members.fullName, `%${likeEscape(q.q)}%`),
+        );
+      }
+      const where = filters.length > 0 ? and(...filters) : undefined;
+      const [rows, [total]] = await Promise.all([
+        db
+          .select(memberColumns)
+          .from(members)
+          .innerJoin(user, eq(user.id, members.userId))
+          .where(where)
+          .orderBy(q.status === "unverified" ? asc(members.createdAt) : desc(members.createdAt), asc(members.matricNumber))
+          .limit(q.limit)
+          .offset(q.offset),
+        db.select({ count: count() }).from(members).where(where),
+      ]);
+      const held = await rolesFor(db, rows.map((r) => r.id));
+      return { members: rows.map((r) => toAdminView(r, held.get(r.id))), count: total?.count ?? 0 };
+    });
+
+    // One member by matric number, with their roles: "Add admin" and the verification screen.
+    app.get("/api/admin/members/:matric", { preHandler: requireRole("super_admin", ...VERIFIER_ROLES) }, async (request) => {
+      const { matric } = parseInput(verificationParams, request.params);
+      const [row] = await db.select(memberColumns).from(members).innerJoin(user, eq(user.id, members.userId)).where(eq(members.matricNumber, matric));
+      if (!row) throw notFound();
+      const held = await rolesFor(db, [row.id]);
+      return { member: toAdminView(row, held.get(row.id)) };
+    });
+
+    // Everyone holding at least one role, for Users & roles. Super admin only.
+    app.get("/api/admin/admins", { preHandler: requireRole("super_admin") }, async () => {
+      const rows = await db
+        .select(memberColumns)
+        .from(members)
+        .innerJoin(user, eq(user.id, members.userId))
+        .where(inArray(members.id, db.select({ id: memberRoles.memberId }).from(memberRoles)))
+        .orderBy(asc(members.fullName), asc(members.id));
+      const ids = rows.map((r) => r.id);
+      const [held, signIns] = await Promise.all([
+        rolesFor(db, ids),
+        ids.length === 0
+          ? Promise.resolve([])
+          : db
+              .select({ memberId: members.id, last: max(session.createdAt) })
+              .from(session)
+              .innerJoin(members, eq(members.userId, session.userId))
+              .where(inArray(members.id, ids))
+              .groupBy(members.id),
+      ]);
+      const lastSignIn = new Map(signIns.map((s) => [s.memberId, s.last]));
+      return {
+        admins: rows.map((r) => {
+          const roleRows = held.get(r.id) ?? [];
+          return {
+            ...toAdminView(r, roleRows),
+            adminSince: roleRows[0]?.since.toISOString() ?? null,
+            lastSignInAt: lastSignIn.get(r.id)?.toISOString() ?? null,
+          };
+        }),
+      };
+    });
+
     // Grant a role. Super admin only. The change and its audit row commit together.
     app.put("/api/admin/members/:matric/roles/:role", { preHandler: requireRole("super_admin") }, async (request, reply) => {
       const actor = request.auth!;

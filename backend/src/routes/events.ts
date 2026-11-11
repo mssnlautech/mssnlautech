@@ -11,14 +11,11 @@ import { events, members, tickets } from "../db/schema";
 import { AppError, parseInput } from "../lib/errors";
 import { formatWhen } from "../lib/format";
 
-/** Who may publish event details and see attendee lists. */
-export const EVENT_ADMIN_ROLES = ["super_admin"] as const;
+/** Who may publish event details and see attendee lists: the PRO, who runs Events on the dashboard. */
+export const EVENT_ADMIN_ROLES = ["pro", "super_admin"] as const;
 
-/**
- * Who may check tickets in at the door. Kept to super admins until the door team is decided;
- * add a role key here to widen it.
- */
-export const CHECKIN_ROLES: readonly string[] = ["super_admin"];
+/** Who may check tickets in at the door. Add a role key here to widen it. */
+export const CHECKIN_ROLES: readonly string[] = ["pro", "super_admin"];
 
 const slugParam = z.object({ slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Invalid event.").max(100) });
 // Codes are stored upper-case; scanners and people type them however they like.

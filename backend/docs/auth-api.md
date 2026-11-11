@@ -251,11 +251,21 @@ All require a super admin session (`403 forbidden` otherwise), and every success
 
 | Call | Body | Does |
 | --- | --- | --- |
-| `PUT /api/admin/members/:matric/roles/:role` | `{}` | Grants a role. `:role` is `director_of_studies`, `madrasah_coordinator`, `welfare` or `super_admin`. Idempotent. |
+| `PUT /api/admin/members/:matric/roles/:role` | `{}` | Grants a role. `:role` is `super_admin`, `pro`, `general_secretary`, `financial_secretary`, `director_of_studies`, `madrasah_coordinator` or `welfare` (`ROLE_KEYS` in `routes/admin.ts`). Idempotent. |
 | `DELETE /api/admin/members/:matric/roles/:role` | none | Revokes a role. `409 last_super_admin` if it would remove the last super admin. |
 | `PUT /api/admin/members/:matric/verification` | `{ "status": "verified" }` or `"unverified"` | Confirms (or withdraws confirmation of) the member's matric number. |
 
 Each returns `{ "status": "ok" }`, or `404` for an unknown matric number, `400` for a bad `:matric`/`:role`/`status`.
+
+Reads for the admin dashboard (same roles: super admin, or `VERIFIER_ROLES` for the member routes):
+
+| Call | Returns |
+| --- | --- |
+| `GET /api/admin/members?status=unverified\|verified\|all&q&limit&offset` | `{ members, count }`. `status` defaults to `unverified`, listed oldest first (the verification queue); otherwise newest first. `q` that is all digits matches a matric number prefix, anything else part of the name. |
+| `GET /api/admin/members/:matric` | `{ member }`, or `404`. |
+| `GET /api/admin/admins` | `{ admins }`: every member holding a role, by name, each with `adminSince` (first role granted) and `lastSignInAt` (newest live session, or `null`). Super admin only. |
+
+A member here is `{ matricNumber, fullName, email, faculty, department, level, gender, verificationStatus, registeredAt, roles }`.
 
 ## Flows
 
@@ -284,5 +294,5 @@ Call `GET /api/me` from the browser when the portal loads. `401` → `/login`. T
 
 - A new member has **no role** and `verificationStatus: "unverified"`.
 - `verificationStatus` becomes `"verified"` only when a super admin confirms the matric number through the admin endpoint. Sensitive data (dues, CBT, hostel requests, certificates) is released only to verified members; the backend enforces this per route, the frontend only reflects it.
-- Roles (`director_of_studies`, `madrasah_coordinator`, `welfare`, `super_admin`) are granted and revoked only by a super admin. The first super admin is created from the command line with `npm run admin:create -- --email <address>` (the person registers and confirms their email first); there is no HTTP route for it.
+- Roles (one per admin-dashboard office: `super_admin`, `pro`, `general_secretary`, `financial_secretary`, `director_of_studies`, `madrasah_coordinator`, `welfare`) are granted and revoked only by a super admin. The first super admin is created from the command line with `npm run admin:create -- --email <address>` (the person registers and confirms their email first); there is no HTTP route for it.
 - What to do when two people claim one matric number: [matric-conflicts.md](matric-conflicts.md).

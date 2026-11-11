@@ -224,9 +224,9 @@ Each section's roles live in one constant in the route file, so widening access 
 | --- | --- | --- |
 | `GET /api/admin/hostel/requests?status=open\|submitted\|reviewing\|matched\|closed&limit&offset` | welfare, super admin | Open requests oldest first (others newest first), with `whatsapp` and the member's name, matric, gender and level |
 | `PATCH /api/admin/hostel/requests/:reference` | welfare, super admin | `{ status: "reviewing" }`, `{ status: "matched", match: { hostelName, area, contact } }` or `{ status: "closed" }`. A match emails the member. `closed` is final (`409 invalid_transition`). Audited |
-| `PUT /api/admin/events/:slug` | super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. Audited |
-| `GET /api/admin/events/:slug/tickets` | super admin | Attendee list |
-| `POST /api/admin/tickets/:code/check-in` | super admin (`CHECKIN_ROLES`) | Marks a ticket used and answers who holds it. `409 already_checked_in` / `ticket_cancelled`. Audited |
+| `PUT /api/admin/events/:slug` | PRO, super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. Audited |
+| `GET /api/admin/events/:slug/tickets` | PRO, super admin | Attendee list |
+| `POST /api/admin/tickets/:code/check-in` | PRO, super admin (`CHECKIN_ROLES`) | Marks a ticket used and answers who holds it. `409 already_checked_in` / `ticket_cancelled`. Audited |
 | `GET /api/admin/cbt/tests` | director of studies, madrasah coordinator, super admin | Tests of the kinds the caller manages, with `bankSize` and `attempts` |
 | `POST /api/admin/cbt/tests` | as above, per kind | `{ slug, kind, title, courseCode?, description, opensAt?, closesAt?, durationMinutes, questionCount, singleAttempt? }`. Created unpublished |
 | `PATCH /api/admin/cbt/tests/:id` | as above | Any of those fields (not `slug`/`kind`), plus `isPublished`. `409 bank_too_small` if publishing without enough questions |
@@ -235,7 +235,7 @@ Each section's roles live in one constant in the route file, so widening access 
 | `PUT` / `DELETE /api/admin/cbt/questions/:questionId` | as above | Edit (graded attempts keep their marks), or delete one nobody has answered (`409 question_in_use`) |
 | `GET /api/admin/cbt/tests/:id/attempts` | as above | Results, best first |
 | `POST /api/admin/dues/sessions` | super admin | `{ session: "2026/2027", amountNaira }`. The latest session is the current one. Unpaid dues already raised follow a corrected amount. Audited |
-| `GET /api/admin/payments?status&kind&limit&offset` | super admin | The ledger with payer names, plus `count` and `totalKobo` for the filter |
+| `GET /api/admin/payments?status&kind&limit&offset` | financial secretary (read-only), super admin | The ledger with payer names, plus `count` and `totalKobo` for the filter |
 
 A director of studies manages `tutorial` tests and the madrasah coordinator manages `madrasah` tests. A test of the other kind answers `404`, not `403`.
 

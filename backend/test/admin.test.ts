@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AdminCreateError, grantSuperAdmin } from "../src/admin/grant-super-admin";
 import { seedDatabase } from "../src/db/seed-data";
+import { ROLE_KEYS } from "../src/routes/admin";
 import { call, createSignedInUser, createVerifiedUser, giveRole, makeApp, register, registerBody, schema, signIn, type TestApp } from "./helpers";
 
 let t: TestApp;
@@ -149,6 +150,65 @@ describe("verification status", () => {
   });
 });
 
+describe("member lookup and the admin list", () => {
+  it("lists the verification queue for super admins only, oldest first, searchable", async () => {
+    const admin = await makeAdmin();
+    const welfare = await createSignedInUser(t);
+    await giveRole(t.db, matric(welfare), "welfare");
+    const first = await createVerifiedUser(t, { fullName: "Queue Zainab First" });
+    const second = await createVerifiedUser(t, { fullName: "Queue Zainab Second" });
+
+    expect((await call(t, "GET", "/api/admin/members", undefined, { cookie: welfare.cookie })).statusCode).toBe(403);
+
+    const res = await call(t, "GET", "/api/admin/members?q=queue%20zainab", undefined, { cookie: admin.cookie });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.members.map((m: { matricNumber: string }) => m.matricNumber)).toEqual([matric(first), matric(second)]);
+    expect(body.count).toBe(2);
+    expect(body.members[0]).toMatchObject({ fullName: "Queue Zainab First", email: first.email, verificationStatus: "unverified", roles: [] });
+    expect(body.members[0]).not.toHaveProperty("id");
+
+    const byMatric = (await call(t, "GET", `/api/admin/members?q=${matric(second)}`, undefined, { cookie: admin.cookie })).json();
+    expect(byMatric.members.map((m: { fullName: string }) => m.fullName)).toEqual(["Queue Zainab Second"]);
+
+    // A wildcard typed into the search is matched literally.
+    expect((await call(t, "GET", "/api/admin/members?q=%25&status=all", undefined, { cookie: admin.cookie })).json().count).toBe(0);
+
+    await call(t, "PUT", `/api/admin/members/${matric(first)}/verification`, { status: "verified" }, { cookie: admin.cookie });
+    const queue = (await call(t, "GET", "/api/admin/members?q=queue%20zainab", undefined, { cookie: admin.cookie })).json();
+    expect(queue.members.map((m: { fullName: string }) => m.fullName)).toEqual(["Queue Zainab Second"]);
+    const verified = (await call(t, "GET", "/api/admin/members?q=queue%20zainab&status=verified", undefined, { cookie: admin.cookie })).json();
+    expect(verified.members.map((m: { fullName: string }) => m.fullName)).toEqual(["Queue Zainab First"]);
+  });
+
+  it("finds one member by matric number, with their roles", async () => {
+    const admin = await makeAdmin();
+    const target = await createVerifiedUser(t);
+    await giveRole(t.db, matric(target), "pro");
+    const res = await call(t, "GET", `/api/admin/members/${matric(target)}`, undefined, { cookie: admin.cookie });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().member).toMatchObject({ matricNumber: matric(target), roles: ["pro"] });
+    expect((await call(t, "GET", "/api/admin/members/2099999999", undefined, { cookie: admin.cookie })).statusCode).toBe(404);
+    expect((await call(t, "GET", "/api/admin/members/abc", undefined, { cookie: admin.cookie })).statusCode).toBe(400);
+  });
+
+  it("lists everyone holding a role, with their roles and last sign-in", async () => {
+    const admin = await makeAdmin();
+    const pro = await createSignedInUser(t);
+    await giveRole(t.db, matric(pro), "pro");
+    await giveRole(t.db, matric(pro), "general_secretary");
+    const plain = await createSignedInUser(t);
+
+    expect((await call(t, "GET", "/api/admin/admins", undefined, { cookie: pro.cookie })).statusCode).toBe(403);
+    const { admins } = (await call(t, "GET", "/api/admin/admins", undefined, { cookie: admin.cookie })).json();
+    const found = admins.find((a: { matricNumber: string }) => a.matricNumber === matric(pro));
+    expect(found).toMatchObject({ roles: ["pro", "general_secretary"] });
+    expect(typeof found.adminSince).toBe("string");
+    expect(typeof found.lastSignInAt).toBe("string");
+    expect(admins.some((a: { matricNumber: string }) => a.matricNumber === matric(plain))).toBe(false);
+  });
+});
+
 describe("admin:create (one-off script logic)", () => {
   it("promotes a confirmed member, is repeatable, and writes an audit entry with no actor", async () => {
     const u = await createVerifiedUser(t);
@@ -205,9 +265,9 @@ describe("database guarantees", () => {
     await expect(t.db.insert(schema.user).values({ id: "x1", name: "X", email: "Upper@Example.com" })).rejects.toThrow();
   });
 
-  it("seeds the four roles in the migrations", async () => {
+  it("seeds every role in ROLE_KEYS in the migrations", async () => {
     const keys = (await t.db.select({ key: schema.roles.key }).from(schema.roles)).map((r) => r.key).sort();
-    expect(keys).toEqual(["director_of_studies", "madrasah_coordinator", "super_admin", "welfare"]);
+    expect(keys).toEqual([...ROLE_KEYS].sort());
   });
 
   it("dev seed data loads cleanly and can be loaded twice", async () => {

@@ -208,6 +208,15 @@ describe("events and tickets", () => {
     expect((await call(t, "PUT", "/api/admin/events/Bad_Slug", event, { cookie: a.cookie })).statusCode).toBe(400);
   });
 
+  it("lets the PRO run events and the door, but not other admin sections", async () => {
+    const pro = await createSignedInUser(t);
+    await giveRole(t.db, matric(pro), "pro");
+    const event = { title: "PRO Lecture", startsAt: soon(), venue: "Main Auditorium" };
+    expect((await call(t, "PUT", "/api/admin/events/pro-lecture", event, { cookie: pro.cookie })).statusCode).toBe(200);
+    expect((await call(t, "GET", "/api/admin/events/pro-lecture/tickets", undefined, { cookie: pro.cookie })).statusCode).toBe(200);
+    expect((await call(t, "GET", "/api/admin/hostel/requests", undefined, { cookie: pro.cookie })).statusCode).toBe(403);
+  });
+
   it("issues one ticket per member, emails it, and stops at capacity", async () => {
     const a = await admin();
     await call(t, "PUT", "/api/admin/events/small-halaqah", { title: "Small Halaqah", startsAt: soon(), venue: "Room 1", capacity: 2 }, { cookie: a.cookie });
