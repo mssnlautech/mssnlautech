@@ -220,7 +220,7 @@ export function cbtAdminRoutes(opts: { auditSecret: string; db: Database }): Fas
       });
     });
 
-    // Results: one row per attempt, best scores first.
+    // Results: one row per attempt, best scores first, each with its score per subject.
     app.get("/api/admin/cbt/tests/:slug/attempts", async (request) => {
       const { slug } = parseInput(slugParam, request.params);
       const test = await managedTest(db, request.auth!.roles, slug);
@@ -242,8 +242,28 @@ export function cbtAdminRoutes(opts: { auditSecret: string; db: Database }): Fas
         .innerJoin(members, eq(members.id, cbtAttempts.memberId))
         .where(eq(cbtAttempts.testId, test.id))
         .orderBy(sql`${cbtAttempts.scoreCorrect} desc nulls last`, asc(cbtAttempts.submittedAt));
+      const ids = rows.map((r) => r.id);
+      const bySubject = ids.length
+        ? await db
+            .select({
+              attemptId: cbtAttemptAnswers.attemptId,
+              subject: cbtQuestions.subject,
+              correct: sql<number>`count(*) filter (where ${cbtAttemptAnswers.isCorrect})::int`,
+              total: sql<number>`count(*)::int`,
+            })
+            .from(cbtAttemptAnswers)
+            .innerJoin(cbtQuestions, eq(cbtQuestions.id, cbtAttemptAnswers.questionId))
+            .where(inArray(cbtAttemptAnswers.attemptId, ids))
+            .groupBy(cbtAttemptAnswers.attemptId, cbtQuestions.subject)
+            .orderBy(asc(cbtQuestions.subject))
+        : [];
       return {
-        attempts: rows.map((r) => ({ ...r, startedAt: r.startedAt.toISOString(), submittedAt: r.submittedAt?.toISOString() ?? null })),
+        attempts: rows.map((r) => ({
+          ...r,
+          startedAt: r.startedAt.toISOString(),
+          submittedAt: r.submittedAt?.toISOString() ?? null,
+          perSubject: bySubject.filter((b) => b.attemptId === r.id).map(({ subject, correct, total }) => ({ subject, correct, total })),
+        })),
       };
     });
   };

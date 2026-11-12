@@ -78,6 +78,35 @@ describe("dues", () => {
     expect((await call(t, "POST", "/api/admin/dues/sessions", { session: "2026/2027", amountNaira: 1 }, { cookie: fs.cookie })).statusCode).toBe(403);
   });
 
+  it("lists every verified member's dues for a session, unpaid until they pay", async () => {
+    const fs = await createSignedInUser(t);
+    await giveRole(t.db, fs.body.matricNumber as string, "financial_secretary");
+    const m = await createVerifiedMember(t);
+    const unverified = await createSignedInUser(t);
+
+    const res = await call(t, "GET", "/api/admin/dues", undefined, { cookie: fs.cookie });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.session).toBe("2026/2027");
+    expect(body.sessions.map((s: { session: string }) => s.session)).toContain("2026/2027");
+    // Never opened their dues page, so no dues row yet: still owes the session's amount.
+    const row = body.rows.find((r: { matricNumber: string }) => r.matricNumber === m.body.matricNumber);
+    expect(row).toMatchObject({ status: "unpaid", amountKobo: 200_000, paidAt: null });
+    expect(body.rows.some((r: { matricNumber: string }) => r.matricNumber === unverified.body.matricNumber)).toBe(false);
+
+    expect((await call(t, "GET", "/api/admin/dues?session=1999/2000", undefined, { cookie: fs.cookie })).json()).toMatchObject({ session: null, rows: [] });
+    expect((await call(t, "GET", "/api/admin/dues?session=bad", undefined, { cookie: fs.cookie })).statusCode).toBe(400);
+    expect((await call(t, "GET", "/api/admin/dues", undefined, { cookie: m.cookie })).statusCode).toBe(403);
+  });
+
+  it("filters the payments ledger by day", async () => {
+    const all = (await call(t, "GET", "/api/admin/payments", undefined, { cookie: admin.cookie })).json().count;
+    const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10); // Lagos date
+    expect((await call(t, "GET", `/api/admin/payments?from=${today}&to=${today}`, undefined, { cookie: admin.cookie })).json().count).toBe(all);
+    expect((await call(t, "GET", "/api/admin/payments?to=2000-01-01", undefined, { cookie: admin.cookie })).json().count).toBe(0);
+    expect((await call(t, "GET", "/api/admin/payments?from=yesterday", undefined, { cookie: admin.cookie })).statusCode).toBe(400);
+  });
+
   it("pays dues through checkout and the signed webhook, once, with one receipt", async () => {
     const m = await createVerifiedMember(t);
     const checkout = await call(t, "POST", "/api/dues/checkout", undefined, { cookie: m.cookie });

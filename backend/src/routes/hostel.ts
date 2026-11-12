@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { asc, count, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { AuditAction, writeAudit } from "../auth/audit";
@@ -37,7 +37,7 @@ const toMemberView = (r: Row) => ({
 const referenceParam = z.object({ reference: z.string().trim().toUpperCase().regex(/^HR-[0-9A-F]{10}$/, "Invalid reference.") });
 
 const queueQuery = z.object({
-  status: z.enum(["submitted", "reviewing", "matched", "closed", "open"]).default("open"),
+  status: z.enum(["submitted", "reviewing", "matched", "closed", "open", "all"]).default("open"),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });
@@ -49,6 +49,23 @@ const allowedFrom: Record<Row["status"], readonly Row["status"][]> = {
   matched: ["matched", "closed"],
   closed: [],
 };
+
+/** The member, as Welfare sees them on a request. */
+const staffMemberColumns = {
+  fullName: members.fullName,
+  matricNumber: members.matricNumber,
+  gender: members.gender,
+  level: members.level,
+  department: members.department,
+};
+
+/** What Welfare sees: the member's view plus how to reach them, who they are, and when it last changed. */
+const toStaffView = (r: Row, member: { fullName: string; matricNumber: string; gender: string; level: string; department: string }) => ({
+  ...toMemberView(r),
+  whatsapp: r.contactPhone,
+  updatedAt: r.updatedAt.toISOString(),
+  member,
+});
 
 type Deps = { auditSecret: string; db: Database; mailer: Mailer; background: Background; appUrl: string };
 
@@ -90,25 +107,38 @@ export function hostelRoutes({ auditSecret, db, mailer, background, appUrl }: De
       }
     });
 
-    // Welfare's queue: open requests oldest first, so nobody waits longest by accident.
+    // Welfare's queue: open requests oldest first, so nobody waits longest by accident. Also
+    // how many requests are in each status, for the filter tabs.
     app.get("/api/admin/hostel/requests", { preHandler: requireRole(...HOSTEL_ROLES) }, async (request) => {
       const q = parseInput(queueQuery, request.query);
       const statusFilter =
-        q.status === "open" ? inArray(hostelRequests.status, [...OPEN_STATUSES]) : eq(hostelRequests.status, q.status);
-      const rows = await db
-        .select({
-          request: hostelRequests,
-          member: { fullName: members.fullName, matricNumber: members.matricNumber, gender: members.gender, level: members.level },
-        })
+        q.status === "all" ? undefined : q.status === "open" ? inArray(hostelRequests.status, [...OPEN_STATUSES]) : eq(hostelRequests.status, q.status);
+      const [rows, tally] = await Promise.all([
+        db
+          .select({ request: hostelRequests, member: staffMemberColumns })
+          .from(hostelRequests)
+          .innerJoin(members, eq(members.id, hostelRequests.memberId))
+          .where(statusFilter)
+          .orderBy(q.status === "open" ? asc(hostelRequests.createdAt) : desc(hostelRequests.updatedAt))
+          .limit(q.limit)
+          .offset(q.offset),
+        db.select({ status: hostelRequests.status, n: count() }).from(hostelRequests).groupBy(hostelRequests.status),
+      ]);
+      const counts = { submitted: 0, reviewing: 0, matched: 0, closed: 0 };
+      for (const t of tally) counts[t.status] = t.n;
+      return { requests: rows.map(({ request: r, member }) => toStaffView(r, member)), counts };
+    });
+
+    // One request, for its page in the queue.
+    app.get("/api/admin/hostel/requests/:reference", { preHandler: requireRole(...HOSTEL_ROLES) }, async (request) => {
+      const { reference } = parseInput(referenceParam, request.params);
+      const [row] = await db
+        .select({ request: hostelRequests, member: staffMemberColumns })
         .from(hostelRequests)
         .innerJoin(members, eq(members.id, hostelRequests.memberId))
-        .where(statusFilter)
-        .orderBy(q.status === "open" ? asc(hostelRequests.createdAt) : desc(hostelRequests.updatedAt))
-        .limit(q.limit)
-        .offset(q.offset);
-      return {
-        requests: rows.map(({ request: r, member }) => ({ ...toMemberView(r), whatsapp: r.contactPhone, member })),
-      };
+        .where(eq(hostelRequests.reference, reference));
+      if (!row) throw new AppError(404, "not_found", "Not found.");
+      return { request: toStaffView(row.request, row.member) };
     });
 
     // Move a request along: reviewing, matched (with the hostel's details) or closed.
@@ -170,7 +200,8 @@ export function hostelRoutes({ auditSecret, db, mailer, background, appUrl }: De
           );
         });
       }
-      return { request: { ...toMemberView(result), whatsapp: result.contactPhone } };
+      const [member] = await db.select(staffMemberColumns).from(members).where(eq(members.id, result.memberId));
+      return { request: toStaffView(result, member!) };
     });
   };
 }

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { AuditAction, writeAudit } from "../auth/audit";
@@ -27,6 +27,11 @@ const eventBody = z.object({
   venue: z.string().trim().min(2).max(200),
   capacity: z.number().int().min(1).max(100_000).nullable().default(null),
 });
+
+const registrationBody = z.object({ open: z.boolean() });
+
+/** Optional: the event the door is checking people into. */
+const checkInBody = z.object({ eventSlug: slugParam.shape.slug.optional() });
 
 const notFound = () => new AppError(404, "not_found", "Not found.");
 
@@ -71,7 +76,7 @@ export function eventRoutes({ auditSecret, db, mailer, background, appUrl }: Dep
           venue: event.venue,
           capacity: event.capacity,
           seatsLeft: event.capacity === null ? null : Math.max(0, event.capacity - (taken?.n ?? 0)),
-          registrationOpen: event.startsAt > new Date(),
+          registrationOpen: event.registrationOpen && event.startsAt > new Date(),
         },
         ticket: live ? { code: mine.code, status: mine.status } : null,
       };
@@ -90,7 +95,11 @@ export function eventRoutes({ auditSecret, db, mailer, background, appUrl }: Dep
         const [existing] = await tx.select().from(tickets).where(and(eq(tickets.eventSlug, slug), eq(tickets.memberId, me.memberId)));
         if (existing && existing.status !== "cancelled") return { ticket: existing, event, created: false };
 
-        if (event.startsAt <= new Date()) throw new AppError(409, "registration_closed", "Registration for this event has closed.");
+        // Closed by the PRO, or because the event has started. A member who already holds a
+        // ticket got it back above either way.
+        if (!event.registrationOpen || event.startsAt <= new Date()) {
+          throw new AppError(409, "registration_closed", "Registration for this event has closed.");
+        }
         if (event.capacity !== null) {
           const [taken] = await tx
             .select({ n: sql<number>`count(*)::int` })
@@ -159,11 +168,41 @@ export function eventRoutes({ auditSecret, db, mailer, background, appUrl }: Dep
       return { ticket: ticketView(row.t, row.e) };
     });
 
+    // Every event with ticketing, newest first, with seats taken and how many came through the door.
+    app.get("/api/admin/events", { preHandler: requireRole(...EVENT_ADMIN_ROLES) }, async () => {
+      const rows = await db
+        .select({
+          slug: events.slug,
+          title: events.title,
+          startsAt: events.startsAt,
+          venue: events.venue,
+          capacity: events.capacity,
+          registrationOpen: events.registrationOpen,
+          updatedAt: events.updatedAt,
+          ticketsIssued: sql<number>`count(${tickets.id}) filter (where ${tickets.status} in ('valid', 'checked_in'))::int`,
+          checkedIn: sql<number>`count(${tickets.id}) filter (where ${tickets.status} = 'checked_in')::int`,
+        })
+        .from(events)
+        .leftJoin(tickets, eq(tickets.eventSlug, events.slug))
+        .groupBy(events.id)
+        .orderBy(desc(events.startsAt));
+      return { events: rows.map((e) => ({ ...e, startsAt: e.startsAt.toISOString(), updatedAt: e.updatedAt.toISOString() })) };
+    });
+
     // Create or update an event's ticketing details. Page content stays in the frontend; the slug links the two.
     app.put("/api/admin/events/:slug", { preHandler: requireRole(...EVENT_ADMIN_ROLES) }, async (request) => {
       const { slug } = parseInput(slugParam, request.params);
       const input = parseInput(eventBody, request.body);
       const event = await db.transaction(async (tx) => {
+        if (input.capacity !== null) {
+          const [taken] = await tx
+            .select({ n: sql<number>`count(*)::int` })
+            .from(tickets)
+            .where(and(eq(tickets.eventSlug, slug), inArray(tickets.status, [...LIVE])));
+          if ((taken?.n ?? 0) > input.capacity) {
+            throw new AppError(409, "capacity_below_tickets", `${taken!.n} tickets are already issued, so capacity can't be lower than that.`);
+          }
+        }
         const [row] = await tx
           .insert(events)
           .values({ slug, ...input })
@@ -179,6 +218,24 @@ export function eventRoutes({ auditSecret, db, mailer, background, appUrl }: Dep
         return row!;
       });
       return { event: { slug: event.slug, title: event.title, startsAt: event.startsAt.toISOString(), venue: event.venue, capacity: event.capacity } };
+    });
+
+    // Open or close registration. Tickets already issued are kept; closing only stops new ones.
+    app.patch("/api/admin/events/:slug/registration", { preHandler: requireRole(...EVENT_ADMIN_ROLES) }, async (request) => {
+      const { slug } = parseInput(slugParam, request.params);
+      const { open } = parseInput(registrationBody, request.body);
+      return db.transaction(async (tx) => {
+        const [row] = await tx.update(events).set({ registrationOpen: open, updatedAt: new Date() }).where(eq(events.slug, slug)).returning();
+        if (!row) throw notFound();
+        await writeAudit(tx, auditSecret, request.clientIp, {
+          actorMemberId: request.auth!.memberId,
+          action: AuditAction.eventRegistrationChanged,
+          targetType: "event",
+          targetId: row.id,
+          detail: { slug, open },
+        });
+        return { event: { slug: row.slug, registrationOpen: row.registrationOpen } };
+      });
     });
 
     // Attendee list for the door and for planning.
@@ -206,6 +263,7 @@ export function eventRoutes({ auditSecret, db, mailer, background, appUrl }: Dep
     app.post("/api/admin/tickets/:code/check-in", { preHandler: requireRole(...CHECKIN_ROLES) }, async (request) => {
       const actor = request.auth!;
       const { code } = parseInput(codeParam, request.params);
+      const { eventSlug } = parseInput(checkInBody, request.body ?? {});
 
       return db.transaction(async (tx) => {
         const [row] = await tx
@@ -216,6 +274,8 @@ export function eventRoutes({ auditSecret, db, mailer, background, appUrl }: Dep
           .where(eq(tickets.code, code))
           .for("update", { of: tickets });
         if (!row) throw notFound();
+        // The door says which event it is for, so a ticket for another event is turned away.
+        if (eventSlug && row.e.slug !== eventSlug) throw new AppError(409, "wrong_event", `This ticket is for ${row.e.title}.`);
         if (row.t.status === "cancelled") throw new AppError(409, "ticket_cancelled", "This ticket was cancelled.");
         if (row.t.status === "checked_in") {
           throw new AppError(409, "already_checked_in", `Already checked in at ${formatWhen(row.t.checkedInAt!)}.`);

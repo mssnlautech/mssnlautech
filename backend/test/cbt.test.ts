@@ -195,6 +195,11 @@ describe("members: taking a test", () => {
     // Staff see the result; a question someone answered can't be deleted.
     const results = (await call(t, "GET", `/api/admin/cbt/tests/${exam}/attempts`, undefined, { cookie: director.cookie })).json().attempts;
     expect(results[0]).toMatchObject({ correct: 3, total: 3, matricNumber: m.body.matricNumber });
+    // Per subject, adding up to the whole score.
+    const perSubject: { correct: number; total: number }[] = results[0].perSubject;
+    expect(perSubject.length).toBeGreaterThan(0);
+    expect(perSubject.reduce((n, x) => n + x.total, 0)).toBe(3);
+    expect(perSubject.reduce((n, x) => n + x.correct, 0)).toBe(3);
     const del = await call(t, "DELETE", `/api/admin/cbt/questions/${drawn[0].id}`, undefined, { cookie: director.cookie });
     expect(del.statusCode).toBe(409);
     expect(del.json().error.code).toBe("question_in_use");
