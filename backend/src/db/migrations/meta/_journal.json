@@ -43,6 +43,13 @@
       "when": 1794435934604,
       "tag": "0005_admin_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794464082876,
+      "tag": "0006_event_registration_open",
+      "breakpoints": true
     }
   ]
 }

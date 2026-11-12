@@ -99,7 +99,7 @@ Event pages stay in `frontend/lib/content/events.ts`. The backend only holds wha
 No body. `201 { ticket }` for a new ticket (it is also emailed), or `200 { ticket }` if the member already has one, which is the same ticket again.
 
 - `409 event_full`.
-- `409 registration_closed`: the event has started.
+- `409 registration_closed`: the event has started, or the PRO closed registration.
 - `404`: no such event, or it hasn't been published for ticketing.
 
 The seat count is checked under a lock, so the last seat can't be sold twice. A member who cancels and registers again gets their old code back.
@@ -222,20 +222,24 @@ Each section's roles live in one constant in the route file, so widening access 
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /api/admin/hostel/requests?status=open\|submitted\|reviewing\|matched\|closed&limit&offset` | welfare, super admin | Open requests oldest first (others newest first), with `whatsapp` and the member's name, matric, gender and level |
+| `GET /api/admin/hostel/requests?status=open\|all\|submitted\|reviewing\|matched\|closed&limit&offset` | welfare, super admin | Open requests oldest first (others newest first), each with `whatsapp`, `updatedAt` and the member's name, matric, gender, level and department; plus `counts` per status |
+| `GET /api/admin/hostel/requests/:reference` | welfare, super admin | One request, as in the list. `404` if there is none |
 | `PATCH /api/admin/hostel/requests/:reference` | welfare, super admin | `{ status: "reviewing" }`, `{ status: "matched", match: { hostelName, area, contact } }` or `{ status: "closed" }`. A match emails the member. `closed` is final (`409 invalid_transition`). Audited |
-| `PUT /api/admin/events/:slug` | PRO, super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. Audited |
+| `GET /api/admin/events` | PRO, super admin | Every event with ticketing, newest first, with `registrationOpen`, `ticketsIssued` (valid + checked in) and `checkedIn` |
+| `PATCH /api/admin/events/:slug/registration` | PRO, super admin | `{ open: boolean }`: close registration early, or reopen it. Tickets already issued are kept. Saving ticketing details doesn't change it. Members see `registrationOpen: false` and get `409 registration_closed`. Audited |
+| `PUT /api/admin/events/:slug` | PRO, super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. `409 capacity_below_tickets` if capacity would drop below the tickets already issued. Audited |
 | `GET /api/admin/events/:slug/tickets` | PRO, super admin | Attendee list |
-| `POST /api/admin/tickets/:code/check-in` | PRO, super admin (`CHECKIN_ROLES`) | Marks a ticket used and answers who holds it. `409 already_checked_in` / `ticket_cancelled`. Audited |
+| `POST /api/admin/tickets/:code/check-in` | PRO, super admin (`CHECKIN_ROLES`) | Optional `{ eventSlug }`: the event at this door. Marks a ticket used and answers who holds it. `409 wrong_event` (the ticket stays valid) / `already_checked_in` / `ticket_cancelled`. Audited |
 | `GET /api/admin/cbt/tests` | director of studies, madrasah coordinator, super admin | Tests of the kinds the caller manages, with `bankSize` and `attempts` |
 | `POST /api/admin/cbt/tests` | as above, per kind | `{ slug, kind, title, courseCode?, description, opensAt?, closesAt?, durationMinutes, questionCount, singleAttempt? }`. Created unpublished |
 | `PATCH /api/admin/cbt/tests/:id` | as above | Any of those fields (not `slug`/`kind`), plus `isPublished`. `409 bank_too_small` if publishing without enough questions |
 | `GET /api/admin/cbt/tests/:id` | as above | The test with its whole bank, answer keys included |
 | `POST /api/admin/cbt/tests/:id/questions` | as above | `{ questions: [...] }`, up to 200. MCQ: `{ type: "mcq", subject, prompt, options: ["..."], correct: <index>, explanation }`. Short: `{ type: "short", subject, prompt, accepted: ["..."], explanation }` |
 | `PUT` / `DELETE /api/admin/cbt/questions/:questionId` | as above | Edit (graded attempts keep their marks), or delete one nobody has answered (`409 question_in_use`) |
-| `GET /api/admin/cbt/tests/:id/attempts` | as above | Results, best first |
+| `GET /api/admin/cbt/tests/:id/attempts` | as above | Results, best first, each with `perSubject: [{ subject, correct, total }]` |
 | `POST /api/admin/dues/sessions` | super admin | `{ session: "2026/2027", amountNaira }`. The latest session is the current one. Unpaid dues already raised follow a corrected amount. Audited |
-| `GET /api/admin/payments?status&kind&limit&offset` | financial secretary (read-only), super admin | The ledger with payer names, plus `count` and `totalKobo` for the filter |
+| `GET /api/admin/dues?session` | financial secretary (read-only), super admin | Every verified member's dues for a session (default: the latest): `paid`, or `unpaid` at the session's amount if they never opened their dues page. Waived dues are left out. Also lists `sessions` |
+| `GET /api/admin/payments?status&kind&from&to&limit&offset` | financial secretary (read-only), super admin | The ledger with payer names, plus `count` and `totalKobo` for the filter. `from`/`to` are Lagos days (`YYYY-MM-DD`), inclusive |
 
 A director of studies manages `tutorial` tests and the madrasah coordinator manages `madrasah` tests. A test of the other kind answers `404`, not `403`.
 

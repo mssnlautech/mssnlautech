@@ -43,6 +43,7 @@ export const AuditAction = {
   profileUpdated: "member.profile_updated",
   hostelRequestUpdated: "hostel.request_updated",
   eventSaved: "event.saved",
+  eventRegistrationChanged: "event.registration_changed",
   ticketCheckedIn: "ticket.checked_in",
   cbtTestSaved: "cbt.test_saved",
   cbtQuestionsChanged: "cbt.questions_changed",

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgEnum, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgEnum, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
 import { pk, randomCode, timestamps, tstz } from "./_shared";
 import { members } from "./members";
 
@@ -15,6 +15,8 @@ export const events = pgTable(
     startsAt: tstz("starts_at").notNull(),
     venue: text("venue").notNull(),
     capacity: integer("capacity"),
+    /** The PRO can close registration early. It also closes by itself when the event starts. */
+    registrationOpen: boolean("registration_open").notNull().default(true),
     ...timestamps,
   },
   (t) => [

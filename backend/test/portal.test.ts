@@ -188,6 +188,25 @@ describe("hostel requests", () => {
     const rows = await auditFor("hostel.request_updated");
     expect(rows.filter((r) => (r.detail as { to: string }).to === "matched").length).toBeGreaterThan(0);
   });
+
+  it("gives Welfare one request by reference, per-status counts and an all filter", async () => {
+    const welfare = await createSignedInUser(t);
+    await giveRole(t.db, matric(welfare), "welfare");
+    const u = await createVerifiedMember(t, { department: "Civil Engineering" });
+    const { reference } = (await call(t, "POST", "/api/hostel/requests", body, { cookie: u.cookie })).json().request;
+
+    const one = await call(t, "GET", `/api/admin/hostel/requests/${reference}`, undefined, { cookie: welfare.cookie });
+    expect(one.statusCode).toBe(200);
+    expect(one.json().request).toMatchObject({ reference, status: "submitted", member: { matricNumber: matric(u), department: "Civil Engineering" } });
+    expect(typeof one.json().request.updatedAt).toBe("string");
+    expect((await call(t, "GET", "/api/admin/hostel/requests/HR-0000000000", undefined, { cookie: welfare.cookie })).statusCode).toBe(404);
+    expect((await call(t, "GET", `/api/admin/hostel/requests/${reference}`, undefined, { cookie: u.cookie })).statusCode).toBe(403);
+
+    const list = (await call(t, "GET", "/api/admin/hostel/requests?status=all", undefined, { cookie: welfare.cookie })).json();
+    expect(list.requests.some((r: { reference: string }) => r.reference === reference)).toBe(true);
+    expect(list.counts.submitted).toBeGreaterThanOrEqual(1);
+    expect(Object.keys(list.counts).sort()).toEqual(["closed", "matched", "reviewing", "submitted"]);
+  });
 });
 
 describe("events and tickets", () => {
@@ -215,6 +234,54 @@ describe("events and tickets", () => {
     expect((await call(t, "PUT", "/api/admin/events/pro-lecture", event, { cookie: pro.cookie })).statusCode).toBe(200);
     expect((await call(t, "GET", "/api/admin/events/pro-lecture/tickets", undefined, { cookie: pro.cookie })).statusCode).toBe(200);
     expect((await call(t, "GET", "/api/admin/hostel/requests", undefined, { cookie: pro.cookie })).statusCode).toBe(403);
+  });
+
+  it("lists ticketed events with seats taken, and won't cut capacity below tickets issued", async () => {
+    // Its own app: the shared one is near the per-IP limit on email confirmations.
+    const f = await makeApp();
+    try {
+      const pro = await createSignedInUser(f);
+      await giveRole(f.db, matric(pro), "pro");
+      await call(f, "PUT", "/api/admin/events/list-test", { title: "List Test", startsAt: soon(), venue: "Hall", capacity: 5 }, { cookie: pro.cookie });
+      const a = await createVerifiedMember(f);
+      const b = await createVerifiedMember(f);
+      for (const m of [a, b]) expect((await call(f, "POST", "/api/events/list-test/registration", {}, { cookie: m.cookie })).statusCode).toBe(201);
+
+      const { events } = (await call(f, "GET", "/api/admin/events", undefined, { cookie: pro.cookie })).json();
+      expect(events.find((e: { slug: string }) => e.slug === "list-test")).toMatchObject({ title: "List Test", capacity: 5, ticketsIssued: 2, checkedIn: 0 });
+      expect((await call(f, "GET", "/api/admin/events", undefined, { cookie: a.cookie })).statusCode).toBe(403);
+
+      const cut = await call(f, "PUT", "/api/admin/events/list-test", { title: "List Test", startsAt: soon(), venue: "Hall", capacity: 1 }, { cookie: pro.cookie });
+      expect(cut.statusCode).toBe(409);
+      expect(cut.json().error.code).toBe("capacity_below_tickets");
+      expect((await call(f, "PUT", "/api/admin/events/list-test", { title: "List Test", startsAt: soon(), venue: "Hall", capacity: 2 }, { cookie: pro.cookie })).statusCode).toBe(200);
+
+      // The PRO closes registration early: nobody new gets in, ticket holders keep theirs.
+      await call(f, "PUT", "/api/admin/events/list-test", { title: "List Test", startsAt: soon(), venue: "Hall", capacity: 5 }, { cookie: pro.cookie });
+      const url = "/api/admin/events/list-test/registration";
+      expect((await call(f, "PATCH", url, { open: false }, { cookie: a.cookie })).statusCode).toBe(403);
+      const closed = await call(f, "PATCH", url, { open: false }, { cookie: pro.cookie });
+      expect(closed.json()).toEqual({ event: { slug: "list-test", registrationOpen: false } });
+      const c = await createVerifiedMember(f);
+      expect((await call(f, "GET", "/api/events/list-test", undefined, { cookie: c.cookie })).json().event.registrationOpen).toBe(false);
+      const refused = await call(f, "POST", "/api/events/list-test/registration", {}, { cookie: c.cookie });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().error.code).toBe("registration_closed");
+      expect((await call(f, "POST", "/api/events/list-test/registration", {}, { cookie: a.cookie })).statusCode).toBe(200);
+      const listed = (await call(f, "GET", "/api/admin/events", undefined, { cookie: pro.cookie })).json().events;
+      expect(listed.find((e: { slug: string }) => e.slug === "list-test").registrationOpen).toBe(false);
+      // Saving ticketing details doesn't reopen it.
+      await call(f, "PUT", "/api/admin/events/list-test", { title: "List Test", startsAt: soon(), venue: "Main Hall", capacity: 5 }, { cookie: pro.cookie });
+      expect((await call(f, "GET", "/api/events/list-test", undefined, { cookie: c.cookie })).json().event.registrationOpen).toBe(false);
+
+      await call(f, "PATCH", url, { open: true }, { cookie: pro.cookie });
+      expect((await call(f, "POST", "/api/events/list-test/registration", {}, { cookie: c.cookie })).statusCode).toBe(201);
+      expect((await call(f, "PATCH", "/api/admin/events/no-such-event/registration", { open: true }, { cookie: pro.cookie })).statusCode).toBe(404);
+      const audited = (await f.db.select().from(schema.auditLog)).filter((r) => r.action === "event.registration_changed");
+      expect(audited.map((r) => (r.detail as { open: boolean }).open)).toEqual([false, true]);
+    } finally {
+      await f.close();
+    }
   });
 
   it("issues one ticket per member, emails it, and stops at capacity", async () => {
@@ -281,7 +348,11 @@ describe("events and tickets", () => {
     const url = `/api/admin/tickets/${ticket.code}/check-in`;
 
     expect((await call(t, "POST", url, undefined, { cookie: u.cookie })).statusCode).toBe(403);
-    const ok = await call(t, "POST", url, undefined, { cookie: a.cookie });
+    // At another event's door it is turned away, and stays valid.
+    const wrongDoor = await call(t, "POST", url, { eventSlug: "some-other-event" }, { cookie: a.cookie });
+    expect(wrongDoor.statusCode).toBe(409);
+    expect(wrongDoor.json().error.code).toBe("wrong_event");
+    const ok = await call(t, "POST", url, { eventSlug: "door-test" }, { cookie: a.cookie });
     expect(ok.statusCode).toBe(200);
     expect(ok.json().holder.matricNumber).toBe(matric(u));
     const twice = await call(t, "POST", url, undefined, { cookie: a.cookie });

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { AuditAction, writeAudit } from "../auth/audit";
@@ -33,9 +33,17 @@ const sessionString = z.string().regex(/^(\d{4})\/(\d{4})$/, "Use the form 2026/
 const duesSessionBody = z.object({ session: sessionString, amountNaira: z.number().int().min(1).max(1_000_000) });
 const sadaqahBody = z.object({ amountNaira: z.number().int().min(SADAQAH_MIN_NAIRA).max(SADAQAH_MAX_NAIRA) });
 const referenceParam = z.object({ reference: z.string().regex(/^MSSN-[0-9A-F]{20}$/, "Invalid reference.") });
+/** Midnight at the start of a day in Lagos (WAT, UTC+1 all year). */
+const lagosDayStart = (day: string) => new Date(`${day}T00:00:00+01:00`);
+
+const duesLedgerQuery = z.object({ session: sessionString.optional() });
+
 const ledgerQuery = z.object({
   status: z.enum(["pending", "succeeded", "failed", "abandoned", "refunded"]).optional(),
   kind: z.enum(["dues", "sadaqah", "donation"]).optional(),
+  /** Days in Lagos time (YYYY-MM-DD), inclusive, on when the payment was started. */
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 });
@@ -286,12 +294,53 @@ export function paymentRoutes(deps: Deps): FastifyPluginAsync {
       });
     });
 
+    // Dues for every verified member in one session (the latest unless asked): paid, or still
+    // owed. A member who never opened their dues page has no dues row yet; they owe the
+    // session's amount, so they show as unpaid. Waived dues are left out: nothing is owed.
+    app.get("/api/admin/dues", { preHandler: requireRole(...LEDGER_ROLES) }, async (request) => {
+      const q = parseInput(duesLedgerQuery, request.query);
+      const sessions = await db.select({ session: duesSessions.session, amountKobo: duesSessions.amountKobo }).from(duesSessions).orderBy(desc(duesSessions.session));
+      const chosen = q.session ? sessions.find((x) => x.session === q.session) : sessions[0];
+      if (!chosen) return { sessions, session: null, rows: [] };
+      const rows = await db
+        .select({
+          matricNumber: members.matricNumber,
+          fullName: members.fullName,
+          level: members.level,
+          faculty: members.faculty,
+          department: members.department,
+          status: dues.status,
+          amountKobo: dues.amountKobo,
+          paidAt: dues.paidAt,
+        })
+        .from(members)
+        .leftJoin(dues, and(eq(dues.memberId, members.id), eq(dues.session, chosen.session)))
+        .where(and(eq(members.verificationStatus, "verified"), sql`${dues.status} is distinct from 'waived'`))
+        .orderBy(asc(members.faculty), asc(members.fullName));
+      return {
+        sessions,
+        session: chosen.session,
+        rows: rows.map((r) => ({
+          matricNumber: r.matricNumber,
+          fullName: r.fullName,
+          level: r.level,
+          faculty: r.faculty,
+          department: r.department,
+          status: r.status === "paid" ? "paid" : "unpaid",
+          amountKobo: r.amountKobo ?? chosen.amountKobo,
+          paidAt: r.paidAt?.toISOString() ?? null,
+        })),
+      };
+    });
+
     // The ledger, newest first, with who paid.
     app.get("/api/admin/payments", { preHandler: requireRole(...LEDGER_ROLES) }, async (request) => {
       const q = parseInput(ledgerQuery, request.query);
       const filters: SQL[] = [];
       if (q.status) filters.push(eq(payments.status, q.status));
       if (q.kind) filters.push(eq(payments.kind, q.kind));
+      if (q.from) filters.push(gte(payments.createdAt, lagosDayStart(q.from)));
+      if (q.to) filters.push(lt(payments.createdAt, new Date(lagosDayStart(q.to).getTime() + 86_400_000)));
       const where = filters.length ? and(...filters) : undefined;
       const [rows, [totals]] = await Promise.all([
         db
