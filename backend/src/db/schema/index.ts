@@ -6,6 +6,7 @@ export * from "./billing";
 export * from "./events";
 export * from "./gpa";
 export * from "./hostel";
+export * from "./welfare";
 export * from "./cbt";
 export * from "./golden-ink";
 export * from "./audit";

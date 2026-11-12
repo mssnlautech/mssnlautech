@@ -50,6 +50,13 @@
       "when": 1794464082876,
       "tag": "0006_event_registration_open",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794468105401,
+      "tag": "0007_welfare_emergency_counseling",
+      "breakpoints": true
     }
   ]
 }

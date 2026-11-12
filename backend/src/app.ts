@@ -25,6 +25,8 @@ import { cbtAdminRoutes } from "./routes/cbt-admin";
 import { eventRoutes } from "./routes/events";
 import { gpaRoutes } from "./routes/gpa";
 import { healthRoutes } from "./routes/health";
+import { counselingRoutes } from "./routes/counseling";
+import { emergencyRoutes } from "./routes/emergency";
 import { hostelRoutes } from "./routes/hostel";
 import { meRoutes } from "./routes/me";
 import { newsletterRoutes } from "./routes/newsletter";
@@ -203,6 +205,8 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
     await scope.register(adminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
     await scope.register(gpaRoutes({ db }));
     await scope.register(hostelRoutes(portalDeps));
+    await scope.register(emergencyRoutes(portalDeps));
+    await scope.register(counselingRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
     await scope.register(eventRoutes(portalDeps));
     await scope.register(cbtRoutes({ db }));
     await scope.register(cbtAdminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));

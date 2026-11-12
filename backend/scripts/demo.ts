@@ -149,6 +149,27 @@ async function main() {
     staff,
   );
 
+  // Welfare: counselors, an emergency request and a counseling thread for the admin inbox.
+  for (const c of [
+    { name: "Ustadh Abdulhakeem Bello", focus: "Faith & spirituality, family" },
+    { name: "Dr Hafsat Oyelade", focus: "Mental health (licensed psychologist)" },
+    { name: "Mallam Ishaq Raji", focus: "Financial worries, family", available: false },
+  ]) {
+    await call("POST", "/api/admin/counselors", c, staff);
+  }
+  await call(
+    "POST",
+    "/api/emergency/requests",
+    { type: "medical", details: "Admitted at the health centre for malaria and need help with the drug bill before discharge.", amountNaira: 12000, phone: "0803 123 4567" },
+    staff,
+  );
+  await call(
+    "POST",
+    "/api/counseling/threads",
+    { topic: "academic_stress", counselorPreference: "sister", message: "I failed two courses last semester and I'm scared of telling my parents. I can't concentrate on anything." },
+    staff,
+  );
+
   // GPA so the dashboard has numbers.
   await call("PUT", "/api/gpa", { cgpa: 3.62, target: 4, unitsCompleted: 96, planner: null }, staff);
 
@@ -157,7 +178,7 @@ async function main() {
 Demo API running on http://localhost:${PORT} (in-memory data, reset on every start)
 
 Open http://localhost:3000/login and sign in with:
-  ${ACCOUNTS.verified.email}   / ${PASSWORD}   confirmed member (dues, CBT, tickets, GPA)
+  ${ACCOUNTS.verified.email}   / ${PASSWORD}   confirmed member (dues, CBT, tickets, GPA, welfare)
   ${ACCOUNTS.pending.email}  / ${PASSWORD}   awaiting confirmation (locked screens)
 
 Admin dashboard: http://localhost:3001/login, same accounts (demo@ is a super admin; pending@

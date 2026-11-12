@@ -81,6 +81,52 @@ The member's requests, newest first (up to 20). The first one is the current req
 
 The option lists exist twice, in `backend/src/domain/hostel.ts` and `frontend/lib/content/hostels.ts`. Change both together.
 
+## Emergency assistance
+
+### `GET /api/emergency/requests`
+
+The member's requests, newest first (up to 20). The first one is the current request.
+
+```json
+{ "requests": [{ "reference": "EMG-1A2B3C4D5E", "submittedAt": "...", "type": "medical", "details": "...", "amountRequestedNaira": 12000,
+                 "status": "approved", "decision": { "note": "We'll cover the drug bill with the health centre.", "amountApprovedNaira": 10000, "decidedAt": "..." } }] }
+```
+
+`type` is one of `financial_hardship`, `medical`, `accommodation`, `bereavement`, `other` (the portal shows its own labels). `status` is `pending`, `approved` or `declined`; `decision` is only there once decided. The member never sees who decided.
+
+### `POST /api/emergency/requests` (verified)
+
+```json
+{ "type": "medical", "details": "At least 20 characters, up to 2,000.", "amountNaira": 12000, "phone": "0803 123 4567" }
+```
+
+- `amountNaira`: optional whole naira, 1 to 1,000,000. `phone`: a Nigerian mobile, stored as `+234...`, only Welfare sees it.
+- `201 { request }`. `409 request_open`: the member already has a pending request.
+- When Welfare decides, the member gets an email that says only that there is an update (no details), linking to `/portal/emergency`.
+
+## Counseling
+
+Anonymous to staff by design. A thread stores a keyed hash of the member, never their id (see `domain/counseling.ts`), and nothing the member does here is audited. Welfare's replies come from "the Welfare Directorate". No email is sent on a reply: the backend can't tell who to send it to.
+
+### `GET /api/counseling/threads`, `GET /api/counseling/threads/:reference`
+
+The member's threads, most recently active first (up to 20), each with its messages. Someone else's reference answers `404`.
+
+```json
+{ "threads": [{ "reference": "CNS-1A2B3C4D5E", "topic": "academic_stress", "counselorPreference": "sister", "status": "responded",
+                "openedAt": "...", "updatedAt": "...", "messages": [{ "from": "member", "text": "...", "at": "..." }, { "from": "welfare", "text": "...", "at": "..." }] }] }
+```
+
+`topic` is one of `academic_stress`, `family`, `faith`, `relationships`, `mental_health`, `financial`, `other`. `counselorPreference` is `brother`, `sister` or `null`. `status` is `open` (waiting for Welfare), `responded` or `closed`.
+
+### `POST /api/counseling/threads` (verified)
+
+`{ "topic": "academic_stress", "counselorPreference": "sister", "message": "At least 10 characters, up to 3,000." }`. `201 { thread }`. `409 too_many_open_threads` with three threads not yet closed.
+
+### `POST /api/counseling/threads/:reference/messages` (verified)
+
+`{ "text": "..." }` (1 to 3,000 characters). Reopens a closed thread and puts it back in Welfare's open list. `201 { thread }`.
+
 ## Events and tickets
 
 Event pages stay in `frontend/lib/content/events.ts`. The backend only holds what ticketing needs, linked by `slug`. An admin publishes those details with `PUT /api/admin/events/:slug` (see [Staff routes](#staff-routes)). Until that's done for an event, its registration routes answer `404`.
@@ -225,6 +271,14 @@ Each section's roles live in one constant in the route file, so widening access 
 | `GET /api/admin/hostel/requests?status=open\|all\|submitted\|reviewing\|matched\|closed&limit&offset` | welfare, super admin | Open requests oldest first (others newest first), each with `whatsapp`, `updatedAt` and the member's name, matric, gender, level and department; plus `counts` per status |
 | `GET /api/admin/hostel/requests/:reference` | welfare, super admin | One request, as in the list. `404` if there is none |
 | `PATCH /api/admin/hostel/requests/:reference` | welfare, super admin | `{ status: "reviewing" }`, `{ status: "matched", match: { hostelName, area, contact } }` or `{ status: "closed" }`. A match emails the member. `closed` is final (`409 invalid_transition`). Audited |
+| `GET /api/admin/emergency/requests?status=pending\|decided\|approved\|declined\|all&limit&offset` | welfare, super admin | Pending oldest first, others newest first, each with `phone`, `updatedAt`, the member's name, matric, gender, level and department, and `decision.by` (who decided); plus `counts` per status |
+| `GET /api/admin/emergency/requests/:reference` | welfare, super admin | One request, as in the list |
+| `PATCH /api/admin/emergency/requests/:reference` | welfare, super admin | `{ status: "approved", note, amountApprovedNaira? }` or `{ status: "declined", note }`. The note (10 to 1,000 characters) is shown to the member. Final: `409 already_decided`. Emails the member that there's an update. Audited (decision only) |
+| `GET /api/admin/counseling/threads?status=open\|responded\|closed\|all&limit&offset` | welfare, super admin | Open threads longest-waiting first, others most recent first, with `counselorId`; no messages, and never who asked. Plus `counts` |
+| `GET /api/admin/counseling/threads/:reference` | welfare, super admin | One thread with its messages; Welfare replies carry `by`, the colleague who posted it |
+| `POST /api/admin/counseling/threads/:reference/messages` | welfare, super admin | `{ text }` (10 to 3,000): reply as the Directorate. Sets `responded`, reopening a closed thread. Audited (thread id only) |
+| `PATCH /api/admin/counseling/threads/:reference` | welfare, super admin | `{ counselorId }` to route (`409 counselor_unavailable` for a counselor not taking new threads, unless already routed to them), or `{ status: "closed" \| "open" }`. Reopening goes to `responded` if Welfare wrote last, else `open`. Audited |
+| `GET /api/admin/counselors`, `POST /api/admin/counselors`, `PATCH /api/admin/counselors/:id` | welfare, super admin | The counselor list: `{ name, focus?, available? }`. Counselors don't sign in and are never deleted; set `available: false` instead. Audited |
 | `GET /api/admin/events` | PRO, super admin | Every event with ticketing, newest first, with `registrationOpen`, `ticketsIssued` (valid + checked in) and `checkedIn` |
 | `PATCH /api/admin/events/:slug/registration` | PRO, super admin | `{ open: boolean }`: close registration early, or reopen it. Tickets already issued are kept. Saving ticketing details doesn't change it. Members see `registrationOpen: false` and get `409 registration_closed`. Audited |
 | `PUT /api/admin/events/:slug` | PRO, super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. `409 capacity_below_tickets` if capacity would drop below the tickets already issued. Audited |
@@ -255,7 +309,7 @@ The portal reads these routes; there is no sample data left. Server components r
 | `components/portal/profile-forms.tsx` | `PATCH /api/me/profile` |
 | `components/events/event-registration.tsx` | `GET /api/events/:slug`, `POST .../registration` on event pages |
 
-The hostel page is still a written brief with dummy data; only the dashboard's hostel card reads `GET /api/hostel/requests`.
+The hostel page is still a written brief with dummy data; only the dashboard's hostel card reads `GET /api/hostel/requests`. The portal has no emergency or counseling pages yet; their routes are ready for `/portal/emergency` and `/portal/counseling`.
 
 ### Running it locally
 
