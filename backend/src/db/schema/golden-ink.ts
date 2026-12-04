@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { check, date, index, integer, pgEnum, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
-import { pk, randomCode, timestamps } from "./_shared";
+import { check, date, index, integer, pgEnum, pgTable, smallint, text, unique, uuid } from "drizzle-orm/pg-core";
+import { pk, randomCode, timestamps, tstz } from "./_shared";
 
 export const goldenInkSubmissionStatusEnum = pgEnum("golden_ink_submission_status", [
   "pending_upload",
@@ -8,6 +8,8 @@ export const goldenInkSubmissionStatusEnum = pgEnum("golden_ink_submission_statu
   "rejected",
   "reviewed",
 ]);
+/** Decided by the entrant's level: 100 Level is "freshers", everyone else "main". Each has its own three questions. */
+export const goldenInkCategoryEnum = pgEnum("golden_ink_category", ["freshers", "main"]);
 export const goldenInkFileKindEnum = pgEnum("golden_ink_file_kind", ["essay", "first_draft"]);
 export const goldenInkCertificateStatusEnum = pgEnum("golden_ink_certificate_status", [
   "participant",
@@ -16,7 +18,11 @@ export const goldenInkCertificateStatusEnum = pgEnum("golden_ink_certificate_sta
   "third_place",
 ]);
 
-/** One entry per person. File bytes live in object storage; only metadata is stored here. */
+/**
+ * One entry per person: one per email and one per matric number. A row starts as
+ * "pending_upload" and becomes "received" once the essay is confirmed to be in object storage.
+ * File bytes live in object storage; only metadata is stored here.
+ */
 export const goldenInkSubmissions = pgTable(
   "golden_ink_submissions",
   {
@@ -24,22 +30,30 @@ export const goldenInkSubmissions = pgTable(
     name: text("name").notNull(),
     /** Stored lower-case (checked), so the unique index is case-insensitive. Normalise before insert and lookup. */
     email: text("email").notNull(),
-    title: text("title").notNull(),
+    /** Upper-case, no spaces (checked). Normalise before insert and lookup. */
+    matricNumber: text("matric_number").notNull(),
+    category: goldenInkCategoryEnum("category").notNull(),
+    /** Which of the category's three questions was answered: 1, 2 or 3. */
+    question: smallint("question").notNull(),
+    /** When the entrant ticked "I confirm this essay was written by me, not AI." */
+    originalityConfirmedAt: tstz("originality_confirmed_at").notNull(),
     status: goldenInkSubmissionStatusEnum("status").notNull().default("pending_upload"),
     ...timestamps,
   },
   (t) => [
     unique("golden_ink_submissions_email_key").on(t.email),
+    unique("golden_ink_submissions_matric_key").on(t.matricNumber),
+    check("golden_ink_submissions_matric_format", sql`${t.matricNumber} ~ '^[A-Z0-9/-]{6,20}$'`),
+    check("golden_ink_submissions_question_range", sql`${t.question} between 1 and 3`),
     index("golden_ink_submissions_status_idx").on(t.status),
     check("golden_ink_submissions_email_format", sql`${t.email} = lower(${t.email}) and ${t.email} ~ '^[^[:space:]@]+@[^[:space:]@]+$' and char_length(${t.email}) <= 254`),
     check("golden_ink_submissions_name_length", sql`char_length(${t.name}) between 2 and 120`),
-    check("golden_ink_submissions_title_length", sql`char_length(${t.title}) between 1 and 200`),
   ],
 );
 
 /**
- * The rules ask for the final essay and the first draft, so a submission has up to two
- * files. Metadata only; the object key points into storage.
+ * A submission's files. The 2026 rules ask for the essay only ("first_draft" is from an earlier
+ * draft of the rules and is unused). Metadata only; the object key points into storage.
  */
 export const goldenInkFiles = pgTable(
   "golden_ink_files",

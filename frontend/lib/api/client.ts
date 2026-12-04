@@ -65,6 +65,12 @@ const MESSAGES: Record<string, string> = {
   event_full: "Sorry, this event is full.",
   registration_closed: "Registration for this event has closed.",
   request_open: "You already have an open hostel request.",
+  // Golden Ink
+  already_submitted: "An essay has already been submitted with this email address or matric number. Each person may enter once.",
+  submissions_closed: "Submissions have closed.",
+  golden_ink_unavailable: "Submissions are not open on the website yet. Please check back shortly.",
+  upload_missing: "We did not receive your file. Please complete the security check and press Submit again.",
+  file_too_large: "The file must be 5 MB or smaller.",
 };
 
 /** The message to show for an error code. */

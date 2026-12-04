@@ -25,15 +25,14 @@ export const countdowns: Countdown[] = [
     todayMessage: "Resumption is today. Welcome back to campus!",
     link: { href: "/events", label: "See events" },
   },
-  // Not announced yet (goldenInkAnnounced in lib/content/golden-ink.ts). On announcement day, change
-  // this back to the deadline countdown: title "Golden Ink essay deadline", no teaser,
-  // todayMessage "Golden Ink submissions have closed. Judging is under way.", and the details link.
+  // Before the announcement (goldenInkAnnounced in lib/content/golden-ink.ts) this was a teaser:
+  // title "The Golden Ink Essay Competition is coming", teaser: true, no link.
   {
-    id: "golden-ink-teaser-2026",
-    title: "The Golden Ink Essay Competition is coming",
-    target: "2026-12-31T23:59:00+01:00", // the teaser stops showing here at the latest
-    todayMessage: "",
-    teaser: true,
+    id: "golden-ink-2026",
+    title: "Golden Ink essay deadline",
+    target: "2026-12-31T23:59:00+01:00", // keep in step with goldenInk.deadline
+    todayMessage: "Golden Ink submissions have closed. Judging is under way.",
+    link: { href: "/events/golden-ink", label: "Details & questions" },
   },
   {
     id: "mis-1-2026",

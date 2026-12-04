@@ -18,11 +18,13 @@ import { toPublicError } from "./lib/errors";
 import { QuietHealthLogController } from "./lib/log-controller";
 import { createDoiClient } from "./newsletter/brevo";
 import { createPaystackClient } from "./payments/paystack";
+import { createR2Store, type ObjectStore } from "./storage/r2";
 import { adminRoutes } from "./routes/admin";
 import { accountRoutes, publicAuthRoutes, type AuthRouteDeps } from "./routes/auth";
 import { cbtRoutes } from "./routes/cbt";
 import { cbtAdminRoutes } from "./routes/cbt-admin";
 import { eventRoutes } from "./routes/events";
+import { goldenInkAdminRoutes, goldenInkRoutes } from "./routes/golden-ink";
 import { gpaRoutes } from "./routes/gpa";
 import { healthRoutes } from "./routes/health";
 import { hostelRoutes } from "./routes/hostel";
@@ -56,9 +58,11 @@ type Deps = {
   brevoFetch?: typeof fetch;
   /** Stands in for fetch in Paystack calls (tests only). */
   paystackFetch?: typeof fetch;
+  /** Stands in for the R2 bucket (tests only). */
+  objectStore?: ObjectStore;
 };
 
-export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs, brevoFetch, paystackFetch }: Deps) {
+export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, responseFloorMs, brevoFetch, paystackFetch, objectStore }: Deps) {
   const app = Fastify({
     loggerInstance: log,
     logController: new QuietHealthLogController(),
@@ -166,8 +170,8 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
     responseFloorMs: responseFloorMs ?? 600,
   };
 
-  // Public: health checks, the sign-up / sign-in / verify / reset flows and the newsletter signup.
-  // Nothing else belongs here.
+  // Public: health checks, the sign-up / sign-in / verify / reset flows, the newsletter signup and
+  // (below) Golden Ink entries. Nothing else belongs here.
   await app.register(healthRoutes);
   await app.register(publicAuthRoutes(routeDeps));
   await app.register(
@@ -186,6 +190,14 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
       responseFloorMs: responseFloorMs ?? 1_500,
     }),
   );
+
+  const store =
+    objectStore ??
+    (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET
+      ? createR2Store({ accountId: env.R2_ACCOUNT_ID, accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY, bucket: env.R2_BUCKET })
+      : null);
+  // Public too: entrants need no account. Protected by Turnstile, a rate limit and one entry per person.
+  await app.register(goldenInkRoutes({ env, db, store, mailer: theMailer, background, verifyTurnstile: routeDeps.verifyTurnstile }));
 
   const portalDeps = { auditSecret: env.AUDIT_HMAC_SECRET, db, mailer: theMailer, background, appUrl: env.APP_URL };
   const paystack = env.PAYSTACK_SECRET_KEY ? createPaystackClient({ secretKey: env.PAYSTACK_SECRET_KEY, fetchImpl: paystackFetch }) : null;
@@ -207,6 +219,7 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
     await scope.register(cbtRoutes({ db }));
     await scope.register(cbtAdminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
     await scope.register(paymentRoutes({ ...portalDeps, paystack }));
+    await scope.register(goldenInkAdminRoutes({ db, store }));
   });
 
   return app;

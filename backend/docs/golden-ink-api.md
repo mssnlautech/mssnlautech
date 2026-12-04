@@ -1,0 +1,95 @@
+# Golden Ink submissions
+
+The Golden Ink Essay Competition form on `/events/golden-ink` and the organisers' export. Essays are
+stored in a Cloudflare R2 bucket; the database holds each entry's details and the file's key. The
+browser uploads straight to R2 with a short-lived signed URL, so file bytes never pass through
+Netlify or this API.
+
+Rules (deadline, categories, file types, 5 MB limit) are in `src/domain/golden-ink.ts`. Keep them in
+step with `frontend/lib/content/golden-ink.ts`.
+
+## Entrant routes (public)
+
+Both sit behind the proxy secret and the Origin check like every other route. No account is needed.
+
+### `POST /api/golden-ink/submissions`
+
+```json
+{
+  "fullName": "Aisha Bello",
+  "matricNumber": "2024000123",
+  "email": "aisha@example.com",
+  "category": "freshers",
+  "question": 2,
+  "confirmOriginal": true,
+  "file": { "name": "essay.docx", "size": 48213 },
+  "turnstileToken": "..."
+}
+```
+
+- `category` is `freshers` (100 Level) or `main` (200 Level and above); `question` is 1, 2 or 3 within that category.
+- `file.name` must end in `.pdf`, `.doc` or `.docx`; `file.size` is at most 5 MB.
+- Limited to 15 attempts an hour per address, then Turnstile is verified (fail closed).
+
+Answers `200` with where to upload:
+
+```json
+{ "id": "<uuid>", "upload": { "method": "PUT", "url": "https://...", "headers": { "content-type": "application/pdf" } }, "expiresInSec": 600 }
+```
+
+The browser must `PUT` the file to `upload.url` with exactly those headers within 10 minutes.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `validation_error`, `captcha_failed` | Bad field (see `issues`) or failed security check. |
+| 403 | `submissions_closed` | Past the deadline. |
+| 409 | `already_submitted` | A finished entry exists for this email or matric number. |
+| 429 | `rate_limited` | Too many attempts from this address. |
+| 503 | `golden_ink_unavailable` | The `R2_` variables are not set. |
+
+An entry whose upload never finished is not an entry: submitting again with the same email or
+matric number reuses the row and issues a new upload URL.
+
+### `POST /api/golden-ink/submissions/:id/complete`
+
+Called after the upload. The API checks the object exists in R2 and is within the size limit, marks
+the entry `received` and emails a confirmation. Safe to repeat. `409 upload_missing` if nothing
+was uploaded; `413 file_too_large` (and the object is deleted) if it is over 5 MB.
+
+## Organiser routes (signed in)
+
+For members holding `super_admin`, `pro` or `general_secretary` (`GOLDEN_INK_STAFF_ROLES` in
+`src/routes/golden-ink.ts`). The frontend page is `/portal/golden-ink`.
+
+| Route | Answer |
+| --- | --- |
+| `GET /api/admin/golden-ink/submissions` | Every finished entry: name, matric number, email, category, question, status, time, file name and size. |
+| `GET /api/admin/golden-ink/submissions.csv` | The same as a CSV download (opens in Excel and Google Sheets). |
+| `GET /api/admin/golden-ink/submissions/:id/file` | `{ "url": "..." }`: a link to that essay, valid for 5 minutes. |
+
+Essays are also browsable in the Cloudflare dashboard (R2, the bucket, `golden-ink/2026/<category>/`).
+Each object is named `<matric>-<name>-<random>.<ext>`, and the CSV's last column is the same key.
+
+## Cloudflare R2 setup
+
+1. **Bucket.** Cloudflare dashboard, R2, Create bucket (for example `mssn-golden-ink`). Leave public access off.
+2. **CORS.** Bucket, Settings, CORS policy. Paste this with the site's real origin:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://mssnlautech.org"],
+       "AllowedMethods": ["PUT"],
+       "AllowedHeaders": ["content-type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+   Add `http://localhost:3000` to `AllowedOrigins` on a separate development bucket only.
+3. **API token.** R2, Manage API tokens, Create: permission "Object Read & Write", limited to this bucket. Copy the access key id and secret access key (shown once).
+4. **Variables on the backend host:** `R2_ACCOUNT_ID` (the 32-character id on the R2 overview page), `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. All four or none; with none, the routes above answer 503 and nothing else changes.
+5. **Migrations.** `npm run db:migrate` applies `0007` and `0008`. `0008` adds required columns, so it fails if `golden_ink_submissions` already has rows (a seeded development database): delete those rows first.
+
+Check after deploying: submit a test entry on the page, confirm the email arrives, find it on
+`/portal/golden-ink` and download the file.
