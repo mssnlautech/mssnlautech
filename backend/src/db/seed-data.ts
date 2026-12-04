@@ -138,7 +138,7 @@ export async function seedDatabase(db: Database) {
 
     await tx
       .insert(t.goldenInkSubmissions)
-      .values({ id: id(80), name: "Seed Entrant", email: "seed.entrant@example.com", title: "A fake essay title", status: "reviewed" })
+      .values({ id: id(80), name: "Seed Entrant", email: "seed.entrant@example.com", matricNumber: "2023000080", category: "main", question: 1, originalityConfirmedAt: new Date("2026-12-01T10:00:00+01:00"), status: "reviewed" })
       .onConflictDoNothing();
     await tx
       .insert(t.goldenInkCertificates)

@@ -32,6 +32,9 @@ const positiveId = z
 /** Empty means unset, so `KEY=` in an env file behaves like leaving the line out. */
 const optionalEmail = z.preprocess((v) => (v === "" ? undefined : v), z.email("must be an email address").optional());
 
+/** Empty means unset, and stray whitespace from a pasted value is dropped. */
+const optionalText = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : typeof v === "string" ? v.trim() : v), schema.optional());
+
 function parseUrl(value: string) {
   try {
     return new URL(value);
@@ -112,8 +115,23 @@ const runtimeEnvSchema = z
       (v) => (v === "" ? undefined : v),
       z.string().regex(/^sk_(live|test)_[A-Za-z0-9]{20,}$/, "must be a Paystack secret key (sk_live_... or sk_test_...)").optional(),
     ),
+    /**
+     * Cloudflare R2, where Golden Ink essays are stored. Optional, all four or none: without them
+     * the Golden Ink routes answer 503 and the rest of the API is unaffected.
+     */
+    R2_ACCOUNT_ID: optionalText(z.string().regex(/^[a-f0-9]{32}$/, "must be the 32-character Cloudflare account id")),
+    R2_ACCESS_KEY_ID: optionalText(z.string().min(16, "must be an R2 API token's access key id")),
+    R2_SECRET_ACCESS_KEY: optionalText(z.string().min(32, "must be an R2 API token's secret access key")),
+    R2_BUCKET: optionalText(z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, "must be a bucket name")),
   })
   .superRefine((env, ctx) => {
+    const r2 = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"] as const;
+    const r2Set = r2.filter((name) => env[name] !== undefined);
+    if (r2Set.length > 0 && r2Set.length < r2.length) {
+      for (const name of r2.filter((n) => env[n] === undefined)) {
+        ctx.addIssue({ code: "custom", path: [name], message: "is required when any R2_ variable is set" });
+      }
+    }
     if (isNeon(env.DATABASE_URL) && !isPooler(env.DATABASE_URL)) {
       ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "must be the pooled Neon URL (host contains -pooler)" });
     }

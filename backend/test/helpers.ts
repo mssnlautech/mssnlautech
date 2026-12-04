@@ -12,6 +12,7 @@ import * as schema from "../src/db/schema";
 import { loadEnv, type Env } from "../src/env";
 import { AppError } from "../src/lib/errors";
 import { createLogger } from "../src/logger";
+import type { ObjectStore } from "../src/storage/r2";
 
 export const ORIGIN = "http://localhost:3000";
 export const GOOD_CAPTCHA = "good-captcha-token";
@@ -64,7 +65,7 @@ export type TestApp = {
  * and Paystack calls to `paystackFetch`.
  */
 export async function makeApp(
-  opts: { db?: Database; env?: Record<string, string>; floorMs?: number; log?: Logger; brevoFetch?: typeof fetch; paystackFetch?: typeof fetch } = {},
+  opts: { db?: Database; env?: Record<string, string>; floorMs?: number; log?: Logger; brevoFetch?: typeof fetch; paystackFetch?: typeof fetch; objectStore?: ObjectStore } = {},
 ): Promise<TestApp> {
   const created = opts.db ? null : await createTestDb();
   const db = opts.db ?? created!.db;
@@ -90,6 +91,7 @@ export async function makeApp(
     brevoFetch: opts.brevoFetch ?? (async () => new Response("{}", { status: 201 })),
     // Paystack is never reached from tests: by default every call fails like an outage.
     paystackFetch: opts.paystackFetch ?? (async () => new Response("{}", { status: 500 })),
+    objectStore: opts.objectStore,
   });
   await app.ready();
   return {

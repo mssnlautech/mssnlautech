@@ -50,16 +50,16 @@ export function GoldenInkCta({ className }: { className?: string }) {
         {goldenInk.name}
       </h2>
       <p className="mt-4 max-w-2xl text-lg text-white/80">
-        {goldenInk.tagline} Pick one of three questions, write your best argument in 1,000 words, and win up to{" "}
-        {goldenInk.prizes[0].amount}.
+        {goldenInk.tagline} Pick one of three questions, write your best argument in {goldenInk.maxWords.toLocaleString("en-NG")}{" "}
+        words or fewer, and compete for a prize.
       </p>
 
       <ul className="mt-6 flex flex-wrap gap-2">
-        {goldenInk.prizes.map((p) => (
-          <li key={p.place} className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
+        {goldenInk.categories.map((c) => (
+          <li key={c.id} className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
             <HugeiconsIcon icon={Award01Icon} size={16} className="shrink-0 text-brand-lime" />
-            <span className="text-white/75">{p.place}</span>
-            <span className="font-semibold">{p.amount}</span>
+            <span className="font-semibold">{c.name}</span>
+            <span className="text-white/75">{c.who}</span>
           </li>
         ))}
       </ul>

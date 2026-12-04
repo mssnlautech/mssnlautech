@@ -14,7 +14,7 @@ Public pages, in `app/(public)/`:
 | `/about` | About, including the committees |
 | `/directorate`, `/directorate/[slug]` | Directorates and one page per directorate |
 | `/events`, `/events/[slug]` | Events and weekly programmes, and one page per event |
-| `/events/golden-ink`, `/events/golden-ink/verify` | The Golden Ink essay competition and its certificate check |
+| `/events/golden-ink`, `/events/golden-ink/verify` | The Golden Ink essay competition, its submission form (backend/docs/golden-ink-api.md) and its certificate check. Organisers export entries at `/portal/golden-ink` |
 | `/executives` | The current executives |
 | `/faq` | Questions and answers |
 | `/press`, `/press/[slug]` | MSSN Press: the article list (filterable by category) and one page per article |

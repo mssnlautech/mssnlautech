@@ -1,0 +1,187 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { essayObjectKey, GOLDEN_INK_MAX_FILE_BYTES } from "../src/domain/golden-ink";
+import { loadEnv } from "../src/env";
+import { createR2Store, type ObjectStore } from "../src/storage/r2";
+import { GOOD_CAPTCHA, call, createSignedInUser, giveRole, makeApp, nextId, testEnv, type TestApp } from "./helpers";
+
+const START = "/api/golden-ink/submissions";
+
+/** An in-memory bucket: `objects` maps a key to the size "uploaded" to it. */
+function fakeStore() {
+  const objects = new Map<string, number>();
+  const keyOf = (url: string) => decodeURIComponent(new URL(url).pathname.slice(1));
+  const store: ObjectStore = {
+    presignUpload: async (key) => `https://bucket.example/${key}?signed=put`,
+    presignDownload: async (key, { filename }) => `https://bucket.example/${key}?signed=get&name=${encodeURIComponent(filename)}`,
+    head: async (key) => (objects.has(key) ? { sizeBytes: objects.get(key)! } : null),
+    remove: async (key) => void objects.delete(key),
+  };
+  return { store, objects, upload: (url: string, size: number) => objects.set(keyOf(url), size) };
+}
+
+const bucket = fakeStore();
+let t: TestApp;
+
+beforeAll(async () => {
+  t = await makeApp({ objectStore: bucket.store });
+});
+afterAll(async () => {
+  await t.close();
+});
+
+const entry = (overrides: Record<string, unknown> = {}) => {
+  const n = nextId();
+  return {
+    fullName: "Aisha Bello",
+    matricNumber: `2024${String(100000 + n).padStart(6, "0")}`,
+    email: `writer${n}@example.com`,
+    category: "freshers",
+    question: 2,
+    confirmOriginal: true,
+    file: { name: "My Essay.docx", size: 48_000 },
+    turnstileToken: GOOD_CAPTCHA,
+    ...overrides,
+  };
+};
+const start = (body: Record<string, unknown>) => call(t, "POST", START, body);
+const complete = (id: string) => call(t, "POST", `${START}/${id}/complete`, {});
+const json = <T = Record<string, unknown>>(res: { body: string }) => JSON.parse(res.body) as T;
+const code = (res: { body: string }) => json<{ error: { code: string } }>(res).error.code;
+type Started = { id: string; upload: { method: string; url: string; headers: Record<string, string> } };
+
+/** A whole entry: form accepted, file "uploaded", upload confirmed. */
+async function submit(body = entry()) {
+  const started = json<Started>(await start(body));
+  bucket.upload(started.upload.url, body.file.size);
+  expect((await complete(started.id)).statusCode).toBe(200);
+  await t.settle();
+  return { body, id: started.id };
+}
+
+describe("golden ink submission", () => {
+  it("accepts an entry, hands out an upload URL and confirms the upload by email", async () => {
+    const body = entry();
+    const res = await start(body);
+    expect(res.statusCode).toBe(200);
+    const started = json<Started>(res);
+    expect(started.upload.method).toBe("PUT");
+    expect(started.upload.url).toContain(`golden-ink/2026/freshers/${body.matricNumber}-aisha-bello-`);
+    expect(started.upload.url).toMatch(/\.docx\?/);
+    expect(started.upload.headers["content-type"]).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+
+    // Not an entry until the file is really there.
+    expect(code(await complete(started.id))).toBe("upload_missing");
+    expect(t.sent.some((m) => m.to === body.email)).toBe(false);
+
+    bucket.upload(started.upload.url, 51_234);
+    expect(json(await complete(started.id))).toMatchObject({ status: "received" });
+    // A repeated confirmation is answered the same and sends nothing more.
+    expect(json(await complete(started.id))).toMatchObject({ status: "received" });
+    await t.settle();
+    const mails = t.sent.filter((m) => m.to === body.email);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.text).toContain("Freshers (100 Level), question 2");
+  });
+
+  it("allows one entry per email and per matric number, in any spelling", async () => {
+    const { body } = await submit();
+    expect(code(await start(entry({ email: body.email.toUpperCase() })))).toBe("already_submitted");
+    expect(code(await start(entry({ matricNumber: ` ${body.matricNumber.slice(0, 4)} ${body.matricNumber.slice(4)} ` })))).toBe("already_submitted");
+  });
+
+  it("lets an entrant start again when the first upload never finished", async () => {
+    const body = entry();
+    const first = json<Started>(await start(body));
+    const second = json<Started>(await start({ ...body, question: 3, file: { name: "final.pdf", size: 90_000 } }));
+    expect(second.id).toBe(first.id);
+    expect(second.upload.url).not.toBe(first.upload.url);
+    expect(second.upload.headers["content-type"]).toBe("application/pdf");
+    // The abandoned upload no longer counts.
+    bucket.upload(first.upload.url, 1000);
+    expect(code(await complete(first.id))).toBe("upload_missing");
+  });
+
+  it("refuses bad input", async () => {
+    const bad = async (overrides: Record<string, unknown>) => (await start(entry(overrides))).statusCode;
+    expect(await bad({ confirmOriginal: false })).toBe(400);
+    expect(await bad({ category: "staff" })).toBe(400);
+    expect(await bad({ question: 4 })).toBe(400);
+    expect(await bad({ matricNumber: "12" })).toBe(400);
+    expect(await bad({ file: { name: "essay.exe", size: 100 } })).toBe(400);
+    expect(await bad({ file: { name: "essay.pdf", size: GOLDEN_INK_MAX_FILE_BYTES + 1 } })).toBe(400);
+    expect(code(await start(entry({ turnstileToken: "nope" })))).toBe("captcha_failed");
+  });
+
+  it("rejects and deletes an upload larger than the form declared it would be", async () => {
+    const started = json<Started>(await start(entry()));
+    bucket.upload(started.upload.url, GOLDEN_INK_MAX_FILE_BYTES + 1);
+    const res = await complete(started.id);
+    expect(res.statusCode).toBe(413);
+    expect(bucket.objects.has(decodeURIComponent(new URL(started.upload.url).pathname.slice(1)))).toBe(false);
+  });
+
+  it("answers 503 when object storage is not configured", async () => {
+    const bare = await makeApp();
+    try {
+      const res = await call(bare, "POST", START, entry());
+      expect(res.statusCode).toBe(503);
+      expect(code(res)).toBe("golden_ink_unavailable");
+    } finally {
+      await bare.close();
+    }
+  });
+});
+
+describe("golden ink staff export", () => {
+  it("is for the organising offices only, and lists finished entries with a CSV and file links", async () => {
+    const { body, id } = await submit(entry({ category: "main" }));
+    const pending = json<Started>(await start(entry()));
+
+    expect((await call(t, "GET", "/api/admin/golden-ink/submissions")).statusCode).toBe(401);
+    const member = await createSignedInUser(t);
+    expect((await call(t, "GET", "/api/admin/golden-ink/submissions", undefined, { cookie: member.cookie })).statusCode).toBe(403);
+
+    await giveRole(t.db, member.body.matricNumber, "pro");
+    const list = await call(t, "GET", "/api/admin/golden-ink/submissions", undefined, { cookie: member.cookie });
+    expect(list.statusCode).toBe(200);
+    const rows = json<{ submissions: Record<string, unknown>[] }>(list).submissions;
+    const mine = rows.find((r) => r.id === id);
+    expect(mine).toMatchObject({ name: body.fullName, matricNumber: body.matricNumber, email: body.email, category: "main", question: 2, status: "received", filename: "My Essay.docx" });
+    expect(mine).not.toHaveProperty("objectKey");
+    expect(rows.some((r) => r.id === pending.id)).toBe(false);
+
+    const csv = await call(t, "GET", "/api/admin/golden-ink/submissions.csv", undefined, { cookie: member.cookie });
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.body).toContain(`${body.fullName},${body.matricNumber},${body.email},Main (200 Level and above),2,received,`);
+
+    const file = await call(t, "GET", `/api/admin/golden-ink/submissions/${id}/file`, undefined, { cookie: member.cookie });
+    expect(json<{ url: string }>(file).url).toContain("signed=get");
+    expect((await call(t, "GET", `/api/admin/golden-ink/submissions/${pending.id}/file`, undefined, { cookie: member.cookie })).statusCode).toBe(404);
+  });
+});
+
+describe("golden ink units", () => {
+  it("builds a readable, safe object key", () => {
+    expect(essayObjectKey({ category: "main", matricNumber: "ODL/21/0045", fullName: "Zaynab O'Bello-Ade", extension: "pdf", random: "abc123" })).toBe(
+      "golden-ink/2026/main/ODL-21-0045-zaynab-o-bello-ade-abc123.pdf",
+    );
+  });
+
+  it("signs R2 upload and download URLs without calling out", async () => {
+    const store = createR2Store({ accountId: "a".repeat(32), accessKeyId: "k".repeat(32), secretAccessKey: "s".repeat(64), bucket: "golden-ink" });
+    const put = new URL(await store.presignUpload("golden-ink/2026/main/x y.pdf", { contentType: "application/pdf", expiresInSec: 600 }));
+    expect(put.origin + put.pathname).toBe(`https://${"a".repeat(32)}.r2.cloudflarestorage.com/golden-ink/golden-ink/2026/main/x%20y.pdf`);
+    expect(put.searchParams.get("X-Amz-Expires")).toBe("600");
+    expect(put.searchParams.get("X-Amz-SignedHeaders")).toBe("content-type;host");
+    expect(put.searchParams.get("X-Amz-Signature")).toMatch(/^[a-f0-9]{64}$/);
+    const get = new URL(await store.presignDownload("k.pdf", { filename: 'a"b.pdf', expiresInSec: 300 }));
+    expect(get.searchParams.get("response-content-disposition")).toBe('attachment; filename="a_b.pdf"');
+  });
+
+  it("wants all four R2 variables or none", () => {
+    const base = { ...process.env, ...Object.fromEntries(Object.entries(testEnv()).map(([k, v]) => [k, Array.isArray(v) ? v.join(",") : String(v)])) };
+    expect(() => loadEnv({ ...base, R2_BUCKET: "golden-ink" })).toThrow(/R2_ACCOUNT_ID/);
+    expect(loadEnv({ ...base, R2_BUCKET: "" }).R2_BUCKET).toBeUndefined();
+  });
+});

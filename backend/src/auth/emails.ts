@@ -133,3 +133,16 @@ export function paymentReceiptEmail(p: { to: string; name: string; description: 
     ),
   };
 }
+
+/** Confirms a Golden Ink entry once the essay is safely stored. */
+export function goldenInkReceivedEmail(p: { to: string; name: string; category: string; question: number }): Mail {
+  const greeting = `Assalamu alaikum ${firstName(p.name)},`;
+  const received = `We have received your Golden Ink Essay Competition entry: ${p.category}, question ${p.question}.`;
+  const next = "Every essay is read by a person. Your score, written feedback and certificate will be sent to this address after judging. Each person may enter once, so this entry is final.";
+  return {
+    to: p.to,
+    subject: "Golden Ink: we have received your essay",
+    text: `${greeting}\n\n${received}\n\n${next}`,
+    html: layout("We have received your essay", [escapeHtml(greeting), escapeHtml(received), next]),
+  };
+}

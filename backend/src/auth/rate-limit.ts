@@ -132,4 +132,6 @@ export const policies = {
   newsletterIp: { limit: 20, windowSec: HOUR, blockBaseSec: 5 * 60, blockMaxSec: HOUR },
   newsletterEmail: { limit: 1, windowSec: HOUR, blockBaseSec: HOUR, blockMaxSec: HOUR },
   newsletterEmailDay: { limit: 3, windowSec: 24 * HOUR, blockBaseSec: 24 * HOUR, blockMaxSec: 24 * HOUR },
+  // Golden Ink entries. Per address only: one entry per email and matric number is enforced by the table.
+  goldenInkIp: { limit: 15, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
 } satisfies Record<string, Policy>;
