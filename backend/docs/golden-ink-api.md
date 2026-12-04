@@ -67,6 +67,24 @@ For members holding `super_admin`, `pro` or `general_secretary` (`GOLDEN_INK_STA
 | `GET /api/admin/golden-ink/submissions.csv` | The same as a CSV download (opens in Excel and Google Sheets). |
 | `GET /api/admin/golden-ink/submissions/:id/file` | `{ "url": "..." }`: a link to that essay, valid for 5 minutes. |
 
+## Export command (no website sign-in needed)
+
+For when the member portal is off, or for a bulk copy. From `backend/`, with `DATABASE_URL` (the
+pooled `mssn_app` URL) and the four `R2_` variables in `backend/.env.local`; nothing else is needed:
+
+```sh
+npm ci                                        # first time only
+npm run golden-ink:export                     # golden-ink-submissions-<date>.csv in the current folder
+npm run golden-ink:export -- --files essays   # also saves every essay into essays/freshers and essays/main
+npm run golden-ink:export -- --out entries.csv
+```
+
+- The CSV opens in Excel and Google Sheets. Its last column is a download link per essay that works
+  for 7 days; run the command again for fresh links.
+- `--files` skips essays already downloaded, so re-running only fetches new entries.
+- Read-only: it never changes the database or the bucket. The terminal shows counts and paths only.
+- The CSV holds names, emails and matric numbers: share it only with the organisers.
+
 Essays are also browsable in the Cloudflare dashboard (R2, the bucket, `golden-ink/2026/<category>/`).
 Each object is named `<matric>-<name>-<random>.<ext>`, and the CSV's last column is the same key.
 

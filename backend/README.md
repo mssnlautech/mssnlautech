@@ -11,7 +11,7 @@ src/
   env.ts           zod env validation (fails fast, never prints values)
   logger.ts        pino with redaction
   auth/            Better Auth setup, registration, rate limiter, Turnstile, mailer, audit, guards
-  admin/           the one-off admin:create and mail:test CLIs
+  admin/           the one-off admin:create, mail:test and golden-ink:export CLIs
   newsletter/      Brevo double opt-in client
   payments/        Paystack client and webhook signature check, payment settlement
   routes/          health, auth (public + account), me, admin, newsletter, gpa, hostel, events,
@@ -79,7 +79,7 @@ Every route except `/health` and the Paystack webhook needs the proxy secret onc
 5. `ALLOW_SEED=true npm run db:seed` loads fake data. It refuses to run if `NODE_ENV=production` or `ALLOW_SEED` is not `true`, and is safe to run twice.
 6. `npm run dev`, then `curl localhost:10000/health` and `curl localhost:10000/ready`.
 
-Scripts: `dev`, `build`, `start` (runs `dist/`), `lint`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:studio`, `db:seed`, `admin:create`, `mail:test`.
+Scripts: `dev`, `build`, `start` (runs `dist/`), `lint`, `typecheck`, `test`, `db:generate`, `db:migrate`, `db:studio`, `db:seed`, `admin:create`, `mail:test`, `golden-ink:export` ([docs/golden-ink-api.md](docs/golden-ink-api.md#export-command-no-website-sign-in-needed)).
 
 Migration `0003` adds a foreign key from `members.user_id` to the new auth `user` table. It fails if `members` already holds rows whose `user_id` is not a real auth user, which is exactly what the earlier dev seed created (`seed-user-aisha`, `seed-user-yusuf`). If you seeded your Neon dev branch, clear it first (dev branches only): `truncate members cascade;` in the SQL editor, then migrate and re-seed. The migrations run in one transaction, so a failure leaves the database unchanged.
 

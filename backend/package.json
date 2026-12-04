@@ -20,7 +20,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "admin:create": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local src/admin/create-cli.ts",
-    "mail:test": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local src/admin/mail-test-cli.ts"
+    "mail:test": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local src/admin/mail-test-cli.ts",
+    "golden-ink:export": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local src/admin/golden-ink-export-cli.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.2",
