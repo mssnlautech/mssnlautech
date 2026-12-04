@@ -185,3 +185,43 @@ describe("golden ink units", () => {
     expect(loadEnv({ ...base, R2_BUCKET: "" }).R2_BUCKET).toBeUndefined();
   });
 });
+
+describe("golden ink export command", () => {
+  it("writes a CSV with essay links and downloads each essay once", async () => {
+    const { mkdtemp, readFile, readdir, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { downloadEssays, essayLinks, goldenInkCsv, listGoldenInkEntries } = await import("../src/admin/golden-ink-export");
+
+    const { body, id } = await submit(entry({ fullName: "Musa Ade", category: "main", file: { name: "=sum(1).pdf", size: 3 } }));
+    const rows = (await listGoldenInkEntries(t.db)).filter((r) => r.id === id);
+    expect(rows).toHaveLength(1);
+
+    const links = await essayLinks(bucket.store, rows, new Date("2026-12-04T10:00:00Z"));
+    expect(links.header).toBe("Essay link (works until 2026-12-11)");
+    const csv = goldenInkCsv(rows, links);
+    expect(csv.startsWith("﻿Full name,")).toBe(true);
+    expect(csv).toContain(`Musa Ade,${body.matricNumber},${body.email},Main (200 Level and above),2,received,`);
+    // A file name that looks like a formula is defused.
+    expect(csv).toContain(",'=sum(1).pdf,");
+    expect(csv).toContain("signed=get");
+
+    const dir = await mkdtemp(join(tmpdir(), "golden-ink-"));
+    try {
+      const fetched: string[] = [];
+      const fetchImpl = (async (url: string) => {
+        fetched.push(url);
+        return new Response("abc");
+      }) as unknown as typeof fetch;
+      expect(await downloadEssays(bucket.store, rows, dir, fetchImpl)).toEqual({ downloaded: 1, skipped: 0, failed: [] });
+      const [file] = await readdir(join(dir, "main"));
+      expect(file).toMatch(new RegExp(`^${body.matricNumber}-musa-ade-[a-f0-9]{12}\\.pdf$`));
+      expect(await readFile(join(dir, "main", file!), "utf8")).toBe("abc");
+      // A second run finds it already there.
+      expect(await downloadEssays(bucket.store, rows, dir, fetchImpl)).toEqual({ downloaded: 0, skipped: 1, failed: [] });
+      expect(fetched).toHaveLength(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

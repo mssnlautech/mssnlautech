@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { goldenInkCsv, listGoldenInkEntries } from "../admin/golden-ink-export";
 import { goldenInkReceivedEmail } from "../auth/emails";
 import { requireRole } from "../auth/guards";
 import type { Background, Mailer } from "../auth/mailer";
@@ -173,58 +174,23 @@ export function goldenInkRoutes(deps: GoldenInkRouteDeps): FastifyPluginAsync {
   };
 }
 
-const csvCell = (value: string | number) => {
-  let s = String(value);
-  // Names and file names are typed by entrants: stop a spreadsheet reading one as a formula.
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
 /** The staff half, registered inside the signed-in scope: list, CSV export and file download. */
 export function goldenInkAdminRoutes(deps: Pick<GoldenInkRouteDeps, "db" | "store">): FastifyPluginAsync {
   const { db, store } = deps;
   const guard = { preHandler: requireRole(...GOLDEN_INK_STAFF_ROLES) };
 
-  const entries = () =>
-    db
-      .select({
-        id: goldenInkSubmissions.id,
-        name: goldenInkSubmissions.name,
-        matricNumber: goldenInkSubmissions.matricNumber,
-        email: goldenInkSubmissions.email,
-        category: goldenInkSubmissions.category,
-        question: goldenInkSubmissions.question,
-        status: goldenInkSubmissions.status,
-        submittedAt: goldenInkSubmissions.updatedAt,
-        filename: goldenInkFiles.originalFilename,
-        sizeBytes: goldenInkFiles.sizeBytes,
-        objectKey: goldenInkFiles.objectKey,
-      })
-      .from(goldenInkSubmissions)
-      .innerJoin(goldenInkFiles, and(eq(goldenInkFiles.submissionId, goldenInkSubmissions.id), eq(goldenInkFiles.kind, "essay")))
-      // Entries whose upload never finished are not entries.
-      .where(or(eq(goldenInkSubmissions.status, "received"), eq(goldenInkSubmissions.status, "reviewed"), eq(goldenInkSubmissions.status, "rejected")))
-      .orderBy(asc(goldenInkSubmissions.category), asc(goldenInkSubmissions.updatedAt));
-
   return async (app) => {
     app.get("/api/admin/golden-ink/submissions", guard, async () => {
-      const rows = await entries();
+      const rows = await listGoldenInkEntries(db);
       return { submissions: rows.map(({ objectKey: _key, ...r }) => r) };
     });
 
     app.get("/api/admin/golden-ink/submissions.csv", guard, async (_request, reply) => {
-      const rows = await entries();
-      const header = ["Full name", "Matric number", "Email", "Category", "Question", "Status", "Submitted (UTC)", "File name", "File size (bytes)", "Storage key"];
-      const lines = rows.map((r) =>
-        [r.name, r.matricNumber, r.email, GOLDEN_INK_CATEGORY_LABELS[r.category], r.question, r.status, r.submittedAt.toISOString(), r.filename, r.sizeBytes, r.objectKey]
-          .map(csvCell)
-          .join(","),
-      );
+      const rows = await listGoldenInkEntries(db);
       void reply.header("content-type", "text/csv; charset=utf-8");
       void reply.header("content-disposition", 'attachment; filename="golden-ink-submissions.csv"');
       void reply.header("cache-control", "no-store");
-      // BOM so Excel reads names as UTF-8.
-      return `\uFEFF${[header.join(","), ...lines].join("\r\n")}\r\n`;
+      return goldenInkCsv(rows);
     });
 
     /** A short-lived link to one essay. */
