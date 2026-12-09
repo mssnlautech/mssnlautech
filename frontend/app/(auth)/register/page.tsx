@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RegisterForm } from "@/components/auth/register-form";
-import { getCurrentMember } from "@/lib/auth/session";
+import { DAWRAH_ORGANIZER_PATH, getCurrentMember } from "@/lib/auth/session";
+import { features } from "@/lib/features";
 
 export const metadata: Metadata = {
   title: "Create an account",
@@ -10,16 +11,23 @@ export const metadata: Metadata = {
 };
 
 export default async function RegisterPage() {
-  if ((await getCurrentMember()).status === "signed-in") redirect("/portal");
+  if ((await getCurrentMember()).status === "signed-in") redirect(features.memberPortal ? "/portal" : DAWRAH_ORGANIZER_PATH);
   return (
     <>
       <h1 className="font-heading text-3xl font-semibold text-primary">Create your account</h1>
-      <p className="mt-2 text-muted-foreground">Join the member portal. It takes about two minutes.</p>
+      {features.memberPortal ? (
+        <p className="mt-2 text-muted-foreground">Join the member portal. It takes about two minutes.</p>
+      ) : (
+        <p className="mt-2 text-muted-foreground">
+          For Dawrah organizers. After you confirm your email, ask a super administrator to give your account access to the Dawrah
+          dashboard; until then, signing in shows nothing.
+        </p>
+      )}
       <div className="mt-8">
         <RegisterForm />
       </div>
       <p className="mt-8 text-center text-sm text-muted-foreground">
-        Already a member?{" "}
+        Already have an account?{" "}
         <Link href="/login" className="font-medium text-primary hover:underline">
           Sign in
         </Link>
