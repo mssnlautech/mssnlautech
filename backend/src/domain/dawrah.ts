@@ -77,6 +77,28 @@ export const dawrahAttendeeRowSchema = z.object({
   phoneNumber: dawrahPhoneSchema,
 });
 
+const dawrahImportEmailKeySchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((value) => value.replace(/\s+/g, ""))
+  .pipe(z.string().min(1, "Enter an email to identify this attendee.").max(254, "Email is too long."));
+
+export const dawrahCsvAttendeeRowSchema = z.object({
+  officialName: dawrahOfficialNameSchema,
+  email: dawrahImportEmailKeySchema,
+  phoneNumber: z.string().transform((value) => {
+    const parsed = dawrahPhoneSchema.safeParse(value);
+    return parsed.success ? parsed.data : null;
+  }),
+});
+
+export const dawrahAdminMarkSchema = z.object({
+  officialName: dawrahOfficialNameSchema,
+  email: dawrahImportEmailKeySchema,
+  phoneNumber: dawrahPhoneSchema.nullable().optional(),
+});
+
 export const dawrahCertificateCodeSchema = z
   .string()
   .trim()

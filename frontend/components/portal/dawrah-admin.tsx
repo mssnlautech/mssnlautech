@@ -31,7 +31,7 @@ export type DawrahAttendeeOverview = {
   id: string;
   officialName: string;
   email: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
   attendedDays: number;
   totalDays: number;
   percentage: number;
@@ -67,6 +67,7 @@ type ImportSummary = {
   newAttendees: number;
   duplicatesInFile: number;
   skipped: Array<{ rowNumber: number; reason: string }>;
+  warnings: Array<{ rowNumber: number; reason: string }>;
 };
 
 export function DawrahAdminClient({ initialData }: { initialData: DawrahAdminOverview }) {
@@ -237,7 +238,7 @@ function CsvImportCard({ days, onImported }: { days: DawrahDayOverview[]; onImpo
       <div>
         <h2 className="font-heading text-xl font-semibold text-primary">Transfer / import CSV attendance</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Upload or paste a CSV exported from yesterday&apos;s form. Needs columns for Official Name, Gmail/Email, and Phone Number (extra columns like Timestamp are ignored).
+          Upload or paste a CSV exported from yesterday&apos;s form. Email is used to merge attendees across days, so keep it consistent. Rows need an official name and an email value; phone is optional, and invalid phone numbers are imported as blank.
         </p>
       </div>
 
@@ -287,6 +288,14 @@ function CsvImportCard({ days, onImported }: { days: DawrahDayOverview[]; onImpo
             Day {summary.dayNumber} import complete: {summary.imported} marked present ({summary.newAttendees} new, {summary.alreadyPresent} already present).
           </p>
           {summary.duplicatesInFile > 0 && <p className="mt-1 text-muted-foreground">{summary.duplicatesInFile} duplicate email(s) merged.</p>}
+          {summary.warnings.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-xs text-muted-foreground">
+              {summary.warnings.slice(0, 5).map((warning) => (
+                <li key={warning.rowNumber}>Row {warning.rowNumber}: {warning.reason}</li>
+              ))}
+              {summary.warnings.length > 5 && <li>…and {summary.warnings.length - 5} more row(s) imported without a phone number.</li>}
+            </ul>
+          )}
           {summary.skipped.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-xs text-destructive">
               {summary.skipped.slice(0, 5).map((s) => (
@@ -389,7 +398,7 @@ function AttendeesTable({
       return (
         a.officialName.toLowerCase().includes(q) ||
         a.email.toLowerCase().includes(q) ||
-        a.phoneNumber.toLowerCase().includes(q) ||
+        (a.phoneNumber?.toLowerCase().includes(q) ?? false) ||
         (a.certificate?.verificationCode.toLowerCase().includes(q) ?? false)
       );
     });
@@ -479,7 +488,7 @@ function AttendeesTable({
                 <tr key={a.id} className="border-t">
                   <td className="px-4 py-3 font-medium">{a.officialName}</td>
                   <td className="px-4 py-3">{a.email}</td>
-                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{a.phoneNumber}</td>
+                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{a.phoneNumber ?? "—"}</td>
                   {days.map((d) => {
                     const present = Boolean(a.days[d.dayNumber]);
                     const key = `${a.id}:${d.dayNumber}`;

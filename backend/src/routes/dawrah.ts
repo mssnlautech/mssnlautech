@@ -20,6 +20,7 @@ import {
   DAWRAH_THRESHOLD_PERCENT,
   DAWRAH_TOTAL_DAYS,
   dawrahAttendeeRowSchema,
+  dawrahAdminMarkSchema,
   dawrahCertificateCodeSchema,
   dawrahCheckInCodeSchema,
   dawrahCheckInSchema,
@@ -67,7 +68,7 @@ const dayPatchBody = z.object({
   checkInCode: dawrahCheckInCodeSchema.nullable().optional(),
   title: z.string().trim().min(2).max(80).optional(),
 });
-const adminMarkBody = dawrahAttendeeRowSchema.extend({
+const adminMarkBody = dawrahAdminMarkSchema.extend({
   dayNumber: dawrahDayNumberSchema,
   present: z.boolean().default(true),
 });
@@ -248,7 +249,7 @@ export function dawrahAdminRoutes(deps: AdminDeps): FastifyPluginAsync {
         const marked = await upsertAttendeeAndMarkDay(tx, {
           officialName: body.officialName,
           email: body.email,
-          phoneNumber: body.phoneNumber,
+          phoneNumber: body.phoneNumber ?? null,
           dayNumber: body.dayNumber,
           present: body.present,
           source: "admin",
@@ -279,13 +280,14 @@ export function dawrahAdminRoutes(deps: AdminDeps): FastifyPluginAsync {
       const body = parseInput(importBody, request.body);
       const parsed = body.csvText
         ? parseDawrahCsv(body.csvText)
-        : { rows: body.rows!, skipped: [], duplicatesInFile: 0 };
+        : { rows: body.rows!, skipped: [], warnings: [], duplicatesInFile: 0 };
 
       return importDawrahAttendees(db, {
         dayNumber: body.dayNumber,
         rows: parsed.rows,
         duplicatesInFile: parsed.duplicatesInFile,
         skipped: parsed.skipped,
+        warnings: parsed.warnings,
         markedBy: request.auth!.memberId,
         auditSecret,
         clientIp: request.clientIp,

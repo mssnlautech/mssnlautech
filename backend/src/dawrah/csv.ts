@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { AuditAction, writeAudit } from "../auth/audit";
 import type { Database } from "../db";
 import { dawrahDays } from "../db/schema";
-import { dawrahAttendeeRowSchema } from "../domain/dawrah";
+import { dawrahCsvAttendeeRowSchema, dawrahPhoneSchema } from "../domain/dawrah";
 import { AppError } from "../lib/errors";
 import { upsertAttendeeAndMarkDay, type DawrahAttendeeSummary } from "./service";
 
@@ -71,7 +71,7 @@ function findColumn(headers: string[], exact: Set<string>, fallbackIncludes: str
 export type ParsedDawrahRow = {
   officialName: string;
   email: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
 };
 
 export type CsvImportSkip = {
@@ -93,17 +93,17 @@ export function parseDawrahCsv(csvText: string) {
   const missing: string[] = [];
   if (nameIdx === -1) missing.push("Official Name");
   if (emailIdx === -1) missing.push("Gmail / Email");
-  if (phoneIdx === -1) missing.push("Phone Number");
   if (missing.length > 0) {
     throw new AppError(
       400,
       "invalid_csv_headers",
-      `Could not find column(s): ${missing.join(", ")}. Make sure the header row includes Official Name, Gmail (or Email), and Phone Number.`,
+      `Could not find column(s): ${missing.join(", ")}. Make sure the header row includes Official Name and Gmail (or Email).`,
     );
   }
 
   const validByEmail = new Map<string, ParsedDawrahRow>();
   const skipped: CsvImportSkip[] = [];
+  const warnings: CsvImportSkip[] = [];
   let duplicatesInFile = 0;
 
   for (let i = 1; i < rows.length; i++) {
@@ -111,13 +111,16 @@ export function parseDawrahCsv(csvText: string) {
     const candidate = {
       officialName: raw[nameIdx] ?? "",
       email: raw[emailIdx] ?? "",
-      phoneNumber: raw[phoneIdx] ?? "",
+      phoneNumber: phoneIdx === -1 ? "" : raw[phoneIdx] ?? "",
     };
-    const parsed = dawrahAttendeeRowSchema.safeParse(candidate);
+    const parsed = dawrahCsvAttendeeRowSchema.safeParse(candidate);
     if (!parsed.success) {
       const reason = parsed.error.issues[0]?.message ?? "Invalid row";
       skipped.push({ rowNumber: i + 1, reason });
       continue;
+    }
+    if (candidate.phoneNumber && !dawrahPhoneSchema.safeParse(candidate.phoneNumber).success) {
+      warnings.push({ rowNumber: i + 1, reason: "Phone number was not recognised; imported without it." });
     }
     if (validByEmail.has(parsed.data.email)) {
       duplicatesInFile++;
@@ -128,6 +131,7 @@ export function parseDawrahCsv(csvText: string) {
   return {
     rows: [...validByEmail.values()],
     skipped,
+    warnings,
     duplicatesInFile,
     totalDataRows: rows.length - 1,
   };
@@ -140,6 +144,7 @@ export type DawrahImportResult = {
   newAttendees: number;
   duplicatesInFile: number;
   skipped: CsvImportSkip[];
+  warnings: CsvImportSkip[];
 };
 
 export async function importDawrahAttendees(
@@ -149,6 +154,7 @@ export async function importDawrahAttendees(
     rows: ParsedDawrahRow[];
     duplicatesInFile?: number;
     skipped?: CsvImportSkip[];
+    warnings?: CsvImportSkip[];
     markedBy?: string | null;
     auditSecret?: string;
     clientIp?: string;
@@ -193,6 +199,7 @@ export async function importDawrahAttendees(
           alreadyPresent,
           newAttendees,
           skipped: input.skipped?.length ?? 0,
+          warnings: input.warnings?.length ?? 0,
         },
       });
     }
@@ -205,6 +212,7 @@ export async function importDawrahAttendees(
     newAttendees,
     duplicatesInFile: input.duplicatesInFile ?? 0,
     skipped: input.skipped ?? [],
+    warnings: input.warnings ?? [],
   };
 }
 
@@ -233,7 +241,7 @@ export function dawrahCsvExport(rows: DawrahAttendeeSummary[]) {
     const cells: (string | number)[] = [
       r.officialName,
       r.email,
-      r.phoneNumber,
+      r.phoneNumber ?? "",
       r.days[1] ? "Present" : "Absent",
       r.days[2] ? "Present" : "Absent",
       r.days[3] ? "Present" : "Absent",

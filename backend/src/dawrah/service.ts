@@ -25,7 +25,7 @@ export type DawrahAttendeeSummary = {
   id: string;
   officialName: string;
   email: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
   attendedDays: number;
   totalDays: number;
   percentage: number;
@@ -98,7 +98,7 @@ export async function upsertAttendeeAndMarkDay(
   input: {
     officialName: string;
     email: string;
-    phoneNumber: string;
+    phoneNumber: string | null;
     dayNumber: number;
     present: boolean;
     source: DawrahAttendanceSource;
@@ -120,10 +120,10 @@ export async function upsertAttendeeAndMarkDay(
       .returning();
     attendee = inserted!;
     newAttendee = true;
-  } else if (updateExistingProfile && (attendee.officialName !== officialName || attendee.phoneNumber !== phoneNumber)) {
+  } else if (updateExistingProfile && (attendee.officialName !== officialName || (phoneNumber !== null && attendee.phoneNumber !== phoneNumber))) {
     const [updated] = await tx
       .update(dawrahAttendees)
-      .set({ officialName, phoneNumber, updatedAt: now })
+      .set({ officialName, phoneNumber: phoneNumber ?? attendee.phoneNumber, updatedAt: now })
       .where(eq(dawrahAttendees.id, attendee.id))
       .returning();
     attendee = updated!;

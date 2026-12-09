@@ -74,18 +74,21 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
       `2026-12-08 09:20:00,"Musa Ibrahim",${email2},08123456789`,
       `2026-12-08 09:25:00,"Aisha Bello",${email1.toUpperCase()},08012345678`,
       `2026-12-08 09:30:00,"Bad Row",not-an-email,123`,
+      `2026-12-08 09:35:00,"No Email","",08012345678`,
     ].join("\n");
 
     const imported = await call(t, "POST", "/api/admin/dawrah/import", { dayNumber: 1, csvText }, { cookie: admin.cookie });
     expect(imported.statusCode).toBe(200);
     expect(json(imported)).toMatchObject({
       dayNumber: 1,
-      imported: 2,
+      imported: 3,
       alreadyPresent: 0,
-      newAttendees: 2,
+      newAttendees: 3,
       duplicatesInFile: 1,
     });
     expect(json<{ skipped: unknown[] }>(imported).skipped).toHaveLength(1);
+    expect(json<{ skipped: Array<{ reason: string }> }>(imported).skipped[0]?.reason).toContain("email");
+    expect(json<{ warnings: unknown[] }>(imported).warnings).toHaveLength(1);
 
     // 2. Trying to open Day 2 without a code is rejected.
     const openWithoutCode = await call(t, "PATCH", "/api/admin/dawrah/days/2", { isOpen: true }, { cookie: admin.cookie });
@@ -243,6 +246,10 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
 
   it("escapes CSV formula characters on export and rejects CSV without required headers", () => {
     expect(() => parseDawrahCsv("Name,Phone\nAli,08012345678")).toThrow();
+    expect(parseDawrahCsv("Official Name,Email\nAli Bello,not-an-email").rows[0]).toMatchObject({
+      email: "not-an-email",
+      phoneNumber: null,
+    });
     const csv = dawrahCsvExport([
       {
         id: "1",

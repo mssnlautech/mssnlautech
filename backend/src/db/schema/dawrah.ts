@@ -39,16 +39,16 @@ export const dawrahAttendees = pgTable(
     officialName: text("official_name").notNull(),
     /** Stored lower-case (checked), so the unique constraint is case-insensitive. */
     email: text("email").notNull(),
-    /** Normalised E.164 phone number, e.g. +2348012345678. */
-    phoneNumber: text("phone_number").notNull(),
+    /** Normalised E.164 phone number when provided and valid; CSV imports may omit it. */
+    phoneNumber: text("phone_number"),
     ...timestamps,
   },
   (t) => [
     unique("dawrah_attendees_email_key").on(t.email),
     index("dawrah_attendees_phone_idx").on(t.phoneNumber),
     check("dawrah_attendees_name_length", sql`char_length(${t.officialName}) between 3 and 120`),
-    check("dawrah_attendees_email_format", sql`${t.email} = lower(${t.email}) and ${t.email} ~ '^[^[:space:]@]+@[^[:space:]@]+$' and char_length(${t.email}) <= 254`),
-    check("dawrah_attendees_phone_format", sql`${t.phoneNumber} ~ '^\\+[1-9][0-9]{7,14}$'`),
+    check("dawrah_attendees_email_key_format", sql`${t.email} = lower(${t.email}) and ${t.email} !~ '[[:space:]]' and char_length(${t.email}) between 1 and 254`),
+    check("dawrah_attendees_phone_format", sql`${t.phoneNumber} is null or ${t.phoneNumber} ~ '^\\+[1-9][0-9]{7,14}$'`),
   ],
 );
 
