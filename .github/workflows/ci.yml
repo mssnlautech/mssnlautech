@@ -1,17 +1,15 @@
 name: CI
 
 on:
+  # Pushes to main only re-run when code changed; pull requests have already been checked.
   push:
     branches: [main]
     paths:
       - "backend/**"
       - "frontend/**"
       - ".github/workflows/ci.yml"
+  # Every pull request, whatever it changes, so both jobs always report and can be required checks.
   pull_request:
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read

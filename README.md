@@ -162,7 +162,7 @@ A summary. The detail is in [backend/README.md](backend/README.md) and [backend/
 
 ## CI and quality gates
 
-There are three workflows. [`.github/workflows/netlify-deploy.yml`](.github/workflows/netlify-deploy.yml) deploys the frontend (see [Deployment](#deployment)). [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the quality checks on pull requests and on pushes to `main`, but only when something under `backend/` or `frontend/` (or the workflow itself) changed. [`.github/workflows/security.yml`](.github/workflows/security.yml) runs on every pull request into `main` and every push to `main`. Neither of those two uses secrets. All three have read-only access to the repository.
+There are three workflows. [`.github/workflows/netlify-deploy.yml`](.github/workflows/netlify-deploy.yml) deploys the frontend (see [Deployment](#deployment)). [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the quality checks on every pull request, whatever it changes, so both jobs always report. On pushes to `main` it runs only when something under `backend/` or `frontend/` (or the workflow itself) changed. [`.github/workflows/security.yml`](.github/workflows/security.yml) runs on every pull request into `main` and every push to `main`. Neither of those two uses secrets. All three have read-only access to the repository.
 
 | Job | What it does | Blocks a merge? |
 | --- | --- | --- |
