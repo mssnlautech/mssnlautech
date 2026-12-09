@@ -112,6 +112,7 @@ const HOUR = 3600;
 export const policies = {
   registerIp: { limit: 30, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
   registerEmail: { limit: 5, windowSec: HOUR, blockBaseSec: 300, blockMaxSec: HOUR },
+  firstAdminSetupIp: { limit: 5, windowSec: HOUR, blockBaseSec: 300, blockMaxSec: HOUR },
   signInIp: { limit: 60, windowSec: 15 * 60, blockBaseSec: 30, blockMaxSec: 15 * 60 },
   // Per account and address: this is the one that slows password guessing against one account.
   signInEmailIp: { limit: 8, windowSec: 15 * 60, blockBaseSec: 30, blockMaxSec: 15 * 60 },

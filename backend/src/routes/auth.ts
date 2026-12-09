@@ -1,4 +1,5 @@
 import { and, desc, eq, gt } from "drizzle-orm";
+import { timingSafeEqual } from "node:crypto";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { AuditAction, writeAudit, type AuditEvent } from "../auth/audit";
@@ -7,7 +8,7 @@ import type { Auth } from "../auth/auth";
 import { verifiedLandingPath } from "../auth/links";
 import type { Background, Mailer } from "../auth/mailer";
 import { consume, limiterKey, policies, resetBucket, type Bucket } from "../auth/rate-limit";
-import { afterRegistration, registerMember } from "../auth/register";
+import { afterRegistration, firstAdminSetupAvailable, registerFirstAdmin, registerMember } from "../auth/register";
 import { TURNSTILE_HEADER, type TurnstileVerifier } from "../auth/turnstile";
 import type { Database } from "../db";
 import { members, session, user } from "../db/schema";
@@ -42,6 +43,7 @@ const padTo = async (startedAt: number, floorMs: number) => {
 const emailBody = z.object({ email: lookupEmailSchema });
 const signInBody = z.object({ email: lookupEmailSchema, password: existingPasswordSchema });
 const resetBody = z.object({ token: z.string().min(1).max(512), newPassword: newPasswordSchema });
+const firstAdminBody = registerSchema.extend({ setupToken: z.string().min(1).max(512) });
 const changePasswordBody = z
   .object({ currentPassword: existingPasswordSchema, newPassword: newPasswordSchema })
   .refine((d) => d.currentPassword !== d.newPassword, { path: ["newPassword"], message: "Choose a different password." });
@@ -121,6 +123,40 @@ export function publicAuthRoutes(deps: AuthRouteDeps): FastifyPluginAsync {
   const captcha = (request: FastifyRequest) => verifyTurnstile(request.headers[TURNSTILE_HEADER] as string | undefined, request.clientIp);
 
   return async (app) => {
+    app.get("/api/auth/first-admin-setup", async (_request, reply) => {
+      reply.header("cache-control", "no-store");
+      return { available: Boolean(env.INITIAL_ADMIN_SETUP_TOKEN) && (await firstAdminSetupAvailable(db)) };
+    });
+
+    app.post("/api/auth/first-admin-setup", async (request, reply) => {
+      const startedAt = Date.now();
+      await enforce([{ key: key("first-admin:ip", request.clientIp), policy: policies.firstAdminSetupIp }]);
+      await captcha(request);
+      const input = parseInput(firstAdminBody, request.body);
+      const configuredToken = env.INITIAL_ADMIN_SETUP_TOKEN;
+      const suppliedToken = Buffer.from(input.setupToken, "utf8");
+      const expectedToken = Buffer.from(configuredToken ?? "", "utf8");
+      const tokenMatches = configuredToken !== undefined && suppliedToken.length === expectedToken.length && timingSafeEqual(suppliedToken, expectedToken);
+      if (!tokenMatches) throw new AppError(403, "invalid_setup_code", "The setup code is incorrect or setup is closed.");
+
+      const { setupToken: _setupToken, ...registration } = input;
+      const result = await registerFirstAdmin(
+        { db, auth, auditSecret: env.AUDIT_HMAC_SECRET, clientIp: request.clientIp },
+        registration,
+      );
+      if (result.outcome === "bootstrap_closed") {
+        throw new AppError(410, "setup_closed", "First administrator setup has already been completed.");
+      }
+
+      afterRegistration(
+        { db, auth, mailer, background, appUrl: env.APP_URL, contactEmail: env.MAIL_REPLY_TO_ADDRESS ?? env.MAIL_FROM_ADDRESS },
+        registration,
+        result.outcome,
+      );
+      await padTo(startedAt, responseFloorMs);
+      return reply.send({ ...OK, message: "If this email can be registered, we have sent a confirmation link to it." });
+    });
+
     // ── Sign up ────────────────────────────────────────────────────────────────────────────
     // Answers the same for a new address, an address that already has an account, and a matric
     // number that is taken. The difference shows up only in the email the address owner gets.

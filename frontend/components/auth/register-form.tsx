@@ -22,10 +22,9 @@ function hasStepOneErrors(state: FormState) {
 }
 
 /**
- * POST /api/auth/register from the browser, with the Turnstile token in X-Turnstile-Token. The
- * backend answers the same way whether the address is new, taken or clashes, so this form does too.
+ * Posts normal sign-ups or the one-time first-admin setup from the browser, with Turnstile.
  */
-export function RegisterForm() {
+export function RegisterForm({ firstAdminSetup = false }: { firstAdminSetup?: boolean }) {
   const { state, pending, run } = useFormSubmit();
   const turnstile = useRef<TurnstileHandle>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string>();
@@ -61,7 +60,11 @@ export function RegisterForm() {
       if (!parsed.success) return invalidState(parsed.error);
       const token = turnstile.current?.token();
       if (!token) return { status: "error", message: "Please complete the security check, then try again." };
-      const result = await apiRequest("/api/auth/register", { method: "POST", body: parsed.data, turnstileToken: token });
+      const result = await apiRequest(firstAdminSetup ? "/api/auth/first-admin-setup" : "/api/auth/register", {
+        method: "POST",
+        body: firstAdminSetup ? { ...parsed.data, setupToken: values.setupToken } : parsed.data,
+        turnstileToken: token,
+      });
       // Tokens are single use: a fresh check for the next attempt, whatever happened.
       turnstile.current?.reset();
       if (!result.ok) return failureState(result.error);
@@ -90,6 +93,17 @@ export function RegisterForm() {
           description="You'll use this to sign in. Use an address you keep: temporary inboxes aren't accepted."
           required
         />
+        {firstAdminSetup && (
+          <TextField
+            name="setupToken"
+            label="One-time setup code"
+            state={state}
+            type="password"
+            autoComplete="off"
+            description="Enter the private code provided by the site administrator."
+            required
+          />
+        )}
         <PasswordField
           name="password"
           label="Password"

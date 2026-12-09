@@ -124,6 +124,8 @@ const runtimeEnvSchema = z
     NEWSLETTER_CONFIRM_REDIRECT_URL: z.string("is required").min(1, "is required"),
     /** HMAC key for hashing client IPs in the audit log and rate-limit keys. At least 32 characters. */
     AUDIT_HMAC_SECRET: z.string().min(32, "must be at least 32 characters"),
+    /** Temporary secret for the isolated first-super-admin signup flow. Backend only; remove after use. */
+    INITIAL_ADMIN_SETUP_TOKEN: optionalText(z.string().min(32, "must be at least 32 characters").max(512, "must be at most 512 characters")),
     /**
      * Paystack secret key (sk_live_... or sk_test_...). Also verifies webhook signatures. Optional:
      * without it the payment routes answer 503 and the rest of the API is unaffected.

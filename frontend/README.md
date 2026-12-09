@@ -102,10 +102,12 @@ Flags live in `lib/features.ts`. Each reads a `NEXT_PUBLIC_` variable. Set it to
 
 There is one flag, `memberPortal` (`NEXT_PUBLIC_FEATURE_MEMBER_PORTAL`). While it is off:
 
-- `/login`, `/register`, `/forgot-password`, `/reset-password` and everything under `/portal` return 404;
+- `/register` and everything under `/portal` return 404; organizer sign-in and password recovery remain available;
 - the header's "Member portal" button says "Coming soon".
 
-The code behind them is complete, and the backend's emails link to `/login` and `/reset-password`, so **turn the flag on before anyone can sign up**. Otherwise confirmation links land on a 404. The newsletter isn't behind the flag. It works as soon as the Turnstile site key is set.
+The private first-admin bootstrap at `/organizer/setup` is separate from this flag. It only opens when the backend has `INITIAL_ADMIN_SETUP_TOKEN` configured and no super admin exists. Remove that backend secret after creating and verifying the first administrator.
+
+When enabling general member-portal registration, turn this flag on so `/register` and email links work. The isolated first-admin setup is separate. The newsletter isn't behind the flag and works as soon as the Turnstile site key is set.
 
 The portal's dues, CBT, tickets, GPA and hostel pages still show sample data (`lib/portal/data.ts`, marked `TODO(backend)`). A banner says so. The backend routes for them exist; [backend/docs/portal-api.md](../backend/docs/portal-api.md#replacing-the-sample-data) maps each function to its route.
 

@@ -44,6 +44,8 @@ const MESSAGES: Record<string, string> = {
   email_not_verified: "Please confirm your email address first. We can send you a new link.",
   invalid_origin: "This request was blocked. Please refresh the page and try again.",
   forbidden: "You don't have permission to do that.",
+  invalid_setup_code: "The setup code is incorrect or setup is closed.",
+  setup_closed: "First administrator setup has already been completed.",
   member_not_verified: "This is available once your membership has been verified.",
   not_found: "We couldn't find that.",
   payload_too_large: "That's too much to send at once.",

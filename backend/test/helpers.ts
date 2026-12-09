@@ -42,6 +42,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     BREVO_LIST_ID: "5",
     BREVO_DOI_TEMPLATE_ID: "1",
     NEWSLETTER_CONFIRM_REDIRECT_URL: `${ORIGIN}/newsletter/confirmed`,
+    INITIAL_ADMIN_SETUP_TOKEN: "test-initial-admin-setup-token-0123456789",
     TRUST_PROXY: "1",
     LOG_LEVEL: "silent",
     ...overrides,

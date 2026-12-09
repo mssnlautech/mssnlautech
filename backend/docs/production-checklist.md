@@ -164,17 +164,14 @@ Run these against production (or a staging pair of Render and Netlify sites set 
 
 ## 8. The first super admin
 
-There is no HTTP route for this, on purpose.
+The general member portal can stay off. Use the isolated first-admin setup instead:
 
-- [ ] The person registers on the live site and clicks the confirmation link.
-- [ ] Then, with the production environment, run once:
+- [ ] In the Render backend environment, set `INITIAL_ADMIN_SETUP_TOKEN` to a private random value of at least 32 characters. Keep it out of GitHub and Netlify.
+- [ ] Open `https://mssnlautech.org/organizer/setup`, enter the setup code and create the administrator's account.
+- [ ] The person confirms the email. Sign-in remains blocked until confirmation.
+- [ ] Remove `INITIAL_ADMIN_SETUP_TOKEN` from Render after setup; the endpoint also closes automatically as soon as the first super-admin role is created.
 
-  ```sh
-  npm run admin:create -- --email <their address> --confirm-production
-  ```
-
-  Run it in the Render service's Shell (it has the environment already), or locally with `DATABASE_URL` pointing at production as `mssn_app`. The command refuses to run with `NODE_ENV=production` unless `--confirm-production` is passed. It writes an audit row.
-- [ ] Check: that person's `GET /api/me` lists `super_admin`. Further roles are granted through the admin API, by a super admin.
+- [ ] Check that the signed-in account has the `super_admin` role. Further roles can be granted through the Dawrah access page or admin API.
 
 ## 9. Paystack
 

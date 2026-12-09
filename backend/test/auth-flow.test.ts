@@ -83,6 +83,108 @@ describe("registration", () => {
   });
 });
 
+describe("isolated first-admin setup", () => {
+  const setupToken = "test-initial-admin-setup-token-0123456789";
+  let setupApp: TestApp;
+
+  beforeAll(async () => {
+    setupApp = await makeApp({ env: { INITIAL_ADMIN_SETUP_TOKEN: setupToken } });
+  });
+  afterAll(async () => {
+    await setupApp.close();
+  });
+
+  it("allows exactly one first administrator, verifies email before sign-in, and closes setup", async () => {
+    const available = await call(setupApp, "GET", "/api/auth/first-admin-setup");
+    expect(available.json()).toEqual({ available: true });
+
+    const body = registerBody({ email: "first.admin@example.org" });
+    const rejected = await call(
+      setupApp,
+      "POST",
+      "/api/auth/first-admin-setup",
+      { ...body, setupToken: "wrong-setup-token" },
+      { captcha: "good-captcha-token" },
+    );
+    expect(rejected.statusCode).toBe(403);
+
+    const created = await call(
+      setupApp,
+      "POST",
+      "/api/auth/first-admin-setup",
+      { ...body, setupToken },
+      { captcha: "good-captcha-token" },
+    );
+    expect(created.statusCode).toBe(200);
+    await setupApp.settle();
+
+    const blocked = await signIn(setupApp, body.email as string, STRONG_PASSWORD);
+    expect(blocked.res.statusCode).toBe(403);
+    expect(blocked.res.json().error.code).toBe("email_not_verified");
+
+    const verificationLink = linkIn(lastMailTo(setupApp, body.email as string)!);
+    const verification = await setupApp.app.inject({ method: "GET", url: verificationLink.pathname + verificationLink.search });
+    expect(verification.statusCode).toBe(302);
+
+    const signedIn = await signIn(setupApp, body.email as string, STRONG_PASSWORD);
+    expect(signedIn.res.statusCode).toBe(200);
+    const me = await call(setupApp, "GET", "/api/me", undefined, { cookie: signedIn.cookie });
+    expect(me.json().roles).toContain("super_admin");
+
+    expect((await call(setupApp, "GET", "/api/auth/first-admin-setup")).json()).toEqual({ available: false });
+    const second = await call(
+      setupApp,
+      "POST",
+      "/api/auth/first-admin-setup",
+      { ...registerBody({ email: "second.admin@example.org", matricNumber: "2024999001" }), setupToken },
+      { captcha: "good-captcha-token" },
+    );
+    expect(second.statusCode).toBe(410);
+    expect((await setupApp.db.select().from(schema.user)).map((row) => row.email)).toEqual(["first.admin@example.org"]);
+  });
+
+  it("keeps the setup page closed when no setup token is configured", async () => {
+    const noTokenApp = await makeApp({ env: { INITIAL_ADMIN_SETUP_TOKEN: "" } });
+    try {
+      const status = await call(noTokenApp, "GET", "/api/auth/first-admin-setup");
+      expect(status.json()).toEqual({ available: false });
+    } finally {
+      await noTokenApp.close();
+    }
+  });
+
+  it("allows only one first-admin claim when setup requests arrive at the same time", async () => {
+    const concurrentApp = await makeApp({ env: { INITIAL_ADMIN_SETUP_TOKEN: setupToken } });
+    try {
+      const attempts = await Promise.all(
+        [
+          registerBody({ email: "first.race@example.org" }),
+          registerBody({ email: "second.race@example.org" }),
+        ].map((body) =>
+          call(
+            concurrentApp,
+            "POST",
+            "/api/auth/first-admin-setup",
+            { ...body, setupToken },
+            { captcha: "good-captcha-token" },
+          ),
+        ),
+      );
+      expect(attempts.map((response) => response.statusCode).sort()).toEqual([200, 410]);
+
+      const admins = await concurrentApp.db
+        .select({ memberId: schema.memberRoles.memberId })
+        .from(schema.memberRoles)
+        .innerJoin(schema.roles, eq(schema.roles.id, schema.memberRoles.roleId))
+        .where(eq(schema.roles.key, "super_admin"));
+      expect(admins).toHaveLength(1);
+      expect(await concurrentApp.db.select().from(schema.user)).toHaveLength(1);
+    } finally {
+      await concurrentApp.close();
+    }
+  });
+});
+
 describe("email verification and sign-in", () => {
   it("refuses sign-in until the email is confirmed, then allows it", async () => {
     const body = registerBody();
