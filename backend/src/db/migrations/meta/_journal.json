@@ -71,6 +71,13 @@
       "when": 1796807077327,
       "tag": "0009_dawrah_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796810783606,
+      "tag": "0010_dawrah_app_privileges",
+      "breakpoints": true
     }
   ]
 }
