@@ -49,4 +49,7 @@ export const AuditAction = {
   cbtQuestionsChanged: "cbt.questions_changed",
   duesSessionSaved: "dues.session_saved",
   paymentSucceeded: "payment.succeeded",
+  dawrahDayUpdated: "dawrah.day_updated",
+  dawrahAttendanceMarked: "dawrah.attendance_marked",
+  dawrahImported: "dawrah.imported",
 } as const;

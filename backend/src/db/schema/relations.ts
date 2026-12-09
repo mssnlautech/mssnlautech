@@ -2,6 +2,7 @@ import { relations } from "drizzle-orm";
 import { dues, payments } from "./billing";
 import { cbtAnswerKeys, cbtAttemptAnswers, cbtAttempts, cbtQuestions, cbtTests } from "./cbt";
 import { events, tickets } from "./events";
+import { dawrahAttendance, dawrahAttendees, dawrahCertificates, dawrahDays } from "./dawrah";
 import { goldenInkCertificates, goldenInkFiles, goldenInkSubmissions } from "./golden-ink";
 import { gpaRecords } from "./gpa";
 import { hostelRequests } from "./hostel";
@@ -92,4 +93,22 @@ export const goldenInkCertificatesRelations = relations(goldenInkCertificates, (
     fields: [goldenInkCertificates.submissionId],
     references: [goldenInkSubmissions.id],
   }),
+}));
+
+export const dawrahDaysRelations = relations(dawrahDays, ({ many }) => ({
+  attendance: many(dawrahAttendance),
+}));
+
+export const dawrahAttendeesRelations = relations(dawrahAttendees, ({ one, many }) => ({
+  attendance: many(dawrahAttendance),
+  certificate: one(dawrahCertificates),
+}));
+
+export const dawrahAttendanceRelations = relations(dawrahAttendance, ({ one }) => ({
+  attendee: one(dawrahAttendees, { fields: [dawrahAttendance.attendeeId], references: [dawrahAttendees.id] }),
+  day: one(dawrahDays, { fields: [dawrahAttendance.dayNumber], references: [dawrahDays.dayNumber] }),
+}));
+
+export const dawrahCertificatesRelations = relations(dawrahCertificates, ({ one }) => ({
+  attendee: one(dawrahAttendees, { fields: [dawrahCertificates.attendeeId], references: [dawrahAttendees.id] }),
 }));

@@ -8,5 +8,6 @@ export * from "./gpa";
 export * from "./hostel";
 export * from "./cbt";
 export * from "./golden-ink";
+export * from "./dawrah";
 export * from "./audit";
 export * from "./relations";

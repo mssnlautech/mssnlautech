@@ -71,6 +71,13 @@ const MESSAGES: Record<string, string> = {
   golden_ink_unavailable: "Submissions are not open on the website yet. Please check back shortly.",
   upload_missing: "We did not receive your file. Please complete the security check and press Submit again.",
   file_too_large: "The file must be 5 MB or smaller.",
+  // Dawrah
+  dawrah_day_closed: "Attendance check-in for this day is not open right now.",
+  invalid_checkin_code: "That check-in code is incorrect. Please confirm today's code at the venue.",
+  dawrah_attendee_not_found: "We couldn't find any Dawrah attendance record for that Gmail address.",
+  checkin_code_required: "Set a check-in code before opening attendance for this day.",
+  empty_csv: "The CSV must have a header row and at least one attendee row.",
+  invalid_csv_headers: "Could not find Official Name, Gmail/Email, and Phone Number columns in that CSV.",
 };
 
 /** The message to show for an error code. */

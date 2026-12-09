@@ -64,6 +64,13 @@
       "when": 1796058323128,
       "tag": "0008_golden_ink_registration",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796807077327,
+      "tag": "0009_dawrah_attendance",
+      "breakpoints": true
     }
   ]
 }

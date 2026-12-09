@@ -1,0 +1,345 @@
+import { and, asc, eq, inArray } from "drizzle-orm";
+import type { Database } from "../db";
+import { dawrahAttendance, dawrahAttendees, dawrahCertificates, dawrahDays } from "../db/schema";
+import {
+  DAWRAH_DAY_NUMBERS,
+  DAWRAH_THRESHOLD_PERCENT,
+  DAWRAH_TOTAL_DAYS,
+  attendancePercent,
+  isCertificateEligible,
+  type DawrahAttendanceSource,
+} from "../domain/dawrah";
+
+export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type DbRead = Pick<Database, "select">;
+
+export type DawrahCertificateView = {
+  verificationCode: string;
+  officialName: string;
+  attendedDays: number;
+  totalDays: number;
+  issuedOn: string;
+};
+
+export type DawrahAttendeeSummary = {
+  id: string;
+  officialName: string;
+  email: string;
+  phoneNumber: string;
+  attendedDays: number;
+  totalDays: number;
+  percentage: number;
+  thresholdPercent: number;
+  eligible: boolean;
+  days: Record<number, boolean>;
+  certificate: DawrahCertificateView | null;
+  updatedAt: string;
+};
+
+/**
+ * Recomputes an attendee's present days and issues/updates/deactivates their certificate.
+ * Always runs inside the caller's transaction so attendance and certificate state stay consistent.
+ */
+export async function syncDawrahCertificate(tx: Tx, attendeeId: string, officialName: string, now: Date): Promise<DawrahCertificateView | null> {
+  const rows = await tx
+    .select({ dayNumber: dawrahAttendance.dayNumber })
+    .from(dawrahAttendance)
+    .where(and(eq(dawrahAttendance.attendeeId, attendeeId), eq(dawrahAttendance.present, true)));
+
+  const attendedDays = rows.length;
+  const eligible = isCertificateEligible(attendedDays);
+
+  if (eligible) {
+    const issuedOn = now.toISOString().slice(0, 10);
+    const [cert] = await tx
+      .insert(dawrahCertificates)
+      .values({
+        attendeeId,
+        officialName,
+        attendedDays,
+        totalDays: DAWRAH_TOTAL_DAYS,
+        issuedOn,
+        isActive: true,
+      })
+      .onConflictDoUpdate({
+        target: dawrahCertificates.attendeeId,
+        set: {
+          officialName,
+          attendedDays,
+          totalDays: DAWRAH_TOTAL_DAYS,
+          isActive: true,
+          updatedAt: now,
+        },
+      })
+      .returning();
+
+    return cert
+      ? {
+          verificationCode: cert.verificationCode,
+          officialName: cert.officialName,
+          attendedDays: cert.attendedDays,
+          totalDays: cert.totalDays,
+          issuedOn: cert.issuedOn,
+        }
+      : null;
+  }
+
+  // If an admin unmarked a day and attendance dropped below 75%, lock the certificate without deleting.
+  await tx
+    .update(dawrahCertificates)
+    .set({ isActive: false, updatedAt: now })
+    .where(and(eq(dawrahCertificates.attendeeId, attendeeId), eq(dawrahCertificates.isActive, true)));
+
+  return null;
+}
+
+export async function upsertAttendeeAndMarkDay(
+  tx: Tx,
+  input: {
+    officialName: string;
+    email: string;
+    phoneNumber: string;
+    dayNumber: number;
+    present: boolean;
+    source: DawrahAttendanceSource;
+    markedBy?: string | null;
+    updateExistingProfile: boolean;
+    now: Date;
+  },
+) {
+  const { officialName, email, phoneNumber, dayNumber, present, source, markedBy, updateExistingProfile, now } = input;
+
+  const [existingAttendee] = await tx.select().from(dawrahAttendees).where(eq(dawrahAttendees.email, email)).for("update");
+
+  let attendee = existingAttendee;
+  let newAttendee = false;
+  if (!attendee) {
+    const [inserted] = await tx
+      .insert(dawrahAttendees)
+      .values({ officialName, email, phoneNumber })
+      .returning();
+    attendee = inserted!;
+    newAttendee = true;
+  } else if (updateExistingProfile && (attendee.officialName !== officialName || attendee.phoneNumber !== phoneNumber)) {
+    const [updated] = await tx
+      .update(dawrahAttendees)
+      .set({ officialName, phoneNumber, updatedAt: now })
+      .where(eq(dawrahAttendees.id, attendee.id))
+      .returning();
+    attendee = updated!;
+  }
+
+  const [existingDay] = await tx
+    .select({ id: dawrahAttendance.id, present: dawrahAttendance.present })
+    .from(dawrahAttendance)
+    .where(and(eq(dawrahAttendance.attendeeId, attendee.id), eq(dawrahAttendance.dayNumber, dayNumber)));
+
+  const wasPresent = existingDay?.present ?? false;
+
+  if (!existingDay) {
+    await tx.insert(dawrahAttendance).values({
+      attendeeId: attendee.id,
+      dayNumber,
+      present,
+      source,
+      markedBy: markedBy ?? null,
+      checkedInAt: now,
+    });
+  } else if (existingDay.present !== present || source !== "import") {
+    await tx
+      .update(dawrahAttendance)
+      .set({
+        present,
+        source,
+        markedBy: markedBy ?? null,
+        checkedInAt: present ? now : undefined,
+        updatedAt: now,
+      })
+      .where(eq(dawrahAttendance.id, existingDay.id));
+  }
+
+  const certificate = await syncDawrahCertificate(tx, attendee.id, attendee.officialName, now);
+
+  const dayRows = await tx
+    .select({ dayNumber: dawrahAttendance.dayNumber, present: dawrahAttendance.present })
+    .from(dawrahAttendance)
+    .where(eq(dawrahAttendance.attendeeId, attendee.id));
+
+  const daysMap: Record<number, boolean> = Object.fromEntries(DAWRAH_DAY_NUMBERS.map((d) => [d, false]));
+  for (const r of dayRows) {
+    if (r.present) daysMap[r.dayNumber] = true;
+  }
+  const attendedDays = DAWRAH_DAY_NUMBERS.filter((d) => daysMap[d]).length;
+
+  return {
+    attendee,
+    newAttendee,
+    wasPresent,
+    days: daysMap,
+    attendedDays,
+    certificate,
+  };
+}
+
+export async function getPublicDays(db: DbRead) {
+  return db
+    .select({
+      dayNumber: dawrahDays.dayNumber,
+      title: dawrahDays.title,
+      isOpen: dawrahDays.isOpen,
+    })
+    .from(dawrahDays)
+    .orderBy(asc(dawrahDays.dayNumber));
+}
+
+export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
+  const [attendee] = await db.select().from(dawrahAttendees).where(eq(dawrahAttendees.email, email));
+  if (!attendee) return null;
+
+  const [dayDefs, attendanceRows, [cert]] = await Promise.all([
+    getPublicDays(db),
+    db
+      .select({ dayNumber: dawrahAttendance.dayNumber, present: dawrahAttendance.present })
+      .from(dawrahAttendance)
+      .where(eq(dawrahAttendance.attendeeId, attendee.id)),
+    db
+      .select()
+      .from(dawrahCertificates)
+      .where(and(eq(dawrahCertificates.attendeeId, attendee.id), eq(dawrahCertificates.isActive, true))),
+  ]);
+
+  const presentSet = new Set(attendanceRows.filter((r) => r.present).map((r) => r.dayNumber));
+  const attendedDays = DAWRAH_DAY_NUMBERS.filter((d) => presentSet.has(d)).length;
+  const eligible = isCertificateEligible(attendedDays);
+
+  return {
+    officialName: attendee.officialName,
+    email: attendee.email,
+    attendedDays,
+    totalDays: DAWRAH_TOTAL_DAYS,
+    percentage: attendancePercent(attendedDays),
+    thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
+    eligible,
+    days: dayDefs.map((d) => ({
+      dayNumber: d.dayNumber,
+      title: d.title,
+      present: presentSet.has(d.dayNumber),
+    })),
+    certificate:
+      eligible && cert
+        ? {
+            verificationCode: cert.verificationCode,
+            officialName: cert.officialName,
+            attendedDays: cert.attendedDays,
+            totalDays: cert.totalDays,
+            issuedOn: cert.issuedOn,
+          }
+        : null,
+  };
+}
+
+export async function listDawrahAdminOverview(db: DbRead) {
+  const [days, attendees, attendanceRows, certs] = await Promise.all([
+    db.select().from(dawrahDays).orderBy(asc(dawrahDays.dayNumber)),
+    db.select().from(dawrahAttendees).orderBy(asc(dawrahAttendees.officialName), asc(dawrahAttendees.email)),
+    db
+      .select({
+        attendeeId: dawrahAttendance.attendeeId,
+        dayNumber: dawrahAttendance.dayNumber,
+        present: dawrahAttendance.present,
+      })
+      .from(dawrahAttendance)
+      .where(eq(dawrahAttendance.present, true)),
+    db
+      .select()
+      .from(dawrahCertificates)
+      .where(eq(dawrahCertificates.isActive, true)),
+  ]);
+
+  const attendanceByAttendee = new Map<string, Set<number>>();
+  const presentCountByDay = new Map<number, number>();
+  for (const row of attendanceRows) {
+    if (!row.present) continue;
+    let set = attendanceByAttendee.get(row.attendeeId);
+    if (!set) {
+      set = new Set<number>();
+      attendanceByAttendee.set(row.attendeeId, set);
+    }
+    set.add(row.dayNumber);
+    presentCountByDay.set(row.dayNumber, (presentCountByDay.get(row.dayNumber) ?? 0) + 1);
+  }
+
+  const certByAttendee = new Map(certs.map((c) => [c.attendeeId, c]));
+
+  const summaries: DawrahAttendeeSummary[] = attendees.map((a) => {
+    const presentSet = attendanceByAttendee.get(a.id) ?? new Set<number>();
+    const dayMap: Record<number, boolean> = Object.fromEntries(DAWRAH_DAY_NUMBERS.map((d) => [d, presentSet.has(d)]));
+    const attendedDays = DAWRAH_DAY_NUMBERS.filter((d) => dayMap[d]).length;
+    const eligible = isCertificateEligible(attendedDays);
+    const cert = certByAttendee.get(a.id);
+
+    return {
+      id: a.id,
+      officialName: a.officialName,
+      email: a.email,
+      phoneNumber: a.phoneNumber,
+      attendedDays,
+      totalDays: DAWRAH_TOTAL_DAYS,
+      percentage: attendancePercent(attendedDays),
+      thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
+      eligible,
+      days: dayMap,
+      certificate:
+        eligible && cert
+          ? {
+              verificationCode: cert.verificationCode,
+              officialName: cert.officialName,
+              attendedDays: cert.attendedDays,
+              totalDays: cert.totalDays,
+              issuedOn: cert.issuedOn,
+            }
+          : null,
+      updatedAt: a.updatedAt.toISOString(),
+    };
+  });
+
+  const eligibleCount = summaries.filter((s) => s.eligible).length;
+  const certificatesIssued = summaries.filter((s) => s.certificate !== null).length;
+
+  return {
+    days: days.map((d) => ({
+      dayNumber: d.dayNumber,
+      title: d.title,
+      isOpen: d.isOpen,
+      checkInCode: d.checkInCode,
+      presentCount: presentCountByDay.get(d.dayNumber) ?? 0,
+    })),
+    stats: {
+      totalAttendees: summaries.length,
+      eligibleCount,
+      certificatesIssued,
+      totalDays: DAWRAH_TOTAL_DAYS,
+      thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
+    },
+    attendees: summaries,
+  };
+}
+
+export async function getActiveCertificateByCode(db: DbRead, code: string) {
+  const [cert] = await db
+    .select({
+      verificationCode: dawrahCertificates.verificationCode,
+      officialName: dawrahCertificates.officialName,
+      attendedDays: dawrahCertificates.attendedDays,
+      totalDays: dawrahCertificates.totalDays,
+      issuedOn: dawrahCertificates.issuedOn,
+    })
+    .from(dawrahCertificates)
+    .where(and(eq(dawrahCertificates.verificationCode, code), eq(dawrahCertificates.isActive, true)));
+  return cert ?? null;
+}
+
+/** Ensures all requested day numbers exist; returns matching day rows. */
+export async function getDawrahDaysByNumbers(db: DbRead, dayNumbers: number[]) {
+  return db.select().from(dawrahDays).where(inArray(dawrahDays.dayNumber, dayNumbers));
+}

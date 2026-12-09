@@ -1,0 +1,103 @@
+import { sql } from "drizzle-orm";
+import { boolean, check, date, index, pgEnum, pgTable, smallint, text, unique, uuid } from "drizzle-orm/pg-core";
+import { DAWRAH_ATTENDANCE_SOURCES, DAWRAH_TOTAL_DAYS } from "../../domain/dawrah";
+import { pk, randomCode, timestamps, tstz } from "./_shared";
+import { members } from "./members";
+
+export const dawrahAttendanceSourceEnum = pgEnum("dawrah_attendance_source", DAWRAH_ATTENDANCE_SOURCES);
+
+/**
+ * The three Dawrah days (Day 1, Day 2, Day 3), seeded by migration 0009.
+ * Organisers open/close a day and set its check-in code from the dashboard or CLI.
+ */
+export const dawrahDays = pgTable(
+  "dawrah_days",
+  {
+    id: pk(),
+    dayNumber: smallint("day_number").notNull(),
+    title: text("title").notNull(),
+    checkInCode: text("check_in_code"),
+    isOpen: boolean("is_open").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [
+    unique("dawrah_days_day_number_key").on(t.dayNumber),
+    check("dawrah_days_day_number_range", sql`${t.dayNumber} between 1 and ${sql.raw(String(DAWRAH_TOTAL_DAYS))}`),
+    check("dawrah_days_title_length", sql`char_length(${t.title}) between 2 and 80`),
+    check("dawrah_days_code_format", sql`${t.checkInCode} is null or ${t.checkInCode} ~ '^[A-Z0-9-]{4,32}$'`),
+  ],
+);
+
+/**
+ * One record per participant, keyed by lower-case email (Gmail).
+ * Official name is used directly on the unlocked certificate.
+ */
+export const dawrahAttendees = pgTable(
+  "dawrah_attendees",
+  {
+    id: pk(),
+    officialName: text("official_name").notNull(),
+    /** Stored lower-case (checked), so the unique constraint is case-insensitive. */
+    email: text("email").notNull(),
+    /** Normalised E.164 phone number, e.g. +2348012345678. */
+    phoneNumber: text("phone_number").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique("dawrah_attendees_email_key").on(t.email),
+    index("dawrah_attendees_phone_idx").on(t.phoneNumber),
+    check("dawrah_attendees_name_length", sql`char_length(${t.officialName}) between 3 and 120`),
+    check("dawrah_attendees_email_format", sql`${t.email} = lower(${t.email}) and ${t.email} ~ '^[^[:space:]@]+@[^[:space:]@]+$' and char_length(${t.email}) <= 254`),
+    check("dawrah_attendees_phone_format", sql`${t.phoneNumber} ~ '^\\+[1-9][0-9]{7,14}$'`),
+  ],
+);
+
+/**
+ * Per-day attendance rows. `present` is toggled instead of deleting rows so the restricted
+ * `mssn_app` database role needs no DELETE privilege.
+ */
+export const dawrahAttendance = pgTable(
+  "dawrah_attendance",
+  {
+    id: pk(),
+    attendeeId: uuid("attendee_id").notNull().references(() => dawrahAttendees.id, { onDelete: "cascade" }),
+    dayNumber: smallint("day_number").notNull().references(() => dawrahDays.dayNumber, { onDelete: "restrict", onUpdate: "cascade" }),
+    present: boolean("present").notNull().default(true),
+    source: dawrahAttendanceSourceEnum("source").notNull().default("self"),
+    markedBy: uuid("marked_by").references(() => members.id, { onDelete: "set null" }),
+    checkedInAt: tstz("checked_in_at").notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [
+    unique("dawrah_attendance_attendee_day_key").on(t.attendeeId, t.dayNumber),
+    index("dawrah_attendance_day_idx").on(t.dayNumber),
+    index("dawrah_attendance_marked_by_idx").on(t.markedBy),
+  ],
+);
+
+/**
+ * Issued automatically once an attendee meets the 75% attendance threshold.
+ * Public verification exposes only official name, attendance summary, issued date and code.
+ */
+export const dawrahCertificates = pgTable(
+  "dawrah_certificates",
+  {
+    id: pk(),
+    verificationCode: text("verification_code").notNull().default(randomCode("DW-", 12)),
+    attendeeId: uuid("attendee_id").notNull().references(() => dawrahAttendees.id, { onDelete: "cascade" }),
+    officialName: text("official_name").notNull(),
+    attendedDays: smallint("attended_days").notNull(),
+    totalDays: smallint("total_days").notNull(),
+    issuedOn: date("issued_on").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    unique("dawrah_certificates_code_key").on(t.verificationCode),
+    unique("dawrah_certificates_attendee_key").on(t.attendeeId),
+    check("dawrah_certificates_code_format", sql`${t.verificationCode} = upper(${t.verificationCode}) and char_length(${t.verificationCode}) >= 12`),
+    check("dawrah_certificates_name_length", sql`char_length(${t.officialName}) between 3 and 120`),
+    check("dawrah_certificates_attended_range", sql`${t.attendedDays} between 1 and ${sql.raw(String(DAWRAH_TOTAL_DAYS))}`),
+    check("dawrah_certificates_total_range", sql`${t.totalDays} between 1 and ${sql.raw(String(DAWRAH_TOTAL_DAYS))}`),
+  ],
+);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EventCard, WeeklyProgrammeCard } from "@/components/site/event-card";
 import { FilterChips } from "@/components/site/filter-chips";
+import { DawrahCta } from "@/components/site/dawrah-cta";
 import { GoldenInkCta } from "@/components/site/golden-ink-cta";
 import { PageHero } from "@/components/site/page-hero";
 import { eventCategories, eventTimeline, weeklyProgrammesIn, type EventCategory, type MssnEvent } from "@/lib/content/events";
@@ -49,6 +50,7 @@ export default async function EventsPage({ searchParams }: PageProps<"/events">)
       />
 
       <div className="mx-auto max-w-6xl px-4 py-12">
+        <DawrahCta className="mb-8" />
         <GoldenInkCta className="mb-10" />
 
         <FilterChips label="Event categories" options={options} activeHref={active ? `/events?category=${active}` : "/events"} />

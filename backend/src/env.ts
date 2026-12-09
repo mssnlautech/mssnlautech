@@ -228,6 +228,9 @@ export const goldenInkExportEnvSchema = z
   .object({ DATABASE_URL: postgresUrl, ...r2Fields })
   .superRefine((env, ctx) => checkR2(env, ctx));
 
+/** What database-only admin CLIs (like Dawrah import/export/day management) need. */
+export const databaseOnlyEnvSchema = z.object({ DATABASE_URL: postgresUrl });
+
 export function parseEnv<T extends z.ZodType>(schema: T, source: Record<string, string | undefined>): z.output<T> {
   const result = schema.safeParse(source);
   if (result.success) return result.data;

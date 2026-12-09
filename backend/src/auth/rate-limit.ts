@@ -134,4 +134,9 @@ export const policies = {
   newsletterEmailDay: { limit: 3, windowSec: 24 * HOUR, blockBaseSec: 24 * HOUR, blockMaxSec: 24 * HOUR },
   // Golden Ink entries. Per address only: one entry per email and matric number is enforced by the table.
   goldenInkIp: { limit: 15, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  // Dawrah public check-in, certificate lookup, and verification.
+  dawrahCheckInIp: { limit: 40, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  dawrahCheckInEmail: { limit: 10, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  dawrahLookupIp: { limit: 30, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  dawrahVerifyIp: { limit: 60, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
 } satisfies Record<string, Policy>;

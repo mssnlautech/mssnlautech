@@ -23,6 +23,7 @@ import { adminRoutes } from "./routes/admin";
 import { accountRoutes, publicAuthRoutes, type AuthRouteDeps } from "./routes/auth";
 import { cbtRoutes } from "./routes/cbt";
 import { cbtAdminRoutes } from "./routes/cbt-admin";
+import { dawrahAdminRoutes, dawrahRoutes } from "./routes/dawrah";
 import { eventRoutes } from "./routes/events";
 import { goldenInkAdminRoutes, goldenInkRoutes } from "./routes/golden-ink";
 import { gpaRoutes } from "./routes/gpa";
@@ -198,6 +199,7 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
       : null);
   // Public too: entrants need no account. Protected by Turnstile, a rate limit and one entry per person.
   await app.register(goldenInkRoutes({ env, db, store, mailer: theMailer, background, verifyTurnstile: routeDeps.verifyTurnstile }));
+  await app.register(dawrahRoutes({ env, db, verifyTurnstile: routeDeps.verifyTurnstile }));
 
   const portalDeps = { auditSecret: env.AUDIT_HMAC_SECRET, db, mailer: theMailer, background, appUrl: env.APP_URL };
   const paystack = env.PAYSTACK_SECRET_KEY ? createPaystackClient({ secretKey: env.PAYSTACK_SECRET_KEY, fetchImpl: paystackFetch }) : null;
@@ -220,6 +222,7 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
     await scope.register(cbtAdminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
     await scope.register(paymentRoutes({ ...portalDeps, paystack }));
     await scope.register(goldenInkAdminRoutes({ db, store }));
+    await scope.register(dawrahAdminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
   });
 
   return app;

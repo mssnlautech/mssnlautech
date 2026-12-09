@@ -1,0 +1,249 @@
+import { eq } from "drizzle-orm";
+import { AuditAction, writeAudit } from "../auth/audit";
+import type { Database } from "../db";
+import { dawrahDays } from "../db/schema";
+import { dawrahAttendeeRowSchema } from "../domain/dawrah";
+import { AppError } from "../lib/errors";
+import { upsertAttendeeAndMarkDay, type DawrahAttendeeSummary } from "./service";
+
+// CSV parsing, import from Day 1 (or any day's) external spreadsheets, and CSV export.
+
+/** RFC-4180 CSV parser supporting UTF-8 BOM, quoted values, escaped quotes, and CRLF/LF. */
+export function parseCsv(input: string): string[][] {
+  const text = input.replace(/^\uFEFF/, "");
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      row = [];
+    } else {
+      field += ch;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    if (row.some((c) => c.trim() !== "")) rows.push(row);
+  }
+  return rows;
+}
+
+const normaliseHeader = (h: string) => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+const NAME_HEADERS = new Set(["official name", "full name", "fullname", "name", "participant name", "attendee name"]);
+const EMAIL_HEADERS = new Set(["gmail", "gmail address", "email", "email address", "e mail", "mail"]);
+const PHONE_HEADERS = new Set(["phone", "phone number", "phonenumber", "whatsapp", "whatsapp number", "mobile", "mobile number", "tel", "telephone"]);
+
+function findColumn(headers: string[], exact: Set<string>, fallbackIncludes: string[]) {
+  const normed = headers.map(normaliseHeader);
+  const exactIdx = normed.findIndex((h) => exact.has(h));
+  if (exactIdx !== -1) return exactIdx;
+  return normed.findIndex((h) => fallbackIncludes.some((token) => h.includes(token)));
+}
+
+export type ParsedDawrahRow = {
+  officialName: string;
+  email: string;
+  phoneNumber: string;
+};
+
+export type CsvImportSkip = {
+  rowNumber: number;
+  reason: string;
+};
+
+export function parseDawrahCsv(csvText: string) {
+  const rows = parseCsv(csvText);
+  if (rows.length < 2) {
+    throw new AppError(400, "empty_csv", "The CSV must have a header row and at least one attendee row.");
+  }
+
+  const headers = rows[0]!;
+  const nameIdx = findColumn(headers, NAME_HEADERS, ["official name", "full name"]);
+  const emailIdx = findColumn(headers, EMAIL_HEADERS, ["gmail", "email"]);
+  const phoneIdx = findColumn(headers, PHONE_HEADERS, ["phone", "whatsapp", "mobile"]);
+
+  const missing: string[] = [];
+  if (nameIdx === -1) missing.push("Official Name");
+  if (emailIdx === -1) missing.push("Gmail / Email");
+  if (phoneIdx === -1) missing.push("Phone Number");
+  if (missing.length > 0) {
+    throw new AppError(
+      400,
+      "invalid_csv_headers",
+      `Could not find column(s): ${missing.join(", ")}. Make sure the header row includes Official Name, Gmail (or Email), and Phone Number.`,
+    );
+  }
+
+  const validByEmail = new Map<string, ParsedDawrahRow>();
+  const skipped: CsvImportSkip[] = [];
+  let duplicatesInFile = 0;
+
+  for (let i = 1; i < rows.length; i++) {
+    const raw = rows[i]!;
+    const candidate = {
+      officialName: raw[nameIdx] ?? "",
+      email: raw[emailIdx] ?? "",
+      phoneNumber: raw[phoneIdx] ?? "",
+    };
+    const parsed = dawrahAttendeeRowSchema.safeParse(candidate);
+    if (!parsed.success) {
+      const reason = parsed.error.issues[0]?.message ?? "Invalid row";
+      skipped.push({ rowNumber: i + 1, reason });
+      continue;
+    }
+    if (validByEmail.has(parsed.data.email)) {
+      duplicatesInFile++;
+    }
+    validByEmail.set(parsed.data.email, parsed.data);
+  }
+
+  return {
+    rows: [...validByEmail.values()],
+    skipped,
+    duplicatesInFile,
+    totalDataRows: rows.length - 1,
+  };
+}
+
+export type DawrahImportResult = {
+  dayNumber: number;
+  imported: number;
+  alreadyPresent: number;
+  newAttendees: number;
+  duplicatesInFile: number;
+  skipped: CsvImportSkip[];
+};
+
+export async function importDawrahAttendees(
+  db: Database,
+  input: {
+    dayNumber: number;
+    rows: ParsedDawrahRow[];
+    duplicatesInFile?: number;
+    skipped?: CsvImportSkip[];
+    markedBy?: string | null;
+    auditSecret?: string;
+    clientIp?: string;
+    now?: Date;
+  },
+): Promise<DawrahImportResult> {
+  const now = input.now ?? new Date();
+  let imported = 0;
+  let alreadyPresent = 0;
+  let newAttendees = 0;
+
+  await db.transaction(async (tx) => {
+    const [day] = await tx.select({ dayNumber: dawrahDays.dayNumber }).from(dawrahDays).where(eq(dawrahDays.dayNumber, input.dayNumber));
+    if (!day) {
+      throw new AppError(404, "not_found", "Dawrah day not found.");
+    }
+
+    for (const row of input.rows) {
+      const res = await upsertAttendeeAndMarkDay(tx, {
+        ...row,
+        dayNumber: input.dayNumber,
+        present: true,
+        source: "import",
+        markedBy: input.markedBy ?? null,
+        // Preserve existing profile if the attendee later updated their Official Name in person.
+        updateExistingProfile: false,
+        now,
+      });
+      if (res.newAttendee) newAttendees++;
+      if (res.wasPresent) alreadyPresent++;
+      else imported++;
+    }
+
+    if (input.auditSecret) {
+      await writeAudit(tx, input.auditSecret, input.clientIp, {
+        actorMemberId: input.markedBy ?? null,
+        action: AuditAction.dawrahImported,
+        targetType: "dawrah_day",
+        detail: {
+          dayNumber: input.dayNumber,
+          imported,
+          alreadyPresent,
+          newAttendees,
+          skipped: input.skipped?.length ?? 0,
+        },
+      });
+    }
+  });
+
+  return {
+    dayNumber: input.dayNumber,
+    imported,
+    alreadyPresent,
+    newAttendees,
+    duplicatesInFile: input.duplicatesInFile ?? 0,
+    skipped: input.skipped ?? [],
+  };
+}
+
+const csvCell = (value: string | number) => {
+  let s = String(value);
+  // Prevent spreadsheet formula injection on user-typed names/values.
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function dawrahCsvExport(rows: DawrahAttendeeSummary[]) {
+  const header = [
+    "Official Name",
+    "Gmail",
+    "Phone Number",
+    "Day 1",
+    "Day 2",
+    "Day 3",
+    "Days Attended",
+    "Attendance %",
+    "Eligible (75%+)",
+    "Certificate Code",
+    "Issued On",
+  ];
+  const lines = rows.map((r) => {
+    const cells: (string | number)[] = [
+      r.officialName,
+      r.email,
+      r.phoneNumber,
+      r.days[1] ? "Present" : "Absent",
+      r.days[2] ? "Present" : "Absent",
+      r.days[3] ? "Present" : "Absent",
+      `${r.attendedDays}/${r.totalDays}`,
+      `${r.percentage}%`,
+      r.eligible ? "Yes" : "No",
+      r.certificate?.verificationCode ?? "",
+      r.certificate?.issuedOn ?? "",
+    ];
+    return cells.map(csvCell).join(",");
+  });
+  return `\uFEFF${[header.map(csvCell).join(","), ...lines].join("\r\n")}\r\n`;
+}
