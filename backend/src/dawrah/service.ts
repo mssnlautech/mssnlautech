@@ -3,6 +3,7 @@ import type { Database } from "../db";
 import { dawrahAttendance, dawrahAttendees, dawrahCertificates, dawrahDays } from "../db/schema";
 import {
   DAWRAH_DAY_NUMBERS,
+  DAWRAH_MIN_DAYS,
   DAWRAH_THRESHOLD_PERCENT,
   DAWRAH_TOTAL_DAYS,
   attendancePercent,
@@ -30,6 +31,7 @@ export type DawrahAttendeeSummary = {
   totalDays: number;
   percentage: number;
   thresholdPercent: number;
+  minDays: number;
   eligible: boolean;
   days: Record<number, boolean>;
   certificate: DawrahCertificateView | null;
@@ -84,7 +86,7 @@ export async function syncDawrahCertificate(tx: Tx, attendeeId: string, official
       : null;
   }
 
-  // If an admin unmarked a day and attendance dropped below 75%, lock the certificate without deleting.
+  // If an admin unmarked a day and attendance dropped below the minimum, lock the certificate without deleting.
   await tx
     .update(dawrahCertificates)
     .set({ isActive: false, updatedAt: now })
@@ -260,6 +262,7 @@ export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
     totalDays: DAWRAH_TOTAL_DAYS,
     percentage: attendancePercent(attendedDays),
     thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
+    minDays: DAWRAH_MIN_DAYS,
     eligible,
     days: dayDefs.map((d) => ({
       dayNumber: d.dayNumber,
@@ -328,6 +331,7 @@ export async function listDawrahAdminOverview(db: DbRead) {
       totalDays: DAWRAH_TOTAL_DAYS,
       percentage: attendancePercent(attendedDays),
       thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
+      minDays: DAWRAH_MIN_DAYS,
       eligible,
       days: dayMap,
       certificate:
@@ -361,6 +365,7 @@ export async function listDawrahAdminOverview(db: DbRead) {
       certificatesIssued,
       totalDays: DAWRAH_TOTAL_DAYS,
       thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
+      minDays: DAWRAH_MIN_DAYS,
     },
     attendees: summaries,
   };

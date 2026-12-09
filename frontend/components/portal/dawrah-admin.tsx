@@ -56,6 +56,8 @@ export type DawrahAdminOverview = {
     certificatesIssued: number;
     totalDays: number;
     thresholdPercent: number;
+    /** Sent by the backend since the 2-of-3-days rule; older backends omit it. */
+    minDays?: number;
   };
   attendees: DawrahAttendeeOverview[];
 };
@@ -86,7 +88,7 @@ export function DawrahAdminClient({ initialData }: { initialData: DawrahAdminOve
       <div className="grid gap-4 sm:grid-cols-3">
         <StatTile label="Total attendees" icon={UserGroupIcon} value={String(data.stats.totalAttendees)} />
         <StatTile
-          label={`Eligible (${data.stats.thresholdPercent}%+)`}
+          label={`Eligible (${data.stats.minDays ?? 2}+ days)`}
           icon={CheckmarkBadge01Icon}
           value={String(data.stats.eligibleCount)}
           detail={`${data.stats.totalAttendees > 0 ? Math.round((data.stats.eligibleCount / data.stats.totalAttendees) * 100) : 0}% of attendees`}
@@ -116,7 +118,7 @@ export function DawrahAdminClient({ initialData }: { initialData: DawrahAdminOve
         <ManualMarkCard days={data.days} onMarked={refresh} />
       </div>
 
-      <AttendeesTable attendees={data.attendees} days={data.days} onToggled={refresh} />
+      <AttendeesTable attendees={data.attendees} days={data.days} minDays={data.stats.minDays ?? 2} onToggled={refresh} />
     </div>
   );
 }
@@ -379,10 +381,12 @@ function ManualMarkCard({ days, onMarked }: { days: DawrahDayOverview[]; onMarke
 function AttendeesTable({
   attendees,
   days,
+  minDays,
   onToggled,
 }: {
   attendees: DawrahAttendeeOverview[];
   days: DawrahDayOverview[];
+  minDays: number;
   onToggled: () => Promise<void>;
 }) {
   const [query, setQuery] = useState("");
@@ -444,8 +448,8 @@ function AttendeesTable({
             {(
               [
                 ["all", "All"],
-                ["eligible", "Eligible (75%+)"],
-                ["incomplete", "Below 75%"],
+                ["eligible", `Eligible (${minDays}+ days)`],
+                ["incomplete", `Below ${minDays} days`],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -513,7 +517,7 @@ function AttendeesTable({
                   })}
                   <td className="px-4 py-3 whitespace-nowrap tabular-nums">
                     <span className={cn("font-medium", a.eligible ? "text-brand-green" : "text-foreground")}>
-                      {a.attendedDays}/{a.totalDays} ({a.percentage}%)
+                      {a.attendedDays}/{a.totalDays} days
                     </span>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">

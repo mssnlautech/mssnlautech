@@ -187,7 +187,7 @@ function CheckInForm({
       <div className="rounded-xl bg-brand-tint p-6 sm:p-8">
         <p className="font-heading text-xl font-semibold text-primary">Check-in is currently closed</p>
         <p className="mt-2 text-muted-foreground">
-          Attendance opens during each day&apos;s venue session with a daily check-in code. Already checked in? You can check your attendance percentage and certificate anytime.
+          Attendance opens during each day&apos;s venue session with a daily check-in code. Already checked in? You can check your attendance and certificate anytime.
         </p>
         <Button type="button" size="lg" onClick={onSwitchToLookup} className="mt-5 h-11 px-6">
           Check my attendance & certificate
@@ -394,8 +394,8 @@ function LookupForm() {
               <div>
                 <p className="font-heading text-lg font-semibold">Certificate not unlocked yet</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  You currently have {progress.attendedDays} of {progress.totalDays} days ({progress.percentage}%). At least{" "}
-                  {dawrah.thresholdPercent}% attendance is required to unlock your certificate.
+                  You have attended {progress.attendedDays} of {progress.totalDays} days. Attend at least {dawrah.minDays} of the{" "}
+                  {progress.totalDays} days to unlock your certificate.
                 </p>
               </div>
             </div>
@@ -411,10 +411,10 @@ function ProgressPanel({ progress }: { progress: AttendeeProgress }) {
     <div className="mt-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="font-medium text-foreground">
-          Attendance: {progress.attendedDays} of {progress.totalDays} days ({progress.percentage}%)
+          Attendance: {progress.attendedDays} of {progress.totalDays} days
         </span>
         <span className={cn("font-semibold", progress.eligible ? "text-brand-green" : "text-muted-foreground")}>
-          {progress.eligible ? "75% requirement met" : `${progress.thresholdPercent}% required`}
+          {progress.eligible ? "Certificate requirement met" : `${dawrah.minDays} of ${progress.totalDays} days required`}
         </span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-muted">

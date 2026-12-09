@@ -88,7 +88,7 @@ export function DawrahCertificateCard({ certificate }: { certificate: DawrahCert
           <p className="mx-auto mt-5 max-w-2xl text-center text-base leading-relaxed text-muted-foreground">
             successfully participated in the <strong className="font-semibold text-foreground">{dawrah.name}</strong>,
             attending <strong className="font-semibold text-foreground">{certificate.attendedDays} of {certificate.totalDays} days</strong>{" "}
-            and fulfilling the minimum {dawrah.thresholdPercent}% attendance requirement.
+            and fulfilling the minimum attendance requirement.
           </p>
 
           <div className="mx-auto mt-10 grid max-w-2xl grid-cols-2 gap-5 sm:gap-16">
