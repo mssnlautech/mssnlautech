@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../db";
 import { dawrahAttendance, dawrahAttendees, dawrahCertificates, dawrahDays } from "../db/schema";
 import {
@@ -91,6 +91,47 @@ export async function syncDawrahCertificate(tx: Tx, attendeeId: string, official
     .where(and(eq(dawrahCertificates.attendeeId, attendeeId), eq(dawrahCertificates.isActive, true)));
 
   return null;
+}
+
+/**
+ * syncDawrahCertificate for many attendees at once, in three queries whatever the count: used by
+ * the CSV import, where one round trip per attendee ran past the request time limit.
+ */
+export async function syncDawrahCertificates(tx: Tx, attendeeIds: string[], now: Date) {
+  if (attendeeIds.length === 0) return;
+  const rows = await tx
+    .select({ attendeeId: dawrahAttendees.id, officialName: dawrahAttendees.officialName, attendedDays: count(dawrahAttendance.id) })
+    .from(dawrahAttendees)
+    .leftJoin(dawrahAttendance, and(eq(dawrahAttendance.attendeeId, dawrahAttendees.id), eq(dawrahAttendance.present, true)))
+    .where(inArray(dawrahAttendees.id, attendeeIds))
+    .groupBy(dawrahAttendees.id, dawrahAttendees.officialName);
+
+  const eligible = rows.filter((r) => isCertificateEligible(r.attendedDays));
+  const notEligible = rows.filter((r) => !isCertificateEligible(r.attendedDays)).map((r) => r.attendeeId);
+
+  if (eligible.length > 0) {
+    const issuedOn = now.toISOString().slice(0, 10);
+    await tx
+      .insert(dawrahCertificates)
+      .values(eligible.map((r) => ({ attendeeId: r.attendeeId, officialName: r.officialName, attendedDays: r.attendedDays, totalDays: DAWRAH_TOTAL_DAYS, issuedOn, isActive: true })))
+      .onConflictDoUpdate({
+        target: dawrahCertificates.attendeeId,
+        // Same as the single version: the issue date stays as first issued.
+        set: {
+          officialName: sql`excluded.official_name`,
+          attendedDays: sql`excluded.attended_days`,
+          totalDays: DAWRAH_TOTAL_DAYS,
+          isActive: true,
+          updatedAt: now,
+        },
+      });
+  }
+  if (notEligible.length > 0) {
+    await tx
+      .update(dawrahCertificates)
+      .set({ isActive: false, updatedAt: now })
+      .where(and(inArray(dawrahCertificates.attendeeId, notEligible), eq(dawrahCertificates.isActive, true)));
+  }
 }
 
 export async function upsertAttendeeAndMarkDay(
