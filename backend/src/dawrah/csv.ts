@@ -1,10 +1,10 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { AuditAction, writeAudit } from "../auth/audit";
 import type { Database } from "../db";
-import { dawrahDays } from "../db/schema";
+import { dawrahAttendance, dawrahAttendees, dawrahDays } from "../db/schema";
 import { dawrahCsvAttendeeRowSchema, dawrahPhoneSchema } from "../domain/dawrah";
 import { AppError } from "../lib/errors";
-import { upsertAttendeeAndMarkDay, type DawrahAttendeeSummary } from "./service";
+import { syncDawrahCertificates, type DawrahAttendeeSummary } from "./service";
 
 // CSV parsing, import from Day 1 (or any day's) external spreadsheets, and CSV export.
 
@@ -147,6 +147,9 @@ export type DawrahImportResult = {
   warnings: CsvImportSkip[];
 };
 
+/** Attendees per batch. Keeps each statement well under Postgres's parameter limit. */
+const IMPORT_CHUNK = 500;
+
 export async function importDawrahAttendees(
   db: Database,
   input: {
@@ -172,20 +175,50 @@ export async function importDawrahAttendees(
       throw new AppError(404, "not_found", "Dawrah day not found.");
     }
 
-    for (const row of input.rows) {
-      const res = await upsertAttendeeAndMarkDay(tx, {
-        ...row,
-        dayNumber: input.dayNumber,
-        present: true,
-        source: "import",
-        markedBy: input.markedBy ?? null,
-        // Preserve existing profile if the attendee later updated their Official Name in person.
-        updateExistingProfile: false,
-        now,
-      });
-      if (res.newAttendee) newAttendees++;
-      if (res.wasPresent) alreadyPresent++;
-      else imported++;
+    // Set-based, a chunk at a time: a few queries per chunk instead of several per row, so a
+    // whole day's sheet finishes well inside the request time limit.
+    const unique = [...new Map(input.rows.map((r) => [r.email, r])).values()];
+    for (let start = 0; start < unique.length; start += IMPORT_CHUNK) {
+      const chunk = unique.slice(start, start + IMPORT_CHUNK);
+
+      // New attendees only. An existing attendee keeps their profile (they may have corrected
+      // their Official Name in person).
+      const inserted = await tx
+        .insert(dawrahAttendees)
+        .values(chunk.map((r) => ({ officialName: r.officialName, email: r.email, phoneNumber: r.phoneNumber })))
+        .onConflictDoNothing({ target: dawrahAttendees.email })
+        .returning({ id: dawrahAttendees.id });
+      newAttendees += inserted.length;
+
+      const attendees = await tx
+        .select({ id: dawrahAttendees.id })
+        .from(dawrahAttendees)
+        .where(inArray(dawrahAttendees.email, chunk.map((r) => r.email)))
+        .for("update");
+      const ids = attendees.map((a) => a.id);
+
+      const presentAlready = new Set(
+        (
+          await tx
+            .select({ attendeeId: dawrahAttendance.attendeeId })
+            .from(dawrahAttendance)
+            .where(and(eq(dawrahAttendance.dayNumber, input.dayNumber), eq(dawrahAttendance.present, true), inArray(dawrahAttendance.attendeeId, ids)))
+        ).map((r) => r.attendeeId),
+      );
+      alreadyPresent += presentAlready.size;
+
+      // Rows already marked present are left exactly as they are.
+      const toMark = ids.filter((id) => !presentAlready.has(id));
+      imported += toMark.length;
+      if (toMark.length === 0) continue;
+
+      const mark = { present: true, source: "import" as const, markedBy: input.markedBy ?? null, checkedInAt: now };
+      await tx
+        .insert(dawrahAttendance)
+        .values(toMark.map((attendeeId) => ({ attendeeId, dayNumber: input.dayNumber, ...mark })))
+        .onConflictDoUpdate({ target: [dawrahAttendance.attendeeId, dawrahAttendance.dayNumber], set: { ...mark, updatedAt: now } });
+
+      await syncDawrahCertificates(tx, toMark, now);
     }
 
     if (input.auditSecret) {

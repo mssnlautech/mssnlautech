@@ -276,7 +276,8 @@ export function dawrahAdminRoutes(deps: AdminDeps): FastifyPluginAsync {
       };
     });
 
-    app.post("/api/admin/dawrah/import", guard, async (request) => {
+    // The CSV may be up to 200,000 characters (importBody), more than the app-wide 100 KB body limit.
+    app.post("/api/admin/dawrah/import", { ...guard, bodyLimit: 256 * 1024 }, async (request) => {
       const body = parseInput(importBody, request.body);
       const parsed = body.csvText
         ? parseDawrahCsv(body.csvText)
