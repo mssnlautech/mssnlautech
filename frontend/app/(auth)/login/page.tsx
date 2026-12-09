@@ -67,14 +67,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="mt-8">
         <SignInForm next={next} />
       </div>
-      {features.memberPortal && (
-        <p className="mt-8 text-center text-sm text-muted-foreground">
-          New here?{" "}
-          <Link href="/register" className="font-medium text-primary hover:underline">
-            Create an account
-          </Link>
-        </p>
-      )}
+      <p className="mt-8 text-center text-sm text-muted-foreground">
+        {features.memberPortal ? "New here?" : "New Dawrah organizer?"}{" "}
+        <Link href="/register" className="font-medium text-primary hover:underline">
+          Create an account
+        </Link>
+      </p>
     </>
   );
 }

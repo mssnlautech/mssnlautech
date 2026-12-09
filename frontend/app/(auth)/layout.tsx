@@ -28,7 +28,9 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const pathname = (await headers()).get(PATHNAME_HEADER);
-  if (!features.memberPortal && !["/login", "/forgot-password", "/reset-password"].includes(pathname ?? "")) notFound();
+  // With the portal off, these stay up for Dawrah organizers: sign-up gives an account with no access
+  // until a super admin grants it at /organizer/dawrah/access.
+  if (!features.memberPortal && !["/login", "/register", "/forgot-password", "/reset-password"].includes(pathname ?? "")) notFound();
 
   const benefits = features.memberPortal ? portalBenefits : organizerBenefits;
 
