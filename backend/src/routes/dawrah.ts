@@ -17,6 +17,7 @@ import {
 import type { Database } from "../db";
 import { dawrahDays } from "../db/schema";
 import {
+  DAWRAH_MIN_DAYS,
   DAWRAH_THRESHOLD_PERCENT,
   DAWRAH_TOTAL_DAYS,
   dawrahAttendeeRowSchema,
@@ -97,6 +98,7 @@ export function dawrahRoutes(deps: PublicDeps): FastifyPluginAsync {
       return {
         totalDays: DAWRAH_TOTAL_DAYS,
         thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
+        minDays: DAWRAH_MIN_DAYS,
         days,
       };
     });

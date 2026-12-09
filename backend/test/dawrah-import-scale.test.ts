@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, it } from "vitest";
 import type { Database } from "../src/db";
@@ -46,7 +47,7 @@ describe("dawrah CSV import at scale", () => {
     }
   });
 
-  it("keeps existing profiles, skips rows already present, and unlocks certificates at 75%", async () => {
+  it("keeps existing profiles, skips rows already present, and unlocks certificates at 2 of 3 days", async () => {
     const { client, db } = await setup();
     const now = new Date("2026-12-09T10:00:00Z");
     try {
@@ -63,15 +64,58 @@ describe("dawrah CSV import at scale", () => {
       const certs = await client.query<{ email: string; official_name: string; attended_days: number; is_active: boolean }>(
         "select a.email, c.official_name, c.attended_days, c.is_active from dawrah_certificates c join dawrah_attendees a on a.id = c.attendee_id order by a.email",
       );
-      // Three of three days: the five who came on all days. Two of three (67%) is not enough.
-      expect(certs.rows.map((r) => r.email).sort()).toEqual(["person0@gmail.com", "person1@gmail.com", "person2@gmail.com", "person3@gmail.com", "person4@gmail.com"]);
-      expect(certs.rows.every((r) => r.attended_days === 3 && r.is_active)).toBe(true);
+      // The ten who came on Day 2 now have at least 2 of 3 days; the ten Day 1-only people do not.
+      const days = Object.fromEntries(certs.rows.map((r) => [r.email, r.attended_days]));
+      expect(days).toEqual(
+        Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`person${i}@gmail.com`, i < 5 ? 3 : 2])),
+      );
+      expect(certs.rows.every((r) => r.is_active)).toBe(true);
       expect(certs.rows.find((r) => r.email === "person0@gmail.com")?.official_name).toBe("Corrected Name");
 
       // Importing the same sheet again changes nothing.
       expect(await importDawrahAttendees(db, { dayNumber: 1, rows: day1, now })).toMatchObject({ imported: 0, alreadyPresent: 20, newAttendees: 0 });
       const profile = await client.query<{ official_name: string }>("select official_name from dawrah_attendees where email = 'person0@gmail.com'");
       expect(profile.rows[0]?.official_name).toBe("Corrected Name");
+    } finally {
+      await client.close();
+    }
+  });
+  it("backfill migration issues certificates to everyone already at 2 of 3 days", async () => {
+    const { client, db } = await setup();
+    try {
+      const people = await db
+        .insert(schema.dawrahAttendees)
+        .values(["two", "three", "lapsed", "one", "absent"].map((n) => ({ officialName: `Person ${n}`, email: `${n}@gmail.com` })))
+        .returning({ id: schema.dawrahAttendees.id, email: schema.dawrahAttendees.email });
+      const id = (n: string) => people.find((p) => p.email === `${n}@gmail.com`)!.id;
+      const days = (n: string, present: boolean[]) => present.map((p, i) => ({ attendeeId: id(n), dayNumber: i + 1, present: p }));
+      await db.insert(schema.dawrahAttendance).values([
+        ...days("two", [true, true]),
+        ...days("three", [true, true, true]),
+        ...days("lapsed", [true, true, false]),
+        ...days("one", [true]),
+        ...days("absent", [true, false, false]),
+      ]);
+      // Under the old rule: "three" holds a certificate; "lapsed" had one that was switched off.
+      await db.insert(schema.dawrahCertificates).values([
+        { attendeeId: id("three"), officialName: "Person three", attendedDays: 3, totalDays: 3, issuedOn: "2026-12-01", verificationCode: "DW-THREE000000" },
+        { attendeeId: id("lapsed"), officialName: "Person lapsed", attendedDays: 3, totalDays: 3, issuedOn: "2026-12-02", verificationCode: "DW-LAPSED00000", isActive: false },
+      ]);
+
+      await client.exec(readFileSync("src/db/migrations/0013_dawrah_two_day_certificates.sql", "utf8"));
+
+      const certs = await client.query<{ email: string; attended_days: number; is_active: boolean; verification_code: string; issued_on: string }>(
+        "select a.email, c.attended_days, c.is_active, c.verification_code, c.issued_on::text from dawrah_certificates c join dawrah_attendees a on a.id = c.attendee_id order by a.email",
+      );
+      expect(certs.rows.map((r) => [r.email, r.attended_days, r.is_active])).toEqual([
+        ["lapsed@gmail.com", 2, true],
+        ["three@gmail.com", 3, true],
+        ["two@gmail.com", 2, true],
+      ]);
+      const byEmail = Object.fromEntries(certs.rows.map((r) => [r.email, r]));
+      expect(byEmail["three@gmail.com"]).toMatchObject({ verification_code: "DW-THREE000000", issued_on: "2026-12-01" });
+      expect(byEmail["lapsed@gmail.com"]).toMatchObject({ verification_code: "DW-LAPSED00000", issued_on: "2026-12-02" });
+      expect(byEmail["two@gmail.com"]?.verification_code).toMatch(/^DW-[0-9A-F]{12}$/);
     } finally {
       await client.close();
     }

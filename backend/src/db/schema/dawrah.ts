@@ -76,7 +76,7 @@ export const dawrahAttendance = pgTable(
 );
 
 /**
- * Issued automatically once an attendee meets the 75% attendance threshold.
+ * Issued automatically once an attendee has attended the minimum number of days (DAWRAH_MIN_DAYS).
  * Public verification exposes only official name, attendance summary, issued date and code.
  */
 export const dawrahCertificates = pgTable(

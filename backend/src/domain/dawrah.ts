@@ -5,7 +5,13 @@ import { emailSchema } from "./email";
 // Shared across public check-in, CSV import, admin endpoints, and certificate issuance.
 
 export const DAWRAH_TOTAL_DAYS = 3;
-export const DAWRAH_THRESHOLD_PERCENT = 75;
+/**
+ * Certificates unlock at this many days attended. With three days, a percentage rule hid what it
+ * meant (75% needed all three, as two days is 67%), so the rule is a count of days.
+ */
+export const DAWRAH_MIN_DAYS = 2;
+/** The same rule as a percentage (2 of 3 = 67%), still sent by the API for older pages. */
+export const DAWRAH_THRESHOLD_PERCENT = Math.round((DAWRAH_MIN_DAYS * 100) / DAWRAH_TOTAL_DAYS);
 export const DAWRAH_DAY_NUMBERS = [1, 2, 3] as const;
 
 export type DawrahDayNumber = (typeof DAWRAH_DAY_NUMBERS)[number];
@@ -110,7 +116,7 @@ export function attendancePercent(attendedDays: number, totalDays = DAWRAH_TOTAL
   return Math.round((attendedDays / totalDays) * 100);
 }
 
-/** Exact integer check so floating point rounding never passes 2/3 as 75%. */
-export function isCertificateEligible(attendedDays: number, totalDays = DAWRAH_TOTAL_DAYS, thresholdPercent = DAWRAH_THRESHOLD_PERCENT) {
-  return totalDays > 0 && attendedDays * 100 >= totalDays * thresholdPercent;
+/** At least DAWRAH_MIN_DAYS days attended. */
+export function isCertificateEligible(attendedDays: number, minDays = DAWRAH_MIN_DAYS) {
+  return attendedDays >= minDays;
 }

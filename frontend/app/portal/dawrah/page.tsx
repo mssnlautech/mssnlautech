@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Dawrah attendance", robots: { index:
 
 /**
  * Organisers' view of Dawrah attendance: open/close daily check-in codes, import Day 1 CSVs,
- * manually toggle attendance, and export all or certificate-eligible (>=75%) attendees.
+ * manually toggle attendance, and export all or certificate-eligible (2+ of 3 days) attendees.
  * The backend enforces DAWRAH_ADMIN_ROLES; everyone else gets a 404.
  */
 export default async function PortalDawrahPage() {
@@ -27,7 +27,7 @@ export default async function PortalDawrahPage() {
     <>
       <PortalPageHeader
         title="Dawrah attendance"
-        description={`${res.data.stats.totalAttendees} attendee(s) · ${res.data.stats.eligibleCount} eligible for certificates (${res.data.stats.thresholdPercent}%+).`}
+        description={`${res.data.stats.totalAttendees} attendee(s) · ${res.data.stats.eligibleCount} eligible for certificates (${res.data.stats.minDays ?? 2}+ days).`}
       >
         <div className="flex flex-wrap gap-2">
           <a href="/api/admin/dawrah/export.csv?filter=eligible" download className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>

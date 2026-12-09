@@ -106,7 +106,7 @@ async function runDay(
       );
     }
     process.stdout.write(
-      `Total attendees: ${overview.stats.totalAttendees}, eligible (>=${overview.stats.thresholdPercent}%): ${overview.stats.eligibleCount}\n`,
+      `Total attendees: ${overview.stats.totalAttendees}, eligible (${overview.stats.minDays}+ days): ${overview.stats.eligibleCount}\n`,
     );
     return;
   }
@@ -153,7 +153,7 @@ async function runExport(
 
   await writeFile(out, dawrahCsvExport(rows), { mode: 0o600 });
   process.stdout.write(
-    `Exported ${rows.length} attendee(s) (eligible >=${overview.stats.thresholdPercent}%: ${overview.stats.eligibleCount}/${overview.stats.totalAttendees}).\nCSV: ${out}\n`,
+    `Exported ${rows.length} attendee(s) (eligible ${overview.stats.minDays}+ days: ${overview.stats.eligibleCount}/${overview.stats.totalAttendees}).\nCSV: ${out}\n`,
   );
 }
 

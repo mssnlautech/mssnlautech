@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { AuditAction, writeAudit } from "../auth/audit";
 import type { Database } from "../db";
 import { dawrahAttendance, dawrahAttendees, dawrahDays } from "../db/schema";
-import { dawrahCsvAttendeeRowSchema, dawrahPhoneSchema } from "../domain/dawrah";
+import { DAWRAH_MIN_DAYS, dawrahCsvAttendeeRowSchema, dawrahPhoneSchema } from "../domain/dawrah";
 import { AppError } from "../lib/errors";
 import { syncDawrahCertificates, type DawrahAttendeeSummary } from "./service";
 
@@ -266,7 +266,7 @@ export function dawrahCsvExport(rows: DawrahAttendeeSummary[]) {
     "Day 3",
     "Days Attended",
     "Attendance %",
-    "Eligible (75%+)",
+    `Eligible (${DAWRAH_MIN_DAYS}+ days)`,
     "Certificate Code",
     "Issued On",
   ];

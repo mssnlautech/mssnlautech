@@ -196,3 +196,18 @@
     animation: none;
   }
 }
+
+/* Printing a Dawrah certificate prints the certificate alone: its print copy sits directly under
+   <body> (components/site/dawrah-certificate-card.tsx) and everything else is hidden. */
+@media print {
+  body:has(> [data-print-certificate]) > :not([data-print-certificate]) {
+    display: none !important;
+  }
+  [data-print-certificate] {
+    page: certificate;
+  }
+}
+@page certificate {
+  size: A4 portrait;
+  margin: 10mm;
+}
