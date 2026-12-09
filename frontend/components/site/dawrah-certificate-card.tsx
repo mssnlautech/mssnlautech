@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Certificate01Icon, CheckmarkBadge01Icon, PrinterIcon } from "@hugeicons/core-free-icons";
+import { CheckmarkBadge01Icon, PrinterIcon } from "@hugeicons/core-free-icons";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { dawrah, dawrahVerifyPath, dawrahVerifyUrl } from "@/lib/content/dawrah";
+import { dawrah, dawrahSignatories, dawrahVerifyPath, dawrahVerifyUrl } from "@/lib/content/dawrah";
 import { formatDate } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import logo from "@/public/brand/mssn-logo.png";
 
 export type DawrahCertificateData = {
   verificationCode: string;
@@ -70,30 +72,41 @@ export function DawrahCertificateCard({ certificate }: { certificate: DawrahCert
         className="relative overflow-hidden rounded-2xl border-2 border-brand-deep bg-card p-6 text-foreground shadow-sm sm:p-10 print:border-4 print:shadow-none"
       >
         <div className="border border-brand-deep/20 p-6 sm:p-10">
-          <div className="flex flex-wrap items-start justify-between gap-6">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-green">
-                Muslim Students&apos; Society of Nigeria · LAUTECH Branch
-              </p>
-              <h3 className="mt-2 font-heading text-3xl font-semibold text-brand-deep sm:text-4xl">
-                Certificate of Participation
-              </h3>
-            </div>
-            <span className="grid size-12 place-items-center rounded-xl bg-brand-tint text-brand-deep">
-              <HugeiconsIcon icon={Certificate01Icon} size={28} />
-            </span>
+          <div className="flex flex-col items-center text-center">
+            <Image src={logo} alt="MSSN LAUTECH Branch" preload className="h-12 w-auto sm:h-16" sizes="(min-width: 640px) 214px, 160px" />
+            <p className="mt-5 text-xs font-semibold uppercase tracking-[0.22em] text-brand-green">
+              Muslim Students&apos; Society of Nigeria · LAUTECH Branch
+            </p>
+            <h3 className="mt-2 font-heading text-3xl font-semibold text-brand-deep sm:text-4xl">Certificate of Participation</h3>
           </div>
 
-          <p className="mt-8 text-sm uppercase tracking-wider text-muted-foreground">This is to certify that</p>
-          <p className="mt-2 border-b border-brand-deep/25 pb-3 font-heading text-3xl font-semibold text-primary sm:text-4xl">
+          <p className="mt-8 text-center text-sm uppercase tracking-wider text-muted-foreground">This is to certify that</p>
+          <p className="mx-auto mt-2 max-w-2xl border-b border-brand-deep/25 pb-3 text-center font-heading text-3xl font-semibold text-primary sm:text-4xl">
             {certificate.officialName}
           </p>
 
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground">
+          <p className="mx-auto mt-5 max-w-2xl text-center text-base leading-relaxed text-muted-foreground">
             successfully participated in the <strong className="font-semibold text-foreground">{dawrah.name}</strong>,
             attending <strong className="font-semibold text-foreground">{certificate.attendedDays} of {certificate.totalDays} days</strong>{" "}
             and fulfilling the minimum {dawrah.thresholdPercent}% attendance requirement.
           </p>
+
+          <div className="mx-auto mt-10 grid max-w-2xl grid-cols-2 gap-5 sm:gap-16">
+            {dawrahSignatories.map((person) => (
+              <div key={person.office} className="flex min-w-0 flex-col items-center text-center">
+                {/* Fixed height, so a missing signature leaves the same space to sign by hand. */}
+                <div className="flex h-14 w-full items-end justify-center sm:h-16">
+                  {person.signature && (
+                    <Image src={person.signature} alt={`Signature of ${person.name}`} className="h-full w-full object-contain" sizes="240px" />
+                  )}
+                </div>
+                <div className="mt-1 w-full border-t border-brand-deep/40 pt-2">
+                  <p className="text-sm font-semibold text-foreground">{person.name}</p>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground sm:text-xs sm:tracking-wider">{person.office}</p>
+                </div>
+              </div>
+            ))}
+          </div>
 
           <div className="mt-10 flex flex-wrap items-end justify-between gap-6 border-t pt-6">
             <dl className="grid gap-4 sm:grid-cols-2 sm:gap-8">
@@ -115,7 +128,7 @@ export function DawrahCertificateCard({ certificate }: { certificate: DawrahCert
                   dangerouslySetInnerHTML={{ __html: qrSvg }}
                 />
               ) : null}
-              <p className="max-w-36 text-xs text-muted-foreground">
+              <p className="max-w-40 text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 Scan or visit <span className="font-medium text-foreground">mssnlautech.org/events/dawrah/verify</span> to verify.
               </p>
             </div>
