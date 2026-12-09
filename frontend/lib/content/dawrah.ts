@@ -18,6 +18,41 @@ export const dawrah = {
   ],
 };
 
+/**
+ * Shown beneath the attendance form. Keep it in step with what the backend actually does
+ * (backend/src/routes/dawrah.ts): nothing here may promise more than the code delivers.
+ */
+export const dawrahDataTerms = {
+  heading: "How we use your details",
+  intro: "By marking your attendance, you agree to the terms below.",
+  sections: [
+    {
+      title: "What we collect",
+      body: "Your official name, Gmail address and phone number, and the days you attend. Nothing else is asked for.",
+    },
+    {
+      title: "Why we collect it",
+      body: "Only to run this Dawrah: to record your attendance across the three days, check whether you reached 75%, and issue your certificate. Your Gmail links your days together and lets you check your status. Your phone number is used only by the Dawah office to reach you about your attendance or certificate.",
+    },
+    {
+      title: "Who can see it",
+      body: "Only the Dawah office and the MSSN LAUTECH officials managing the programme. Your certificate shows your official name and the days you attended, and anyone with its certificate ID can confirm it is genuine. Your phone number never appears publicly. Anyone who enters your Gmail address on this page can see your name and attendance, so keep it to yourself.",
+    },
+    {
+      title: "No third parties, no adverts",
+      body: "We do not sell, rent or share your information with any third party, sponsor or advertising service, and we will not add you to any marketing list. The only outside services that handle it are the ones that run this website for us, such as hosting and the database, and they may not use it for anything else.",
+    },
+    {
+      title: "Day 1 records",
+      body: "If you signed Day 1's attendance on the earlier sheet, the Dawah office has moved those details here so all your days count together. They are covered by these same terms.",
+    },
+    {
+      title: "Your choices",
+      body: "You can ask the Dawah office to correct your details or remove your record at any time. Removing it before certificates are issued means no certificate can be issued to you.",
+    },
+  ],
+};
+
 export function dawrahVerifyUrl(siteUrl: string, code: string) {
   return `${siteUrl}${dawrahVerifyPath}?id=${encodeURIComponent(code)}`;
 }
