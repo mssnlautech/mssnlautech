@@ -1,3 +1,7 @@
+import type { StaticImageData } from "next/image";
+import ameerSignature from "@/public/brand/signatures/ameer.png";
+import dawahCoordinatorSignature from "@/public/brand/signatures/dawah-coordinator-1.png";
+
 export const dawrahPath = "/events/dawrah";
 export const dawrahVerifyPath = "/events/dawrah/verify";
 
@@ -52,6 +56,19 @@ export const dawrahDataTerms = {
     },
   ],
 };
+
+export type DawrahSignatory = {
+  name: string;
+  office: string;
+  /** Transparent PNG of the signature (public/brand/signatures). null prints a blank signing line. */
+  signature: StaticImageData | null;
+};
+
+/** Printed at the foot of every Dawrah certificate, in this order. */
+export const dawrahSignatories: DawrahSignatory[] = [
+  { name: "Bro. Isa Usama Ayodeji", office: "Ameer", signature: ameerSignature },
+  { name: "Bro. AbdulMojeed Ibrahim", office: "Da'wah Coordinator I", signature: dawahCoordinatorSignature },
+];
 
 export function dawrahVerifyUrl(siteUrl: string, code: string) {
   return `${siteUrl}${dawrahVerifyPath}?id=${encodeURIComponent(code)}`;
