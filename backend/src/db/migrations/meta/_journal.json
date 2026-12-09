@@ -78,6 +78,13 @@
       "when": 1796810783606,
       "tag": "0010_dawrah_app_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796810783607,
+      "tag": "0011_dawrah_organizer_role",
+      "breakpoints": true
     }
   ]
 }

@@ -1,24 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { Logo } from "@/components/site/logo";
 import { heroVerse } from "@/lib/content/home";
 import { features } from "@/lib/features";
+import { PATHNAME_HEADER } from "@/lib/backend-headers";
 
-const benefits = [
+const portalBenefits = [
   "Practise with timed CBT tutorials and Madrasah tests",
   "Register for events and keep your QR tickets",
   "Pay dues and download your receipts",
   "Plan your GPA and track your progress",
 ];
 
+const organizerBenefits = [
+  "Open or close attendance for each Dawrah day",
+  "See attendee and certificate eligibility totals",
+  "Import attendance or mark it manually",
+  "Export attendance records as a spreadsheet",
+];
+
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  if (!features.memberPortal) notFound();
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const pathname = (await headers()).get(PATHNAME_HEADER);
+  if (!features.memberPortal && !["/login", "/forgot-password", "/reset-password"].includes(pathname ?? "")) notFound();
+
+  const benefits = features.memberPortal ? portalBenefits : organizerBenefits;
 
   return (
     <div className="grid min-h-dvh flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
@@ -34,7 +46,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             {heroVerse.translation} <span className="text-white/50">({heroVerse.reference})</span>
           </p>
 
-          <h2 className="mt-10 max-w-md font-heading text-4xl font-semibold leading-tight">Your MSSN LAUTECH member portal</h2>
+          <h2 className="mt-10 max-w-md font-heading text-4xl font-semibold leading-tight">
+            {features.memberPortal ? "Your MSSN LAUTECH member portal" : "Dawrah organizer dashboard"}
+          </h2>
           <ul className="mt-8 space-y-4">
             {benefits.map((b) => (
               <li key={b} className="flex gap-3 text-white/85">

@@ -28,7 +28,7 @@ export function SignInForm({ next = "/portal" }: { next?: string }) {
       if (result.ok) {
         router.replace(next);
         router.refresh();
-        return { status: "success", message: "Signed in. Taking you to the portal…" };
+        return { status: "success", message: "Signed in. Redirecting…" };
       }
       setEmail(parsed.data.email);
       return failureState(result.error);

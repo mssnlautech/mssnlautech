@@ -50,13 +50,15 @@ describe("granting and revoking roles", () => {
   it("is for super admins only, and every change is written to the audit log", async () => {
     const admin = await makeAdmin();
     const target = await createSignedInUser(t);
-    const url = `/api/admin/members/${matric(target)}/roles/director_of_studies`;
+    const url = `/api/admin/members/${matric(target)}/roles/dawrah_organizer`;
 
     const granted = await call(t, "PUT", url, {}, { cookie: admin.cookie });
     expect(granted.statusCode).toBe(200);
-    expect((await me(target.cookie)).roles).toEqual(["director_of_studies"]);
+    expect((await me(target.cookie)).roles).toEqual(["dawrah_organizer"]);
+    expect((await call(t, "GET", "/api/admin/dawrah", undefined, { cookie: target.cookie })).statusCode).toBe(200);
+    expect((await call(t, "GET", "/api/admin/members?status=all", undefined, { cookie: target.cookie })).statusCode).toBe(403);
 
-    // A director of studies cannot hand out roles.
+    // A Dawrah organizer cannot hand out roles.
     const other = await createVerifiedUser(t);
     const denied = await call(t, "PUT", `/api/admin/members/${matric(other)}/roles/welfare`, {}, { cookie: target.cookie });
     expect(denied.statusCode).toBe(403);
@@ -69,8 +71,8 @@ describe("granting and revoking roles", () => {
     const revokes = await auditFor("role.revoked");
     const adminMember = (await me(admin.cookie)).profile.matricNumber;
     const [adminRow] = await t.db.select({ id: schema.members.id }).from(schema.members).where(eq(schema.members.matricNumber, adminMember));
-    expect(grants.some((r) => r.actorMemberId === adminRow!.id && (r.detail as { role: string }).role === "director_of_studies")).toBe(true);
-    expect(revokes.some((r) => r.actorMemberId === adminRow!.id && (r.detail as { role: string }).role === "director_of_studies")).toBe(true);
+    expect(grants.some((r) => r.actorMemberId === adminRow!.id && (r.detail as { role: string }).role === "dawrah_organizer")).toBe(true);
+    expect(revokes.some((r) => r.actorMemberId === adminRow!.id && (r.detail as { role: string }).role === "dawrah_organizer")).toBe(true);
   });
 
   it("does not log a grant that changed nothing", async () => {
@@ -170,6 +172,9 @@ describe("member lookup and the admin list", () => {
 
     const byMatric = (await call(t, "GET", `/api/admin/members?q=${matric(second)}`, undefined, { cookie: admin.cookie })).json();
     expect(byMatric.members.map((m: { fullName: string }) => m.fullName)).toEqual(["Queue Zainab Second"]);
+
+    const byEmail = (await call(t, "GET", `/api/admin/members?q=${encodeURIComponent(first.email)}&status=all`, undefined, { cookie: admin.cookie })).json();
+    expect(byEmail.members.map((m: { email: string }) => m.email)).toEqual([first.email]);
 
     // A wildcard typed into the search is matched literally.
     expect((await call(t, "GET", "/api/admin/members?q=%25&status=all", undefined, { cookie: admin.cookie })).json().count).toBe(0);

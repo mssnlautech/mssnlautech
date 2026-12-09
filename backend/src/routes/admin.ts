@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, like, max, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, like, max, or, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { AuditAction, writeAudit } from "../auth/audit";
@@ -9,7 +9,7 @@ import { AppError, parseInput } from "../lib/errors";
 
 /**
  * Every admin role, one per office on the admin dashboard (PRD §5.1). Rows come from the
- * 0001 and 0005 migrations; the admin dashboard's lib/admin/roles.ts uses the same keys.
+ * The migrations seed these keys for the admin dashboard and scoped staff tools.
  */
 export const ROLE_KEYS = [
   "super_admin",
@@ -19,6 +19,7 @@ export const ROLE_KEYS = [
   "director_of_studies",
   "madrasah_coordinator",
   "welfare",
+  "dawrah_organizer",
 ] as const;
 
 /**
@@ -34,7 +35,7 @@ const verificationBody = z.object({ status: z.enum(["unverified", "verified"]) }
 
 const memberListQuery = z.object({
   status: z.enum(["unverified", "verified", "all"]).default("unverified"),
-  /** Digits: a matric number prefix. Anything else: part of the name. */
+  /** Digits: a matric number prefix. Otherwise, a case-insensitive name or email search. */
   q: z.string().trim().max(80).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
@@ -103,11 +104,13 @@ export function adminRoutes(opts: { auditSecret: string; db: Database }): Fastif
       const filters: SQL[] = [];
       if (q.status !== "all") filters.push(eq(members.verificationStatus, q.status));
       if (q.q) {
-        filters.push(
-          /^\d+$/.test(q.q)
-            ? like(members.matricNumber, `${likeEscape(q.q)}%`)
-            : ilike(members.fullName, `%${likeEscape(q.q)}%`),
-        );
+        if (/^\d+$/.test(q.q)) {
+          filters.push(like(members.matricNumber, `${likeEscape(q.q)}%`));
+        } else {
+          const term = `%${likeEscape(q.q)}%`;
+          const nameOrEmail = or(ilike(members.fullName, term), ilike(user.email, term));
+          if (nameOrEmail) filters.push(nameOrEmail);
+        }
       }
       const where = filters.length > 0 ? and(...filters) : undefined;
       const [rows, [total]] = await Promise.all([
@@ -119,7 +122,7 @@ export function adminRoutes(opts: { auditSecret: string; db: Database }): Fastif
           .orderBy(q.status === "unverified" ? asc(members.createdAt) : desc(members.createdAt), asc(members.matricNumber))
           .limit(q.limit)
           .offset(q.offset),
-        db.select({ count: count() }).from(members).where(where),
+        db.select({ count: count() }).from(members).innerJoin(user, eq(user.id, members.userId)).where(where),
       ]);
       const held = await rolesFor(db, rows.map((r) => r.id));
       return { members: rows.map((r) => toAdminView(r, held.get(r.id))), count: total?.count ?? 0 };

@@ -35,6 +35,7 @@ export const DAWRAH_ADMIN_ROLES = [
   "general_secretary",
   "director_of_studies",
   "madrasah_coordinator",
+  "dawrah_organizer",
 ] as const;
 
 type PublicDeps = {

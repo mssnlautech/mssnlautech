@@ -11,7 +11,7 @@ import { resetPasswordSchema } from "@/lib/auth/schemas";
 import { useFormSubmit } from "@/lib/auth/use-form-submit";
 
 /** POST /api/auth/reset-password with the token from the emailed link. Every session is signed out on success. */
-export function ResetPasswordForm({ token }: { token: string }) {
+export function ResetPasswordForm({ token, next = "/portal" }: { token: string; next?: string }) {
   const router = useRouter();
   const { state, pending, run } = useFormSubmit();
 
@@ -23,7 +23,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       if (!parsed.success) return invalidState(parsed.error);
       const result = await apiRequest("/api/auth/reset-password", { method: "POST", body: { token, newPassword: parsed.data.password } });
       if (result.ok) {
-        router.replace("/login?reset=1");
+        router.replace(`/login?reset=1&next=${encodeURIComponent(next)}`);
         return { status: "success", message: "Password changed. Taking you to sign in…" };
       }
       // The backend calls the field newPassword; the form calls it password.
@@ -36,7 +36,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       <FormNotice state={state}>
         {state.code === "invalid_token" && (
           <p>
-            <Link href="/forgot-password" className="font-medium underline">
+            <Link href={`/forgot-password?next=${encodeURIComponent(next)}`} className="font-medium underline">
               Request a new reset link
             </Link>
           </p>

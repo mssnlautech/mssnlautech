@@ -54,6 +54,10 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
 
     await giveRole(t.db, member.body.matricNumber as string, "madrasah_coordinator");
     expect((await call(t, "GET", "/api/admin/dawrah", undefined, { cookie: member.cookie })).statusCode).toBe(200);
+
+    const organizer = await createSignedInUser(t);
+    await giveRole(t.db, organizer.body.matricNumber as string, "dawrah_organizer");
+    expect((await call(t, "GET", "/api/admin/dawrah", undefined, { cookie: organizer.cookie })).statusCode).toBe(200);
   });
 
   it("transfers Day 1 CSV, accepts Day 2 and Day 3 check-ins, and unlocks verifiable certificate at >=75%", async () => {

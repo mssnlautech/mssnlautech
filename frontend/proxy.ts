@@ -10,11 +10,11 @@ import { CLIENT_IP_HEADER, PATHNAME_HEADER, backendBaseUrl, backendRequestHeader
 // Netlify appends; see lib/backend-headers.ts) and handed on as CLIENT_IP_HEADER, a request header
 // server components and route handlers read. A client-sent CLIENT_IP_HEADER is always deleted.
 //
-// It also tells the portal layout which page was asked for (PATHNAME_HEADER), so a signed-out
-// visitor can be sent back there after signing in.
+// It also tells auth and organizer pages which page was asked for (PATHNAME_HEADER), so a
+// signed-out visitor can be sent back there after signing in.
 //
-// The matcher must cover every path whose server code calls the backend: /api/*, /portal/* and
-// the auth pages that check the session (/login, /register). Server code anywhere else gets no
+// The matcher must cover every path whose server code calls the backend: /api/*, /portal/*,
+// /organizer/* and the auth pages that check the session. Server code anywhere else gets no
 // CLIENT_IP_HEADER, and lib/auth/session.ts then refuses to call the backend (fails closed).
 
 const unavailable = () =>
@@ -50,4 +50,6 @@ export function proxy(request: NextRequest) {
   return NextResponse.rewrite(target, { request: { headers: upstream } });
 }
 
-export const config = { matcher: ["/api/:path*", "/portal/:path*", "/login", "/register"] };
+export const config = {
+  matcher: ["/api/:path*", "/portal/:path*", "/organizer/:path*", "/login", "/register", "/forgot-password", "/reset-password"],
+};

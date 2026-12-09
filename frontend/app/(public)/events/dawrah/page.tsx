@@ -60,6 +60,14 @@ export default function DawrahPage() {
           </section>
 
           <Link
+            href="/organizer/dawrah"
+            className="block rounded-xl bg-card p-5 ring-1 ring-foreground/10 transition hover:ring-primary/30"
+          >
+            <span className="block font-medium text-primary">Dawrah organizer sign-in</span>
+            <span className="mt-1 block text-sm text-muted-foreground">Sign in to manage attendance</span>
+          </Link>
+
+          <Link
             href={dawrahVerifyPath}
             className="flex items-center gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10 transition hover:ring-primary/30"
           >

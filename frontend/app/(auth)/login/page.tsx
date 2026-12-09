@@ -5,12 +5,13 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { ResendVerification } from "@/components/auth/resend-verification";
 import { SignInForm } from "@/components/auth/sign-in-form";
-import { getCurrentMember, safeNextPath } from "@/lib/auth/session";
+import { DAWRAH_ORGANIZER_PATH, getCurrentMember, safeNextPath, safeOrganizerNextPath } from "@/lib/auth/session";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to the MSSN LAUTECH member portal.",
+  description: "Sign in to your MSSN LAUTECH account.",
 };
 
 type Notice = { tone: "success" | "error"; text: string; resend?: boolean };
@@ -19,7 +20,7 @@ type Notice = { tone: "success" | "error"; text: string; resend?: boolean };
 const verifyErrors: Record<string, Notice> = {
   TOKEN_EXPIRED: { tone: "error", text: "That confirmation link has expired. Enter your email below and we'll send a new one.", resend: true },
   INVALID_TOKEN: { tone: "error", text: "That confirmation link isn't valid. Enter your email below and we'll send a new one.", resend: true },
-  USER_NOT_FOUND: { tone: "error", text: "We couldn't find an account for that link. Please create your account again." },
+  USER_NOT_FOUND: { tone: "error", text: "We couldn't find an account for that link. Check the email address or ask an administrator for help." },
 };
 
 function noticeFor(params: Record<string, string | string[] | undefined>): Notice | undefined {
@@ -32,15 +33,18 @@ function noticeFor(params: Record<string, string | string[] | undefined>): Notic
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
-  const next = safeNextPath(params.next);
-  // Already signed in (the backend says so, not the browser): straight to the portal.
+  const next = features.memberPortal ? safeNextPath(params.next) : safeOrganizerNextPath(params.next) ?? DAWRAH_ORGANIZER_PATH;
   if ((await getCurrentMember()).status === "signed-in") redirect(next ?? "/portal");
   const notice = noticeFor(params);
 
   return (
     <>
-      <h1 className="font-heading text-3xl font-semibold text-primary">Welcome back</h1>
-      <p className="mt-2 text-muted-foreground">Sign in to your member portal.</p>
+      <h1 className="font-heading text-3xl font-semibold text-primary">
+        {features.memberPortal ? "Welcome back" : "Dawrah organizer sign in"}
+      </h1>
+      <p className="mt-2 text-muted-foreground">
+        {features.memberPortal ? "Sign in to your member portal." : "Sign in with your organizer account to manage attendance."}
+      </p>
 
       {notice && (
         <div
@@ -63,12 +67,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="mt-8">
         <SignInForm next={next} />
       </div>
-      <p className="mt-8 text-center text-sm text-muted-foreground">
-        New here?{" "}
-        <Link href="/register" className="font-medium text-primary hover:underline">
-          Create an account
-        </Link>
-      </p>
+      {features.memberPortal && (
+        <p className="mt-8 text-center text-sm text-muted-foreground">
+          New here?{" "}
+          <Link href="/register" className="font-medium text-primary hover:underline">
+            Create an account
+          </Link>
+        </p>
+      )}
     </>
   );
 }

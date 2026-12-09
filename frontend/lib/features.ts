@@ -13,6 +13,6 @@ function flag(value: string | undefined) {
 }
 
 export const features = {
-  /** Sign in, register and everything under /portal. Off: the header button says "Coming soon" and those pages 404. */
+  /** General member portal. When off, Dawrah organizer sign-in and password recovery remain available. */
   memberPortal: flag(process.env.NEXT_PUBLIC_FEATURE_MEMBER_PORTAL),
 };

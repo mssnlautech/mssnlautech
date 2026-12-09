@@ -5,6 +5,9 @@ import { cache } from "react";
 import { backendGet } from "@/lib/backend";
 import { PATHNAME_HEADER } from "@/lib/backend-headers";
 
+export const DAWRAH_ORGANIZER_PATH = "/organizer/dawrah";
+export const DAWRAH_ORGANIZER_ACCESS_PATH = "/organizer/dawrah/access";
+
 // Who is signed in, for server components: the backend's GET /api/me (see lib/backend.ts).
 
 export type Member = {
@@ -71,10 +74,19 @@ export const getCurrentMember = cache(async (): Promise<CurrentMember> => {
   return member ? { status: "signed-in", member } : { status: "unavailable" };
 });
 
-/** Only relative portal paths, so ?next= can never send someone off the site. */
+/** Only known internal destinations, so ?next= can never send someone off the site. */
 export function safeNextPath(value: string | string[] | undefined): string | undefined {
   if (typeof value !== "string") return undefined;
-  return /^\/portal(\/[A-Za-z0-9/_-]*)?$/.test(value) ? value : undefined;
+  return value === DAWRAH_ORGANIZER_PATH ||
+    value === DAWRAH_ORGANIZER_ACCESS_PATH ||
+    /^\/portal(\/[A-Za-z0-9/_-]*)?$/.test(value)
+    ? value
+    : undefined;
+}
+
+export function safeOrganizerNextPath(value: string | string[] | undefined): string | undefined {
+  const next = safeNextPath(value);
+  return next === DAWRAH_ORGANIZER_PATH || next === DAWRAH_ORGANIZER_ACCESS_PATH ? next : undefined;
 }
 
 /** Sends a signed-out visitor to /login, back to `here` (or the page proxy.ts says was asked for) afterwards. */
