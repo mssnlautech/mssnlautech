@@ -3,7 +3,7 @@ export const dawrahVerifyPath = "/events/dawrah/verify";
 
 export const dawrah = {
   name: "MSSN LAUTECH Dawrah",
-  tagline: "Three days of sacred learning, reflection, and brotherhood.",
+  tagline: "Three days of sacred learning, reflection, and community.",
   summary:
     "Mark your daily attendance across the three days of Dawrah using your official name, Gmail address, phone number, and the venue check-in code. Attendees who achieve at least 75% attendance unlock their verifiable digital certificate.",
   totalDays: 3,
