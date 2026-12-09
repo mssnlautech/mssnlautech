@@ -61,14 +61,24 @@ export const dawrahDataTerms = {
 export type DawrahSignatory = {
   name: string;
   office: string;
+  /** The office in Arabic, printed under the English one. */
+  officeArabic: string;
   /** Transparent PNG of the signature (public/brand/signatures). null prints a blank signing line. */
   signature: StaticImageData | null;
 };
 
+/** Arabic lines on the certificate, from the society's printed certificates. */
+export const dawrahCertificateArabic = {
+  society: "جمعية طلبة المسلمين نيجيريا",
+  title: "شهادة المشاركة",
+  opening: "الحمد لله والصلاة والسلام على رسول الله",
+  openingEnglish: "Praise be to Allah, and peace and blessings be upon the Messenger of Allah",
+};
+
 /** Printed at the foot of every Dawrah certificate, in this order. */
 export const dawrahSignatories: DawrahSignatory[] = [
-  { name: "Bro. Isa Usama Ayodeji", office: "Ameer", signature: ameerSignature },
-  { name: "Bro. AbdulMojeed Ibrahim", office: "Da'wah Coordinator I", signature: dawahCoordinatorSignature },
+  { name: "Bro. Isa Usama Ayodeji", office: "Ameer", officeArabic: "الأمير", signature: ameerSignature },
+  { name: "Bro. AbdulMojeed Ibrahim", office: "Da'wah Coordinator I", officeArabic: "رئيس الدعوة", signature: dawahCoordinatorSignature },
 ];
 
 export function dawrahVerifyUrl(siteUrl: string, code: string) {
