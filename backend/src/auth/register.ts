@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { AuditAction, writeAudit } from "./audit";
 import type { Database } from "../db";
 import { account, memberRoles, members, roles, user } from "../db/schema";
@@ -34,7 +34,8 @@ export async function registerFirstAdmin(
 
   try {
     const outcome = await deps.db.transaction(async (tx) => {
-      const [role] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.key, "super_admin")).for("update");
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('mssnlautech:first-admin-setup', 0))`);
+      const [role] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.key, "super_admin"));
       if (!role) throw new Error("The super_admin role is missing; migrations have not been applied.");
 
       const [existingAdmin] = await tx
