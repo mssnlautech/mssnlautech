@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { eq } from "drizzle-orm";
 import { dawrahCsvExport, importDawrahAttendees, parseDawrahCsv } from "../dawrah/csv";
-import { listDawrahAdminOverview } from "../dawrah/service";
+import { getCertificatesReleasedAt, listDawrahAdminOverview, setCertificatesReleased } from "../dawrah/service";
 import { createDb } from "../db";
 import { dawrahDays } from "../db/schema";
 import { dawrahCheckInCodeSchema, dawrahDayNumberSchema } from "../domain/dawrah";
@@ -16,6 +16,7 @@ import { createLogger } from "../logger";
 //   npm run dawrah:day    -- --day 2 --close
 //   npm run dawrah:day    -- --status
 //   npm run dawrah:export -- [--eligible] [--out dawrah.csv]
+//   npm run dawrah:certificates -- --status | --release | --hide
 //
 // Needs DATABASE_URL in backend/.env(.local) or the shell. Prints counts and paths only;
 // names, emails and phone numbers never go to the terminal.
@@ -25,12 +26,13 @@ const USAGE = [
   "  npm run dawrah:import -- --day <1|2|3> --file <path.csv> [--dry-run]",
   "  npm run dawrah:day -- --status | (--day <1|2|3> [--open | --close] [--code <CODE>])",
   "  npm run dawrah:export -- [--eligible] [--out <file.csv>]",
+  "  npm run dawrah:certificates -- --status | --release | --hide",
   "",
 ].join("\n");
 
 function parseCommandArgs() {
   const [subcommand, ...rest] = process.argv.slice(2);
-  if (!subcommand || !["import", "day", "export"].includes(subcommand)) {
+  if (!subcommand || !["import", "day", "export", "certificates"].includes(subcommand)) {
     process.stderr.write(USAGE);
     process.exit(1);
   }
@@ -46,6 +48,8 @@ function parseCommandArgs() {
       status: { type: "boolean", default: false },
       eligible: { type: "boolean", default: false },
       out: { type: "string" },
+      release: { type: "boolean", default: false },
+      hide: { type: "boolean", default: false },
     },
     strict: true,
   });
@@ -157,6 +161,24 @@ async function runExport(
   );
 }
 
+/** Shows or hides certificates from attendees (they stay hidden until released after the final day). */
+async function runCertificates(
+  db: ReturnType<typeof createDb>["db"],
+  values: ReturnType<typeof parseCommandArgs>["values"],
+) {
+  if (values.release && values.hide) {
+    process.stderr.write("Choose either --release or --hide, not both.\n");
+    process.exit(1);
+  }
+  const releasedAt =
+    values.release || values.hide
+      ? await db.transaction((tx) => setCertificatesReleased(tx, values.release, new Date()))
+      : await getCertificatesReleasedAt(db);
+  process.stdout.write(
+    releasedAt ? `Certificates are RELEASED to attendees (since ${releasedAt.toISOString()}).\n` : "Certificates are HIDDEN from attendees.\n",
+  );
+}
+
 async function main() {
   const { subcommand, values } = parseCommandArgs();
   const env = parseEnv(databaseOnlyEnvSchema, process.env);
@@ -165,6 +187,7 @@ async function main() {
   try {
     if (subcommand === "import") await runImport(db, values);
     else if (subcommand === "day") await runDay(db, values);
+    else if (subcommand === "certificates") await runCertificates(db, values);
     else await runExport(db, values);
   } finally {
     await pool.end();
