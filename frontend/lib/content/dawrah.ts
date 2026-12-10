@@ -73,6 +73,8 @@ export const dawrahCertificateArabic = {
   title: "شهادة المشاركة",
   opening: "الحمد لله والصلاة والسلام على رسول الله",
   openingEnglish: "Praise be to Allah, and peace and blessings be upon the Messenger of Allah",
+  /** "And Allah is the Granter of success." */
+  closing: "والله ولي التوفيق",
 };
 
 /** Printed at the foot of every Dawrah certificate, in this order. */

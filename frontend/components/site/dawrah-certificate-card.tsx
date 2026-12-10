@@ -2,17 +2,26 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { Amiri, Aref_Ruqaa } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkBadge01Icon, PrinterIcon } from "@hugeicons/core-free-icons";
+import { DawrahCertificateArt } from "@/components/site/dawrah-certificate-art";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { dawrah, dawrahCertificateArabic, dawrahSignatories, dawrahVerifyPath, dawrahVerifyUrl } from "@/lib/content/dawrah";
 import { formatDate } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
-import logo from "@/public/brand/mssn-logo.png";
+import crests from "@/public/brand/mssn_logo.png";
+
+// Arabic web fonts for the certificate only, so it looks the same on every phone and printer.
+// Not preloaded: they download when a certificate is shown, not for every visitor of the page.
+const amiri = Amiri({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-cert-arabic", display: "swap", preload: false });
+const ruqaa = Aref_Ruqaa({ subsets: ["arabic"], weight: "700", variable: "--font-cert-title", display: "swap", preload: false });
+const arabicFont = "var(--font-cert-arabic), var(--font-arabic)";
+const titleFont = "var(--font-cert-title), var(--font-cert-arabic), var(--font-arabic)";
 
 export type DawrahCertificateData = {
   verificationCode: string;
@@ -69,12 +78,17 @@ export function DawrahCertificateCard({ certificate }: { certificate: DawrahCert
         </div>
       </div>
 
-      <CertificateFrame certificate={certificate} qrSvg={qrSvg} />
+      <div className="@container">
+        <CertificateFrame certificate={certificate} qrSvg={qrSvg} />
+      </div>
+      <p className="text-center text-xs text-muted-foreground sm:hidden">
+        On a phone, turn it sideways or use Print / Save PDF to see the certificate full size.
+      </p>
 
       {/* The copy that prints: globals.css hides every other part of the page when printing. */}
       {mounted &&
         createPortal(
-          <div data-print-certificate className="hidden [print-color-adjust:exact] print:block">
+          <div data-print-certificate className="@container hidden [print-color-adjust:exact] print:block">
             <CertificateFrame certificate={certificate} qrSvg={qrSvg} forPrint />
           </div>,
           document.body,
@@ -86,98 +100,115 @@ export function DawrahCertificateCard({ certificate }: { certificate: DawrahCert
 const noopSubscribe = () => () => {};
 
 /**
- * The certificate itself. forPrint is the hidden copy used for printing: its images load eagerly,
- * because lazy images in a hidden element may not have loaded by the time the print starts.
+ * The certificate itself: A4 landscape, every size in cqw (1% of its width), so it scales as one
+ * piece on screen and fills the page when printed. forPrint is the hidden copy used for printing:
+ * its images load eagerly, because lazy images in a hidden element may not have loaded by then.
  */
 function CertificateFrame({ certificate, qrSvg, forPrint = false }: { certificate: DawrahCertificateData; qrSvg: string; forPrint?: boolean }) {
+  const loading = forPrint ? "eager" : undefined;
   return (
     <article
       aria-label="Dawrah Certificate of Participation"
       aria-hidden={forPrint || undefined}
-      className="relative overflow-hidden rounded-2xl border-2 border-brand-deep bg-card p-6 text-foreground shadow-sm sm:p-10 print:break-inside-avoid print:border-4 print:p-4 print:shadow-none"
+      className={cn(
+        amiri.variable,
+        ruqaa.variable,
+        "relative aspect-[297/210] w-full overflow-hidden rounded-lg text-[#1d2b24] shadow-sm ring-1 ring-black/10",
+        "print:h-[209mm] print:rounded-none print:shadow-none print:ring-0",
+      )}
     >
-      <div className="border border-brand-deep/20 p-6 sm:p-10 print:p-8">
-        <div className="flex flex-col items-center text-center">
-          <Image src={logo} alt="MSSN LAUTECH Branch" preload={!forPrint} loading={forPrint ? "eager" : undefined} className="h-12 w-auto sm:h-16" sizes="(min-width: 640px) 214px, 160px" />
-          <p lang="ar" dir="rtl" className="mt-4 font-arabic text-lg font-semibold leading-relaxed text-brand-deep sm:text-xl">
-            {dawrahCertificateArabic.society}
-          </p>
-          <p className="mt-1 text-xs font-semibold uppercase tracking-[0.22em] text-brand-green">
-            Muslim Students&apos; Society of Nigeria · LAUTECH Branch
-          </p>
-          <p lang="ar" dir="rtl" className="mt-5 font-arabic text-3xl font-bold leading-relaxed text-brand-deep sm:text-4xl">
-            {dawrahCertificateArabic.title}
-          </p>
-          <h3 className="font-heading text-2xl font-semibold text-brand-deep sm:text-3xl">Certificate of Participation</h3>
-        </div>
+      <DawrahCertificateArt arabicFont={arabicFont} />
 
-        <div className="mt-6 text-center">
-          <p lang="ar" dir="rtl" className="font-arabic text-lg leading-relaxed text-foreground">
-            {dawrahCertificateArabic.opening}
-          </p>
-          <p className="mt-1 text-xs italic text-muted-foreground">{dawrahCertificateArabic.openingEnglish}</p>
-        </div>
+      {/* Faint crest behind the text */}
+      <Image
+        src={crests}
+        alt=""
+        aria-hidden
+        loading={loading}
+        sizes="40vw"
+        className="pointer-events-none absolute top-1/2 left-[62%] w-[34cqw] -translate-x-1/2 -translate-y-1/2 opacity-[0.05]"
+      />
 
-        <p className="mt-6 text-center text-sm uppercase tracking-wider text-muted-foreground">This is to certify that</p>
-        <p className="mx-auto mt-2 max-w-2xl border-b border-brand-deep/25 pb-3 text-center font-heading text-3xl font-semibold text-primary sm:text-4xl">
+      <div className="absolute inset-y-0 right-[5.5cqw] left-[25cqw] flex flex-col items-center pt-[2.6cqw] pb-[2.4cqw] text-center">
+        <Image src={crests} alt="MSSN and LAUTECH crests" preload={!forPrint} loading={loading} sizes="12vw" className="-my-[1cqw] h-[8.5cqw] w-[8.5cqw]" />
+
+        <p lang="ar" dir="rtl" className="text-[2.1cqw] leading-[1.5] font-bold text-brand-deep" style={{ fontFamily: arabicFont }}>
+          {dawrahCertificateArabic.society}
+        </p>
+        <p className="font-heading text-[2cqw] leading-tight font-bold tracking-[0.02em] text-brand-green uppercase">
+          Muslim Students&apos; Society of Nigeria
+        </p>
+        <p className="mt-[0.2cqw] text-[1.2cqw] font-semibold text-brand-deep">Ladoke Akintola University of Technology Branch</p>
+
+        <p lang="ar" dir="rtl" className="mt-[0.6cqw] text-[4.4cqw] leading-[1.25] text-[#b8892a]" style={{ fontFamily: titleFont }}>
+          {dawrahCertificateArabic.title}
+        </p>
+        <p className="rounded-[0.3cqw] bg-gradient-to-r from-[#b8892a] via-[#e9c867] to-[#b8892a] px-[2.2cqw] py-[0.35cqw] font-heading text-[1.45cqw] font-bold tracking-[0.12em] text-brand-deep uppercase">
+          Certificate of Participation
+        </p>
+
+        <p lang="ar" dir="rtl" className="mt-[1.8cqw] text-[1.6cqw] leading-[1.5] font-bold" style={{ fontFamily: arabicFont }}>
+          {dawrahCertificateArabic.opening}
+        </p>
+        <p className="text-[1cqw] text-[#5b6b62] italic">{dawrahCertificateArabic.openingEnglish}</p>
+
+        <p className="mt-[2cqw] text-[1.1cqw] tracking-[0.18em] text-[#5b6b62] uppercase">This is to certify that</p>
+        <p className="mt-[0.3cqw] max-w-[62cqw] border-b-[0.15cqw] border-[#c99a2e] px-[3cqw] pb-[0.4cqw] font-heading text-[3.8cqw] leading-tight font-semibold text-brand-deep">
           {certificate.officialName}
         </p>
 
-        <p className="mx-auto mt-5 max-w-2xl text-center text-base leading-relaxed text-muted-foreground">
-          successfully participated in the <strong className="font-semibold text-foreground">{dawrah.name}</strong>,
-          attending <strong className="font-semibold text-foreground">{certificate.attendedDays} of {certificate.totalDays} days</strong>{" "}
-          and fulfilling the minimum attendance requirement.
+        <p className="mt-[1.4cqw] max-w-[60cqw] text-[1.35cqw] leading-[1.6] text-[#34433b]">
+          has successfully participated in the <strong className="font-semibold text-brand-deep">{dawrah.name}</strong>, organised by the
+          Da&apos;wah Office of the Muslim Students&apos; Society of Nigeria, LAUTECH Branch, attending{" "}
+          <strong className="font-semibold text-brand-deep">
+            {certificate.attendedDays} of {certificate.totalDays} days
+          </strong>
+          .
+        </p>
+        <p lang="ar" dir="rtl" className="mt-[0.9cqw] text-[1.7cqw] leading-[1.5] font-bold text-[#b8892a]" style={{ fontFamily: arabicFont }}>
+          {dawrahCertificateArabic.closing}
         </p>
 
-        <div className="mx-auto mt-10 grid max-w-2xl grid-cols-2 gap-5 sm:gap-16 print:mt-8">
-          {dawrahSignatories.map((person) => (
-            <div key={person.office} className="flex min-w-0 flex-col items-center text-center">
+        <div className="mt-auto grid w-full grid-cols-[1fr_auto_1fr] items-end gap-[3cqw]">
+          {dawrahSignatories.map((person, i) => (
+            <div key={person.office} className={cn("flex min-w-0 flex-col items-center", i === 1 && "order-3")}>
               {/* Fixed height, so a missing signature leaves the same space to sign by hand. */}
-              <div className="flex h-14 w-full items-end justify-center sm:h-16">
+              <div className="flex h-[4.6cqw] w-full items-end justify-center">
                 {person.signature && (
                   <Image
                     src={person.signature}
                     alt={`Signature of ${person.name}`}
-                    loading={forPrint ? "eager" : undefined}
-                    className="h-full w-full object-contain"
+                    loading={loading}
                     sizes="240px"
+                    className="h-full w-full object-contain"
                   />
                 )}
               </div>
-              <div className="mt-1 w-full border-t border-brand-deep/40 pt-2">
-                <p className="text-sm font-semibold text-foreground">{person.name}</p>
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground sm:text-xs sm:tracking-wider">{person.office}</p>
-                <p lang="ar" dir="rtl" className="font-arabic text-sm leading-relaxed text-muted-foreground">
+              <div className="mt-[0.3cqw] w-full border-t-[0.12cqw] border-[#c99a2e] pt-[0.5cqw]">
+                <p className="text-[1.15cqw] font-semibold text-brand-deep">{person.name}</p>
+                <p className="text-[0.9cqw] tracking-[0.12em] text-[#5b6b62] uppercase">{person.office}</p>
+                <p lang="ar" dir="rtl" className="text-[1.2cqw] leading-[1.4] font-bold text-brand-deep" style={{ fontFamily: arabicFont }}>
                   {person.officeArabic}
                 </p>
               </div>
             </div>
           ))}
-        </div>
 
-        <div className="mt-10 flex flex-wrap items-end justify-between gap-6 border-t pt-6 print:mt-8 print:flex-nowrap">
-          <dl className="grid gap-4 sm:grid-cols-2 sm:gap-8 print:gap-6">
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Date issued</dt>
-              <dd className="mt-1 font-medium">{formatDate(certificate.issuedOn)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Certificate ID</dt>
-              <dd className="mt-1 font-mono font-semibold tracking-wider whitespace-nowrap text-primary">{certificate.verificationCode}</dd>
-            </div>
-          </dl>
-
-          <div className="flex items-center gap-3">
+          <div className="order-2 flex flex-col items-center">
             {qrSvg ? (
               <div
                 aria-label={`QR code to verify certificate ${certificate.verificationCode}`}
-                className="size-20 shrink-0 rounded-lg border bg-white p-1.5 [&>svg]:size-full"
+                className="size-[6.4cqw] rounded-[0.4cqw] border-[0.12cqw] border-[#c99a2e] bg-white p-[0.3cqw] [&>svg]:size-full"
                 dangerouslySetInnerHTML={{ __html: qrSvg }}
               />
-            ) : null}
-            <p className="max-w-40 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-              Scan or visit <span className="font-medium text-foreground">mssnlautech.org/events/dawrah/verify</span> to verify.
+            ) : (
+              <div className="size-[6.4cqw]" />
+            )}
+            <p className="mt-[0.4cqw] font-mono text-[1cqw] font-semibold tracking-wider whitespace-nowrap text-brand-deep">
+              {certificate.verificationCode}
             </p>
+            <p className="text-[0.85cqw] whitespace-nowrap text-[#5b6b62]">Issued {formatDate(certificate.issuedOn)}</p>
+            <p className="text-[0.75cqw] whitespace-nowrap text-[#5b6b62]">Verify at mssnlautech.org/events/dawrah/verify</p>
           </div>
         </div>
       </div>

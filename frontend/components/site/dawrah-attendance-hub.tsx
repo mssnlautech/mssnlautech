@@ -34,6 +34,8 @@ type AttendeeProgress = {
   percentage: number;
   thresholdPercent: number;
   eligible: boolean;
+  /** False until organisers release certificates after Day 3 (older backends omit it). */
+  certificatesReleased?: boolean;
   days: Array<{ dayNumber: number; title: string; present: boolean }>;
   certificate: DawrahCertificateData | null;
 };
@@ -392,11 +394,23 @@ function LookupForm() {
             <div className="flex items-start gap-3 rounded-xl bg-brand-tint p-6 text-primary print:hidden">
               <HugeiconsIcon icon={LockKeyIcon} size={22} className="mt-0.5 shrink-0" />
               <div>
-                <p className="font-heading text-lg font-semibold">Certificate not unlocked yet</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  You have attended {progress.attendedDays} of {progress.totalDays} days. Attend at least {dawrah.minDays} of the{" "}
-                  {progress.totalDays} days to unlock your certificate.
-                </p>
+                {progress.certificatesReleased === false ? (
+                  <>
+                    <p className="font-heading text-lg font-semibold">Certificates open after Day 3</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Certificates are released once the Dawrah ends. Attend every day, then come back here with the same Gmail
+                      address to get yours.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-heading text-lg font-semibold">Certificate not unlocked yet</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      You have attended {progress.attendedDays} of {progress.totalDays} days. Attend at least {dawrah.minDays} of the{" "}
+                      {progress.totalDays} days to unlock your certificate.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -407,14 +421,20 @@ function LookupForm() {
 }
 
 function ProgressPanel({ progress }: { progress: AttendeeProgress }) {
+  // While certificates are held back, don't tell anyone they already qualify: Day 3 still counts.
+  const locked = progress.certificatesReleased === false;
   return (
     <div className="mt-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span className="font-medium text-foreground">
           Attendance: {progress.attendedDays} of {progress.totalDays} days
         </span>
-        <span className={cn("font-semibold", progress.eligible ? "text-brand-green" : "text-muted-foreground")}>
-          {progress.eligible ? "Certificate requirement met" : `${dawrah.minDays} of ${progress.totalDays} days required`}
+        <span className={cn("font-semibold", progress.eligible && !locked ? "text-brand-green" : "text-muted-foreground")}>
+          {locked
+            ? "Certificates open after Day 3"
+            : progress.eligible
+              ? "Certificate requirement met"
+              : `${dawrah.minDays} of ${progress.totalDays} days required`}
         </span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-muted">
