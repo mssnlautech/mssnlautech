@@ -3,7 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, Calendar03Icon, Certificate01Icon } from "@hugeicons/core-free-icons";
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { buttonVariants } from "@/components/ui/button";
-import { dawrah, dawrahPath, dawrahVerifyPath } from "@/lib/content/dawrah";
+import { dawrah, dawrahExamPath, dawrahPath, dawrahVerifyPath } from "@/lib/content/dawrah";
 import { cn } from "@/lib/utils";
 
 /** Dawrah attendance & certificate banner for the Events page. */
@@ -20,7 +20,7 @@ export function DawrahCta({ className }: { className?: string }) {
       </h2>
       <p className="mt-4 max-w-2xl text-lg text-white/80">
         {dawrah.tagline} Mark your daily attendance with your official name, Gmail, and phone number. Attending at least{" "}
-        {dawrah.minDays} of the {dawrah.totalDays} days unlocks your verifiable certificate.
+        {dawrah.minDays} of the {dawrah.totalDays} days and passing the Dawrah exam unlocks your verifiable certificate.
       </p>
 
       <ul className="mt-6 flex flex-wrap gap-2">
@@ -30,7 +30,7 @@ export function DawrahCta({ className }: { className?: string }) {
         </li>
         <li className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
           <HugeiconsIcon icon={Certificate01Icon} size={16} className="shrink-0 text-brand-lime" />
-          <span>At least {dawrah.minDays} of {dawrah.totalDays} days for certificate</span>
+          <span>At least {dawrah.minDays} of {dawrah.totalDays} days + the exam for certificate</span>
         </li>
       </ul>
 
@@ -41,6 +41,12 @@ export function DawrahCta({ className }: { className?: string }) {
         >
           Attendance & certificate
           <HugeiconsIcon icon={ArrowRight01Icon} data-icon="inline-end" />
+        </Link>
+        <Link
+          href={dawrahExamPath}
+          className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 border-white/25 bg-white/10 px-5 text-base text-white hover:bg-white/20 hover:text-white")}
+        >
+          Take the exam
         </Link>
         <Link
           href={dawrahVerifyPath}

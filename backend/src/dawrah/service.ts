@@ -10,6 +10,8 @@ import {
   isCertificateEligible,
   type DawrahAttendanceSource,
 } from "../domain/dawrah";
+import { isUndefinedTable } from "../lib/db-errors";
+import { examGateAllows, getAttendeeExamStatus, loadExamGate } from "./exam-status";
 
 export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type DbRead = Pick<Database, "select">;
@@ -49,7 +51,7 @@ export async function syncDawrahCertificate(tx: Tx, attendeeId: string, official
     .where(and(eq(dawrahAttendance.attendeeId, attendeeId), eq(dawrahAttendance.present, true)));
 
   const attendedDays = rows.length;
-  const eligible = isCertificateEligible(attendedDays);
+  const eligible = isCertificateEligible(attendedDays) && examGateAllows(await loadExamGate(tx, [attendeeId]), attendeeId);
 
   if (eligible) {
     const issuedOn = now.toISOString().slice(0, 10);
@@ -86,7 +88,8 @@ export async function syncDawrahCertificate(tx: Tx, attendeeId: string, official
       : null;
   }
 
-  // If an admin unmarked a day and attendance dropped below the minimum, lock the certificate without deleting.
+  // Below the minimum days (an admin unmarked one) or the exam not passed: lock it without deleting,
+  // so the same code comes back if they qualify again.
   await tx
     .update(dawrahCertificates)
     .set({ isActive: false, updatedAt: now })
@@ -108,8 +111,10 @@ export async function syncDawrahCertificates(tx: Tx, attendeeIds: string[], now:
     .where(inArray(dawrahAttendees.id, attendeeIds))
     .groupBy(dawrahAttendees.id, dawrahAttendees.officialName);
 
-  const eligible = rows.filter((r) => isCertificateEligible(r.attendedDays));
-  const notEligible = rows.filter((r) => !isCertificateEligible(r.attendedDays)).map((r) => r.attendeeId);
+  const gate = await loadExamGate(tx, attendeeIds);
+  const qualifies = (r: (typeof rows)[number]) => isCertificateEligible(r.attendedDays) && examGateAllows(gate, r.attendeeId);
+  const eligible = rows.filter(qualifies);
+  const notEligible = rows.filter((r) => !qualifies(r)).map((r) => r.attendeeId);
 
   if (eligible.length > 0) {
     const issuedOn = now.toISOString().slice(0, 10);
@@ -239,14 +244,6 @@ export async function getCertificatesReleasedAt(db: DbRead): Promise<Date | null
   }
 }
 
-/** Postgres 42P01, possibly wrapped by Drizzle as the error's cause. */
-function isUndefinedTable(err: unknown): boolean {
-  for (let e: unknown = err, depth = 0; e && typeof e === "object" && depth < 3; e = (e as { cause?: unknown }).cause, depth++) {
-    if ((e as { code?: unknown }).code === "42P01") return true;
-  }
-  return false;
-}
-
 export async function getPublicDays(db: DbRead) {
   return db
     .select({
@@ -275,10 +272,12 @@ export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
     getCertificatesReleasedAt(db),
   ]);
   const certificatesReleased = releasedAt !== null;
+  const exam = await getAttendeeExamStatus(db, attendee.id);
 
   const presentSet = new Set(attendanceRows.filter((r) => r.present).map((r) => r.dayNumber));
   const attendedDays = DAWRAH_DAY_NUMBERS.filter((d) => presentSet.has(d)).length;
-  const eligible = isCertificateEligible(attendedDays);
+  const attendanceEligible = isCertificateEligible(attendedDays);
+  const eligible = attendanceEligible && (!exam?.required || exam.passed === true);
 
   return {
     officialName: attendee.officialName,
@@ -288,8 +287,10 @@ export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
     percentage: attendancePercent(attendedDays),
     thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
     minDays: DAWRAH_MIN_DAYS,
+    attendanceEligible,
     eligible,
     certificatesReleased,
+    exam,
     days: dayDefs.map((d) => ({
       dayNumber: d.dayNumber,
       title: d.title,
@@ -327,6 +328,7 @@ export async function listDawrahAdminOverview(db: DbRead) {
       .where(eq(dawrahCertificates.isActive, true)),
     getCertificatesReleasedAt(db),
   ]);
+  const gate = await loadExamGate(db);
 
   const attendanceByAttendee = new Map<string, Set<number>>();
   const presentCountByDay = new Map<number, number>();
@@ -347,7 +349,7 @@ export async function listDawrahAdminOverview(db: DbRead) {
     const presentSet = attendanceByAttendee.get(a.id) ?? new Set<number>();
     const dayMap: Record<number, boolean> = Object.fromEntries(DAWRAH_DAY_NUMBERS.map((d) => [d, presentSet.has(d)]));
     const attendedDays = DAWRAH_DAY_NUMBERS.filter((d) => dayMap[d]).length;
-    const eligible = isCertificateEligible(attendedDays);
+    const eligible = isCertificateEligible(attendedDays) && examGateAllows(gate, a.id);
     const cert = certByAttendee.get(a.id);
 
     return {
@@ -433,4 +435,14 @@ export async function setCertificatesReleased(tx: Tx, released: boolean, now: Da
     })
     .returning({ at: dawrahSettings.certificatesReleasedAt });
   return row?.at ?? null;
+}
+
+/** Re-checks every attendee's certificate, after a change to the exam that can change who qualifies. */
+export async function resyncAllDawrahCertificates(tx: Tx, now: Date) {
+  const ids = await tx.select({ id: dawrahAttendees.id }).from(dawrahAttendees);
+  await syncDawrahCertificates(
+    tx,
+    ids.map((r) => r.id),
+    now,
+  );
 }

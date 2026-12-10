@@ -165,7 +165,10 @@ GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO mssn_app;
 --   member_roles   revoking a role (routes/admin.ts)
 --   cbt_questions  removing a question nobody has answered (routes/cbt-admin.ts); its answer key
 --                  goes with it through ON DELETE CASCADE, which runs as the table owner
-GRANT DELETE ON public.session, public.verification, public.rate_limits, public.member_roles, public.cbt_questions TO mssn_app;
+--   dawrah_exam_questions  replacing or removing Dawrah exam questions before anyone starts (routes/dawrah-exam.ts)
+--   dawrah_exam_attempts   resetting one student's Dawrah exam attempt so they can retake it (routes/dawrah-exam.ts)
+GRANT DELETE ON public.session, public.verification, public.rate_limits, public.member_roles, public.cbt_questions,
+  public.dawrah_exam_questions, public.dawrah_exam_attempts TO mssn_app;
 
 -- Reference data: written only by migration 0001 (as the migrator). The app only looks roles up.
 REVOKE INSERT, UPDATE ON public.roles FROM mssn_app;

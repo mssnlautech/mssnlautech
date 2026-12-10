@@ -53,4 +53,8 @@ export const AuditAction = {
   dawrahAttendanceMarked: "dawrah.attendance_marked",
   dawrahImported: "dawrah.imported",
   dawrahCertificatesReleased: "dawrah.certificates_released",
+  dawrahExamUpdated: "dawrah.exam_updated",
+  dawrahExamQuestionsReplaced: "dawrah.exam_questions_replaced",
+  dawrahExamAnswerChanged: "dawrah.exam_answer_changed",
+  dawrahExamAttemptReset: "dawrah.exam_attempt_reset",
 } as const;

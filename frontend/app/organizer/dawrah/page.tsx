@@ -5,7 +5,7 @@ import { SessionRefresh } from "@/components/portal/session-refresh";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { DAWRAH_ORGANIZER_ACCESS_PATH, DAWRAH_ORGANIZER_PATH, redirectToLogin, requireMember } from "@/lib/auth/session";
+import { DAWRAH_ORGANIZER_ACCESS_PATH, DAWRAH_ORGANIZER_EXAM_PATH, DAWRAH_ORGANIZER_PATH, redirectToLogin, requireMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
 import { dawrahPath } from "@/lib/content/dawrah";
 import { cn } from "@/lib/utils";
@@ -46,6 +46,9 @@ export default async function DawrahOrganizerPage() {
         description="Manage daily check-in, attendance records, and certificates from this page."
       >
         <div className="flex flex-wrap gap-2">
+          <Link href={DAWRAH_ORGANIZER_EXAM_PATH} className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
+            Exam (CBT)
+          </Link>
           {member.roles.includes("super_admin") && (
             <Link href={DAWRAH_ORGANIZER_ACCESS_PATH} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 px-4")}>
               Manage organizer access

@@ -17,6 +17,8 @@ expected_tables(tbl, want) AS (VALUES
   ('rate_limits',  'SELECT,INSERT,UPDATE,DELETE'),
   ('member_roles', 'SELECT,INSERT,UPDATE,DELETE'),
   ('cbt_questions', 'SELECT,INSERT,UPDATE,DELETE'),
+  ('dawrah_exam_questions', 'SELECT,INSERT,UPDATE,DELETE'),
+  ('dawrah_exam_attempts', 'SELECT,INSERT,UPDATE,DELETE'),
   ('roles',        'SELECT'),
   ('audit_log',    'SELECT,INSERT')
 ),

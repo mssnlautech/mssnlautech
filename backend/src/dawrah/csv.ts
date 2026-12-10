@@ -249,7 +249,7 @@ export async function importDawrahAttendees(
   };
 }
 
-const csvCell = (value: string | number) => {
+export const csvCell = (value: string | number) => {
   let s = String(value);
   // Prevent spreadsheet formula injection on user-typed names/values.
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;

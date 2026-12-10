@@ -140,4 +140,11 @@ export const policies = {
   dawrahCheckInEmail: { limit: 10, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
   dawrahLookupIp: { limit: 30, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
   dawrahVerifyIp: { limit: 60, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  // The exam: many students may share one address (campus Wi-Fi, mobile carrier NAT), so the
+  // address limits are wide; saves and submits are counted per attempt (they need its token).
+  dawrahExamStartIp: { limit: 300, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  dawrahExamStartEmail: { limit: 20, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  dawrahExamSaveAttempt: { limit: 1200, windowSec: HOUR, blockBaseSec: 30, blockMaxSec: HOUR },
+  dawrahExamSubmitAttempt: { limit: 30, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  dawrahExamResultIp: { limit: 300, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
 } satisfies Record<string, Policy>;

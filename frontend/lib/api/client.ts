@@ -80,6 +80,19 @@ const MESSAGES: Record<string, string> = {
   checkin_code_required: "Set a check-in code before opening attendance for this day.",
   empty_csv: "The CSV must have a header row and at least one attendee row.",
   invalid_csv_headers: "Could not find Official Name, Gmail/Email, and Phone Number columns in that CSV.",
+  dawrah_exam_not_found: "The Dawrah exam hasn't been set up yet. Please check back later.",
+  dawrah_exam_closed: "The Dawrah exam isn't open right now.",
+  invalid_exam_code: "That exam code is incorrect. Please confirm the code announced in the hall.",
+  invalid_exam_token: "Your exam was opened on another device or tab. Start again with your Gmail and exam code to continue.",
+  dawrah_exam_time_up: "Time is up for your exam.",
+  dawrah_exam_submitted: "You've already submitted this exam.",
+  exam_code_required: "Set an exam code before opening the exam.",
+  dawrah_exam_no_questions: "Upload the questions before opening the exam.",
+  dawrah_exam_started: "Students have already started the exam, so questions can't be added, removed or replaced now. You can still edit a question or fix its answer.",
+  invalid_exam_csv: "Could not find the Question, Option A, Option B and Answer columns in that CSV. Start from the template, keep its header row, and save as CSV (UTF-8).",
+  invalid_correct_option: "Mark which option is correct.",
+  dawrah_exam_too_many_questions: "The exam can have at most 200 questions.",
+  dawrah_exam_options_locked: "Students have already started the exam, so the number of options can't change. You can still edit the wording or the correct answer.",
 };
 
 /** The message to show for an error code. */
