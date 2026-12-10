@@ -3,15 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
-import { Calendar03Icon, Cancel01Icon, CheckmarkCircle02Icon, LockKeyIcon, SecurityCheckIcon } from "@hugeicons/core-free-icons";
+import { Calendar03Icon, Cancel01Icon, CheckmarkCircle02Icon, LockKeyIcon, Task01Icon } from "@hugeicons/core-free-icons";
 import { FormNotice, SelectField, TextField } from "@/components/auth/form-fields";
 import { Turnstile, type TurnstileHandle } from "@/components/auth/turnstile";
 import { DawrahCertificateCard, type DawrahCertificateData } from "@/components/site/dawrah-certificate-card";
+import { DawrahDataTerms } from "@/components/site/dawrah-data-terms";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api/client";
 import { failureState } from "@/lib/auth/form-state";
 import { useFormSubmit } from "@/lib/auth/use-form-submit";
-import { dawrah, dawrahDataTerms } from "@/lib/content/dawrah";
+import { dawrah, dawrahExamPath } from "@/lib/content/dawrah";
 import { cn } from "@/lib/utils";
 
 type DayStatus = {
@@ -26,6 +27,17 @@ type PublicStatusResponse = {
   days: DayStatus[];
 };
 
+/** The attendee's Dawrah exam, when an exam is set up (older backends omit it). */
+type ExamProgress = {
+  required: boolean;
+  status: "not_taken" | "in_progress" | "submitted";
+  passed: boolean | null;
+  score: number | null;
+  total: number | null;
+  percent: number | null;
+  passPercent: number;
+};
+
 type AttendeeProgress = {
   officialName: string;
   email: string;
@@ -33,7 +45,11 @@ type AttendeeProgress = {
   totalDays: number;
   percentage: number;
   thresholdPercent: number;
+  /** Attendance AND (no exam required, or passed). */
   eligible: boolean;
+  /** Attended the minimum days (older backends omit it). */
+  attendanceEligible?: boolean;
+  exam?: ExamProgress | null;
   /** False until organisers release certificates after Day 3 (older backends omit it). */
   certificatesReleased?: boolean;
   days: Array<{ dayNumber: number; title: string; present: boolean }>;
@@ -126,36 +142,8 @@ export function DawrahAttendanceHub() {
         <LookupForm />
       )}
 
-      <DataTerms />
+      <DawrahDataTerms />
     </div>
-  );
-}
-
-/** Usage terms beneath the forms: what is collected, why, who sees it, and that it is not shared. */
-function DataTerms() {
-  return (
-    <section id="dawrah-terms" aria-labelledby="dawrah-terms-heading" className="scroll-mt-24 rounded-xl bg-brand-tint/60 p-6 sm:p-8 print:hidden">
-      <h2 id="dawrah-terms-heading" className="flex items-center gap-2 font-heading text-xl font-semibold text-primary">
-        <HugeiconsIcon icon={SecurityCheckIcon} size={22} className="shrink-0" />
-        {dawrahDataTerms.heading}
-      </h2>
-      <p className="mt-2 text-sm text-muted-foreground">{dawrahDataTerms.intro}</p>
-      <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-        {dawrahDataTerms.sections.map((section) => (
-          <div key={section.title}>
-            <dt className="font-medium text-primary">{section.title}</dt>
-            <dd className="mt-1 text-sm leading-relaxed text-muted-foreground">{section.body}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mt-5 border-t border-primary/10 pt-4 text-sm text-muted-foreground">
-        Read the full{" "}
-        <Link href="/privacy" className="font-medium text-primary underline-offset-4 hover:underline">
-          privacy policy
-        </Link>{" "}
-        for your rights under the Nigeria Data Protection Act 2023.
-      </p>
-    </section>
   );
 }
 
@@ -405,10 +393,22 @@ function LookupForm() {
                 ) : (
                   <>
                     <p className="font-heading text-lg font-semibold">Certificate not unlocked yet</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      You have attended {progress.attendedDays} of {progress.totalDays} days. Attend at least {dawrah.minDays} of the{" "}
-                      {progress.totalDays} days to unlock your certificate.
-                    </p>
+                    <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
+                      {!attendanceMet(progress) && (
+                        <li>
+                          You have attended {progress.attendedDays} of {progress.totalDays} days. You need at least {dawrah.minDays} of the{" "}
+                          {progress.totalDays} days.
+                        </li>
+                      )}
+                      {examMissing(progress) && (
+                        <li>
+                          {examMissingText(progress.exam!)}{" "}
+                          <Link href={dawrahExamPath} className="font-medium text-primary underline-offset-4 hover:underline">
+                            Go to the exam
+                          </Link>
+                        </li>
+                      )}
+                    </ul>
                   </>
                 )}
               </div>
@@ -420,9 +420,29 @@ function LookupForm() {
   );
 }
 
+/** Attended enough days (older backends send only `eligible`, which then means the same). */
+function attendanceMet(progress: AttendeeProgress) {
+  return progress.attendanceEligible ?? progress.attendedDays >= dawrah.minDays;
+}
+
+/** An exam is required and not passed yet. */
+function examMissing(progress: AttendeeProgress) {
+  return Boolean(progress.exam?.required && !progress.exam.passed);
+}
+
+function examMissingText(exam: ExamProgress) {
+  if (exam.status === "submitted") {
+    return `Your exam score was ${exam.percent ?? 0}%, below the pass mark of ${exam.passPercent}%.`;
+  }
+  if (exam.status === "in_progress") return "You started the Dawrah exam but haven't submitted it yet.";
+  return "You also need to pass the Dawrah exam.";
+}
+
 function ProgressPanel({ progress }: { progress: AttendeeProgress }) {
   // While certificates are held back, don't tell anyone they already qualify: Day 3 still counts.
   const locked = progress.certificatesReleased === false;
+  const missing =
+    attendanceMet(progress) && examMissing(progress) ? "Pass the exam to qualify" : `${dawrah.minDays} of ${progress.totalDays} days required`;
   return (
     <div className="mt-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -434,7 +454,7 @@ function ProgressPanel({ progress }: { progress: AttendeeProgress }) {
             ? "Certificates open after Day 3"
             : progress.eligible
               ? "Certificate requirement met"
-              : `${dawrah.minDays} of ${progress.totalDays} days required`}
+              : missing}
         </span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-muted">
@@ -461,6 +481,36 @@ function ProgressPanel({ progress }: { progress: AttendeeProgress }) {
           </li>
         ))}
       </ul>
+      {progress.exam && <ExamStatusLine exam={progress.exam} />}
+    </div>
+  );
+}
+
+function ExamStatusLine({ exam }: { exam: ExamProgress }) {
+  const passed = exam.status === "submitted" && exam.passed;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm",
+        passed ? "border-brand-green/30 bg-brand-green/5" : "text-muted-foreground",
+      )}
+    >
+      <span className="flex items-center gap-2">
+        <HugeiconsIcon icon={Task01Icon} size={18} className={cn("shrink-0", passed ? "text-brand-green" : "text-muted-foreground")} />
+        <span className={cn(passed && "text-foreground")}>
+          Dawrah exam:{" "}
+          {exam.status === "submitted"
+            ? `${exam.score ?? 0}/${exam.total ?? 0} (${exam.percent ?? 0}%) · ${exam.passed ? "passed" : `pass mark ${exam.passPercent}%`}`
+            : exam.status === "in_progress"
+              ? "started, not submitted yet"
+              : "not taken yet"}
+        </span>
+      </span>
+      {exam.status !== "submitted" && (
+        <Link href={dawrahExamPath} className="font-medium text-primary underline-offset-4 hover:underline">
+          {exam.status === "in_progress" ? "Continue the exam" : "Take the exam"}
+        </Link>
+      )}
     </div>
   );
 }

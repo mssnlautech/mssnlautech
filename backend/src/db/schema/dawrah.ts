@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, pgEnum, pgTable, smallint, text, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, jsonb, pgEnum, pgTable, smallint, text, unique, uuid } from "drizzle-orm/pg-core";
 import { DAWRAH_ATTENDANCE_SOURCES, DAWRAH_TOTAL_DAYS } from "../../domain/dawrah";
 import { pk, randomCode, timestamps, tstz } from "./_shared";
 import { members } from "./members";
@@ -114,5 +114,84 @@ export const dawrahCertificates = pgTable(
     check("dawrah_certificates_name_length", sql`char_length(${t.officialName}) between 3 and 120`),
     check("dawrah_certificates_attended_range", sql`${t.attendedDays} between 1 and ${sql.raw(String(DAWRAH_TOTAL_DAYS))}`),
     check("dawrah_certificates_total_range", sql`${t.totalDays} between 1 and ${sql.raw(String(DAWRAH_TOTAL_DAYS))}`),
+  ],
+);
+
+/**
+ * The Dawrah exam (CBT): a single row (id 1), created from the organizer dashboard. Attendees sit
+ * it without an account, with the Gmail they used for attendance and exam_code from the hall.
+ * When required_for_certificate is set, a certificate also needs a passed attempt.
+ */
+export const dawrahExam = pgTable(
+  "dawrah_exam",
+  {
+    id: smallint("id").primaryKey().default(1),
+    title: text("title").notNull(),
+    durationMinutes: smallint("duration_minutes").notNull(),
+    passPercent: smallint("pass_percent").notNull(),
+    examCode: text("exam_code"),
+    isOpen: boolean("is_open").notNull().default(false),
+    answersReleased: boolean("answers_released").notNull().default(false),
+    requiredForCertificate: boolean("required_for_certificate").notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [
+    check("dawrah_exam_single_row", sql`${t.id} = 1`),
+    check("dawrah_exam_title_length", sql`char_length(${t.title}) between 2 and 120`),
+    check("dawrah_exam_duration_range", sql`${t.durationMinutes} between 1 and 300`),
+    check("dawrah_exam_pass_range", sql`${t.passPercent} between 0 and 100`),
+    check("dawrah_exam_code_format", sql`${t.examCode} is null or ${t.examCode} ~ '^[A-Z0-9-]{4,32}$'`),
+  ],
+);
+
+/** Multiple-choice questions of the Dawrah exam. correct_index never leaves the server before answers are released. */
+export const dawrahExamQuestions = pgTable(
+  "dawrah_exam_questions",
+  {
+    id: pk(),
+    position: smallint("position").notNull(),
+    prompt: text("prompt").notNull(),
+    options: text("options").array().notNull(),
+    correctIndex: smallint("correct_index").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    unique("dawrah_exam_questions_position_key").on(t.position),
+    check("dawrah_exam_questions_prompt_length", sql`char_length(${t.prompt}) between 1 and 2000`),
+    check("dawrah_exam_questions_options_count", sql`cardinality(${t.options}) between 2 and 5`),
+    check("dawrah_exam_questions_correct_range", sql`${t.correctIndex} >= 0 and ${t.correctIndex} < cardinality(${t.options})`),
+  ],
+);
+
+/**
+ * One attempt per attendee. The browser holds a random token (only its hash is stored) to save
+ * and submit; starting again with Gmail + exam code resumes the attempt with a new token.
+ * deadline_at is set at start and is the only deadline honoured.
+ */
+export const dawrahExamAttempts = pgTable(
+  "dawrah_exam_attempts",
+  {
+    id: pk(),
+    attendeeId: uuid("attendee_id").notNull().references(() => dawrahAttendees.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    /** This attempt's question order (shuffled at start). */
+    questionOrder: uuid("question_order").array().notNull(),
+    /** questionId -> chosen option index, as last saved. */
+    answers: jsonb("answers").$type<Record<string, number>>().notNull().default({}),
+    startedAt: tstz("started_at").notNull(),
+    deadlineAt: tstz("deadline_at").notNull(),
+    submittedAt: tstz("submitted_at"),
+    score: smallint("score"),
+    total: smallint("total"),
+    passed: boolean("passed"),
+    ...timestamps,
+  },
+  (t) => [
+    unique("dawrah_exam_attempts_attendee_key").on(t.attendeeId),
+    check("dawrah_exam_attempts_deadline_after_start", sql`${t.deadlineAt} > ${t.startedAt}`),
+    check(
+      "dawrah_exam_attempts_submitted_complete",
+      sql`${t.submittedAt} is null or (${t.score} is not null and ${t.total} is not null and ${t.passed} is not null)`,
+    ),
   ],
 );

@@ -16,6 +16,7 @@ describe("safeNextPath", () => {
       "/portal/cbt/mth101-mock",
       "/organizer/dawrah",
       "/organizer/dawrah/access",
+      "/organizer/dawrah/exam",
     ])
       expect(safeNextPath(ok), ok).toBe(ok);
     for (const bad of [
@@ -26,6 +27,7 @@ describe("safeNextPath", () => {
       "/organizer",
       "/organizer/dawrah/other",
       "/organizer/dawrah/access/other",
+      "/organizer/dawrah/exam/other",
       "//evil.example",
       "https://evil.example/portal",
       "/portal/../login",

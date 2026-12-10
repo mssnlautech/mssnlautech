@@ -55,7 +55,7 @@ type AdminDeps = {
   now?: () => Date;
 };
 
-function codesMatch(expected: string, actual: string) {
+export function codesMatch(expected: string, actual: string) {
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(actual, "utf8");
   return a.length === b.length && timingSafeEqual(a, b);

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Calendar03Icon, Certificate01Icon, CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Calendar03Icon, Certificate01Icon, CheckmarkCircle02Icon, InformationCircleIcon, Task01Icon } from "@hugeicons/core-free-icons";
 import { DawrahAttendanceHub } from "@/components/site/dawrah-attendance-hub";
 import { PageHero } from "@/components/site/page-hero";
-import { dawrah, dawrahPath, dawrahVerifyPath } from "@/lib/content/dawrah";
+import { dawrah, dawrahExamPath, dawrahPath, dawrahVerifyPath } from "@/lib/content/dawrah";
 
 export const metadata: Metadata = {
   title: dawrah.name,
-  description: `Mark your attendance across the 3 days of ${dawrah.name} and unlock your certificate by attending at least ${dawrah.minDays} of the ${dawrah.totalDays} days.`,
+  description: `Mark your attendance across the 3 days of ${dawrah.name} and unlock your certificate by attending at least ${dawrah.minDays} of the ${dawrah.totalDays} days and passing the Dawrah exam.`,
   alternates: { canonical: dawrahPath },
 };
 
@@ -28,7 +28,7 @@ export default function DawrahPage() {
           </p>
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium">
             <HugeiconsIcon icon={Certificate01Icon} size={16} className="text-brand-lime" />
-            {dawrah.minDays} of {dawrah.totalDays} days unlocks certificate
+            {dawrah.minDays} of {dawrah.totalDays} days + exam unlocks certificate
           </p>
         </div>
       </PageHero>
@@ -39,6 +39,20 @@ export default function DawrahPage() {
         </div>
 
         <aside className="space-y-6 print:hidden">
+          <Link
+            href={dawrahExamPath}
+            className="flex items-center gap-3 rounded-xl bg-primary p-5 text-primary-foreground transition hover:bg-primary/90"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/10 text-brand-lime">
+              <HugeiconsIcon icon={Task01Icon} size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-heading font-semibold">Dawrah exam (CBT)</span>
+              <span className="block text-sm text-primary-foreground/80">Take the exam with the Gmail you used for attendance</span>
+            </span>
+            <HugeiconsIcon icon={ArrowRight01Icon} size={18} className="shrink-0" />
+          </Link>
+
           <section className="rounded-xl bg-brand-tint p-6">
             <h2 className="flex items-center gap-2 font-heading text-lg font-semibold text-primary">
               <HugeiconsIcon icon={InformationCircleIcon} size={20} />

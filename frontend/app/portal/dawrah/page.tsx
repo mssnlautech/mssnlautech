@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { DawrahAdminClient, type DawrahAdminOverview } from "@/components/portal/dawrah-admin";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { redirectToLogin, requireMember } from "@/lib/auth/session";
+import { DAWRAH_ORGANIZER_EXAM_PATH, redirectToLogin, requireMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +30,9 @@ export default async function PortalDawrahPage() {
         description={`${res.data.stats.totalAttendees} attendee(s) · ${res.data.stats.eligibleCount} eligible for certificates (${res.data.stats.minDays ?? 2}+ days).`}
       >
         <div className="flex flex-wrap gap-2">
+          <a href={DAWRAH_ORGANIZER_EXAM_PATH} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 px-4")}>
+            Exam (CBT)
+          </a>
           <a href="/api/admin/dawrah/export.csv?filter=eligible" download className={cn(buttonVariants({ size: "lg" }), "h-10 px-4")}>
             Export eligible CSV
           </a>
