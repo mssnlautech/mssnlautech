@@ -207,7 +207,8 @@
     page: certificate;
   }
 }
+/* No margin: the certificate's own frame is the border, and it fills the page. */
 @page certificate {
-  size: A4 portrait;
-  margin: 10mm;
+  size: A4 landscape;
+  margin: 0;
 }

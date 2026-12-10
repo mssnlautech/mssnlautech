@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/api/client";
 import { failureState, type FormState } from "@/lib/auth/form-state";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type DawrahDayOverview = {
@@ -58,6 +59,9 @@ export type DawrahAdminOverview = {
     thresholdPercent: number;
     /** Sent by the backend since the 2-of-3-days rule; older backends omit it. */
     minDays?: number;
+    /** False while certificates are hidden from attendees; older backends omit it (no hiding). */
+    certificatesReleased?: boolean;
+    certificatesReleasedAt?: string | null;
   };
   attendees: DawrahAttendeeOverview[];
 };
@@ -93,8 +97,15 @@ export function DawrahAdminClient({ initialData }: { initialData: DawrahAdminOve
           value={String(data.stats.eligibleCount)}
           detail={`${data.stats.totalAttendees > 0 ? Math.round((data.stats.eligibleCount / data.stats.totalAttendees) * 100) : 0}% of attendees`}
         />
-        <StatTile label="Certificates unlocked" icon={Certificate01Icon} value={String(data.stats.certificatesIssued)} />
+        <StatTile label="Certificates issued" icon={Certificate01Icon} value={String(data.stats.certificatesIssued)} />
       </div>
+
+      <CertificateReleaseCard
+        released={data.stats.certificatesReleased ?? true}
+        releasedAt={data.stats.certificatesReleasedAt ?? null}
+        issued={data.stats.certificatesIssued}
+        onChanged={refresh}
+      />
 
       <section aria-labelledby="dawrah-days-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -120,6 +131,63 @@ export function DawrahAdminClient({ initialData }: { initialData: DawrahAdminOve
 
       <AttendeesTable attendees={data.attendees} days={data.days} minDays={data.stats.minDays ?? 2} onToggled={refresh} />
     </div>
+  );
+}
+
+/** Certificates stay hidden from attendees until organisers release them after the last day. */
+function CertificateReleaseCard({
+  released,
+  releasedAt,
+  issued,
+  onChanged,
+}: {
+  released: boolean;
+  releasedAt: string | null;
+  issued: number;
+  onChanged: () => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function setReleased(next: boolean) {
+    const question = next
+      ? `Release certificates now? The ${issued} attendee(s) who qualify will be able to view, print and verify theirs.`
+      : "Hide certificates again? Attendees won't see them, and their codes won't verify, until you release them.";
+    if (!window.confirm(question)) return;
+    setSaving(true);
+    setError(null);
+    const res = await apiRequest("/api/admin/dawrah/certificates/release", { method: "PUT", body: { released: next } });
+    setSaving(false);
+    if (!res.ok) {
+      setError(res.error.message);
+      return;
+    }
+    await onChanged();
+  }
+
+  return (
+    <section
+      aria-labelledby="dawrah-release-heading"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-4 rounded-xl p-5 ring-1",
+        released ? "bg-brand-green/5 ring-brand-green/30" : "bg-brand-tint ring-foreground/10",
+      )}
+    >
+      <div className="max-w-2xl">
+        <h2 id="dawrah-release-heading" className="font-heading text-lg font-semibold text-primary">
+          {released ? "Certificates are released" : "Certificates are hidden from attendees"}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {released
+            ? `Attendees who qualify can view, print and verify their certificates${releasedAt ? ` (released ${formatDate(releasedAt)})` : ""}.`
+            : "They are issued as attendance comes in, but nobody can view, print or verify one yet. Release them after Day 3 ends."}
+        </p>
+        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+      </div>
+      <Button type="button" variant={released ? "outline" : "default"} disabled={saving} onClick={() => void setReleased(!released)}>
+        {saving ? "Saving…" : released ? "Hide certificates" : "Release certificates"}
+      </Button>
+    </section>
   );
 }
 
