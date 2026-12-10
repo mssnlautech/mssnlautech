@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { describe, expect, it } from "vitest";
 import type { Database } from "../src/db";
 import { importDawrahAttendees, parseDawrahCsv } from "../src/dawrah/csv";
+import { getCertificatesReleasedAt } from "../src/dawrah/service";
 import { createTestDb, schema } from "./helpers";
 
 // The live import timed out: it made several round trips to the database per row, one after
@@ -116,6 +117,17 @@ describe("dawrah CSV import at scale", () => {
       expect(byEmail["three@gmail.com"]).toMatchObject({ verification_code: "DW-THREE000000", issued_on: "2026-12-01" });
       expect(byEmail["lapsed@gmail.com"]).toMatchObject({ verification_code: "DW-LAPSED00000", issued_on: "2026-12-02" });
       expect(byEmail["two@gmail.com"]?.verification_code).toMatch(/^DW-[0-9A-F]{12}$/);
+    } finally {
+      await client.close();
+    }
+  });
+  it("treats certificates as hidden when the settings table doesn't exist yet", async () => {
+    const { client, db } = await setup();
+    try {
+      await client.exec("update dawrah_settings set certificates_released_at = now()");
+      expect(await getCertificatesReleasedAt(db)).toBeInstanceOf(Date);
+      await client.exec("drop table dawrah_settings");
+      expect(await getCertificatesReleasedAt(db)).toBeNull();
     } finally {
       await client.close();
     }

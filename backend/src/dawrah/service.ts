@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../db";
-import { dawrahAttendance, dawrahAttendees, dawrahCertificates, dawrahDays } from "../db/schema";
+import { dawrahAttendance, dawrahAttendees, dawrahCertificates, dawrahDays, dawrahSettings } from "../db/schema";
 import {
   DAWRAH_DAY_NUMBERS,
   DAWRAH_MIN_DAYS,
@@ -224,6 +224,29 @@ export async function upsertAttendeeAndMarkDay(
   };
 }
 
+/**
+ * When organisers released certificates to attendees, or null while they are still hidden.
+ * A missing settings row counts as hidden, and so does a missing table (code deployed before
+ * migration 0014 ran): fail closed rather than fail every check-in.
+ */
+export async function getCertificatesReleasedAt(db: DbRead): Promise<Date | null> {
+  try {
+    const [row] = await db.select({ at: dawrahSettings.certificatesReleasedAt }).from(dawrahSettings).where(eq(dawrahSettings.id, 1));
+    return row?.at ?? null;
+  } catch (err) {
+    if (isUndefinedTable(err)) return null;
+    throw err;
+  }
+}
+
+/** Postgres 42P01, possibly wrapped by Drizzle as the error's cause. */
+function isUndefinedTable(err: unknown): boolean {
+  for (let e: unknown = err, depth = 0; e && typeof e === "object" && depth < 3; e = (e as { cause?: unknown }).cause, depth++) {
+    if ((e as { code?: unknown }).code === "42P01") return true;
+  }
+  return false;
+}
+
 export async function getPublicDays(db: DbRead) {
   return db
     .select({
@@ -239,7 +262,7 @@ export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
   const [attendee] = await db.select().from(dawrahAttendees).where(eq(dawrahAttendees.email, email));
   if (!attendee) return null;
 
-  const [dayDefs, attendanceRows, [cert]] = await Promise.all([
+  const [dayDefs, attendanceRows, [cert], releasedAt] = await Promise.all([
     getPublicDays(db),
     db
       .select({ dayNumber: dawrahAttendance.dayNumber, present: dawrahAttendance.present })
@@ -249,7 +272,9 @@ export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
       .select()
       .from(dawrahCertificates)
       .where(and(eq(dawrahCertificates.attendeeId, attendee.id), eq(dawrahCertificates.isActive, true))),
+    getCertificatesReleasedAt(db),
   ]);
+  const certificatesReleased = releasedAt !== null;
 
   const presentSet = new Set(attendanceRows.filter((r) => r.present).map((r) => r.dayNumber));
   const attendedDays = DAWRAH_DAY_NUMBERS.filter((d) => presentSet.has(d)).length;
@@ -264,13 +289,15 @@ export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
     thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
     minDays: DAWRAH_MIN_DAYS,
     eligible,
+    certificatesReleased,
     days: dayDefs.map((d) => ({
       dayNumber: d.dayNumber,
       title: d.title,
       present: presentSet.has(d.dayNumber),
     })),
+    // Hidden until organisers release certificates, so nobody downloads one before the last day.
     certificate:
-      eligible && cert
+      certificatesReleased && eligible && cert
         ? {
             verificationCode: cert.verificationCode,
             officialName: cert.officialName,
@@ -283,7 +310,7 @@ export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
 }
 
 export async function listDawrahAdminOverview(db: DbRead) {
-  const [days, attendees, attendanceRows, certs] = await Promise.all([
+  const [days, attendees, attendanceRows, certs, releasedAt] = await Promise.all([
     db.select().from(dawrahDays).orderBy(asc(dawrahDays.dayNumber)),
     db.select().from(dawrahAttendees).orderBy(asc(dawrahAttendees.officialName), asc(dawrahAttendees.email)),
     db
@@ -298,6 +325,7 @@ export async function listDawrahAdminOverview(db: DbRead) {
       .select()
       .from(dawrahCertificates)
       .where(eq(dawrahCertificates.isActive, true)),
+    getCertificatesReleasedAt(db),
   ]);
 
   const attendanceByAttendee = new Map<string, Set<number>>();
@@ -366,6 +394,8 @@ export async function listDawrahAdminOverview(db: DbRead) {
       totalDays: DAWRAH_TOTAL_DAYS,
       thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
       minDays: DAWRAH_MIN_DAYS,
+      certificatesReleased: releasedAt !== null,
+      certificatesReleasedAt: releasedAt?.toISOString() ?? null,
     },
     attendees: summaries,
   };
@@ -388,4 +418,19 @@ export async function getActiveCertificateByCode(db: DbRead, code: string) {
 /** Ensures all requested day numbers exist; returns matching day rows. */
 export async function getDawrahDaysByNumbers(db: DbRead, dayNumbers: number[]) {
   return db.select().from(dawrahDays).where(inArray(dawrahDays.dayNumber, dayNumbers));
+}
+
+/** Shows (released) or hides certificates from attendees. Returns when they were released, or null. */
+export async function setCertificatesReleased(tx: Tx, released: boolean, now: Date): Promise<Date | null> {
+  const releasedAt = released ? now : null;
+  const [row] = await tx
+    .insert(dawrahSettings)
+    .values({ id: 1, certificatesReleasedAt: releasedAt })
+    .onConflictDoUpdate({
+      target: dawrahSettings.id,
+      // Releasing again keeps the first release time.
+      set: { certificatesReleasedAt: released ? sql`coalesce(${dawrahSettings.certificatesReleasedAt}, ${now})` : null, updatedAt: now },
+    })
+    .returning({ at: dawrahSettings.certificatesReleasedAt });
+  return row?.at ?? null;
 }

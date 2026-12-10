@@ -29,6 +29,21 @@ export const dawrahDays = pgTable(
 );
 
 /**
+ * Programme-wide settings: a single row (id 1), seeded by migration 0014.
+ * certificatesReleasedAt null keeps certificates hidden from attendees (they are still issued,
+ * and organisers still see them) until organisers release them after the final day.
+ */
+export const dawrahSettings = pgTable(
+  "dawrah_settings",
+  {
+    id: smallint("id").primaryKey().default(1),
+    certificatesReleasedAt: tstz("certificates_released_at"),
+    ...timestamps,
+  },
+  (t) => [check("dawrah_settings_single_row", sql`${t.id} = 1`)],
+);
+
+/**
  * One record per participant, keyed by lower-case email (Gmail).
  * Official name is used directly on the unlocked certificate.
  */

@@ -10,8 +10,10 @@ import { dawrahCsvExport, importDawrahAttendees, parseDawrahCsv } from "../dawra
 import {
   getActiveCertificateByCode,
   getAttendeeProgressByEmail,
+  getCertificatesReleasedAt,
   getPublicDays,
   listDawrahAdminOverview,
+  setCertificatesReleased,
   upsertAttendeeAndMarkDay,
 } from "../dawrah/service";
 import type { Database } from "../db";
@@ -69,6 +71,7 @@ const dayPatchBody = z.object({
   checkInCode: dawrahCheckInCodeSchema.nullable().optional(),
   title: z.string().trim().min(2).max(80).optional(),
 });
+const releaseBody = z.object({ released: z.boolean() });
 const adminMarkBody = dawrahAdminMarkSchema.extend({
   dayNumber: dawrahDayNumberSchema,
   present: z.boolean().default(true),
@@ -94,11 +97,12 @@ export function dawrahRoutes(deps: PublicDeps): FastifyPluginAsync {
 
   return async (app) => {
     app.get("/api/dawrah/status", async () => {
-      const days = await getPublicDays(db);
+      const [days, releasedAt] = await Promise.all([getPublicDays(db), getCertificatesReleasedAt(db)]);
       return {
         totalDays: DAWRAH_TOTAL_DAYS,
         thresholdPercent: DAWRAH_THRESHOLD_PERCENT,
         minDays: DAWRAH_MIN_DAYS,
+        certificatesReleased: releasedAt !== null,
         days,
       };
     });
@@ -175,8 +179,9 @@ export function dawrahRoutes(deps: PublicDeps): FastifyPluginAsync {
         throw new AppError(429, "rate_limited", "Too many attempts. Please wait a little before trying again.", limit.retryAfterSec);
       }
 
-      const certificate = await getActiveCertificateByCode(db, code);
-      if (!certificate) throw notFound();
+      // Before release nobody should hold a code, so there is nothing to verify yet.
+      const [certificate, releasedAt] = await Promise.all([getActiveCertificateByCode(db, code), getCertificatesReleasedAt(db)]);
+      if (!certificate || !releasedAt) throw notFound();
       return { certificate };
     });
   };
@@ -238,6 +243,23 @@ export function dawrahAdminRoutes(deps: AdminDeps): FastifyPluginAsync {
           checkInCode: updated.checkInCode,
         },
       };
+    });
+
+    // Certificates stay hidden from attendees until organisers release them after the final day.
+    app.put("/api/admin/dawrah/certificates/release", guard, async (request) => {
+      const body = parseInput(releaseBody, request.body);
+      const timestamp = now();
+      const releasedAt = await db.transaction(async (tx) => {
+        const at = await setCertificatesReleased(tx, body.released, timestamp);
+        await writeAudit(tx, auditSecret, request.clientIp, {
+          actorMemberId: request.auth!.memberId,
+          action: AuditAction.dawrahCertificatesReleased,
+          targetType: "dawrah_settings",
+          detail: { released: body.released },
+        });
+        return at;
+      });
+      return { certificatesReleased: releasedAt !== null, certificatesReleasedAt: releasedAt?.toISOString() ?? null };
     });
 
     app.post("/api/admin/dawrah/attendance", guard, async (request) => {

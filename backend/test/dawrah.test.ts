@@ -64,6 +64,8 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
   it("transfers Day 1 CSV, accepts Day 2 and Day 3 check-ins, and unlocks verifiable certificate at 2 of 3 days", async () => {
     const admin = await createSignedInUser(t);
     await giveRole(t.db, admin.body.matricNumber as string, "pro");
+    // Certificates start hidden; this flow is about what attendees see once they are released.
+    expect((await call(t, "PUT", "/api/admin/dawrah/certificates/release", { released: true }, { cookie: admin.cookie })).statusCode).toBe(200);
 
     // 1. Transfer Day 1 attendance from external system via CSV (Google Forms style headers + Excel stripped leading 0).
     const n = nextId();
@@ -253,6 +255,49 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
     expect(csvRes.body).toContain(email1);
     expect(csvRes.body).not.toContain(email2);
     expect(csvRes.body).toContain(certCode);
+  });
+
+  it("keeps certificates hidden from attendees until organisers release them", async () => {
+    const admin = await createSignedInUser(t);
+    await giveRole(t.db, admin.body.matricNumber as string, "dawrah_organizer");
+    const release = (released: boolean, cookie = admin.cookie) =>
+      call(t, "PUT", "/api/admin/dawrah/certificates/release", { released }, { cookie });
+
+    expect((await release(false)).statusCode).toBe(200);
+    const email = `hidden.dawrah${nextId()}@gmail.com`;
+    for (const dayNumber of [1, 2]) {
+      const marked = await call(
+        t,
+        "POST",
+        "/api/admin/dawrah/attendance",
+        { officialName: "Zainab Hidden", email, phoneNumber: "08012345678", dayNumber, present: true },
+        { cookie: admin.cookie },
+      );
+      expect(marked.statusCode).toBe(200);
+    }
+
+    // Organisers see the issued certificate; attendees don't, and its code doesn't verify yet.
+    const overview = json<{
+      stats: { certificatesReleased: boolean };
+      attendees: Array<{ email: string; certificate: { verificationCode: string } | null }>;
+    }>(await call(t, "GET", "/api/admin/dawrah", undefined, { cookie: admin.cookie }));
+    expect(overview.stats.certificatesReleased).toBe(false);
+    const code = overview.attendees.find((a) => a.email === email)!.certificate!.verificationCode;
+    expect(json<{ certificatesReleased: boolean }>(await call(t, "GET", "/api/dawrah/status")).certificatesReleased).toBe(false);
+    const hidden = await call(t, "POST", "/api/dawrah/lookup", { email, turnstileToken: GOOD_CAPTCHA });
+    expect(json(hidden)).toMatchObject({ progress: { attendedDays: 2, eligible: true, certificatesReleased: false, certificate: null } });
+    expect((await call(t, "GET", `/api/dawrah/certificates/${code}`)).statusCode).toBe(404);
+
+    // Only Dawrah staff can release them.
+    const member = await createSignedInUser(t);
+    expect((await release(true, member.cookie)).statusCode).toBe(403);
+
+    const released = await release(true);
+    expect(released.statusCode).toBe(200);
+    expect(json(released)).toMatchObject({ certificatesReleased: true });
+    const shown = await call(t, "POST", "/api/dawrah/lookup", { email, turnstileToken: GOOD_CAPTCHA });
+    expect(json(shown)).toMatchObject({ progress: { certificatesReleased: true, certificate: { verificationCode: code } } });
+    expect((await call(t, "GET", `/api/dawrah/certificates/${code}`)).statusCode).toBe(200);
   });
 
   it("escapes CSV formula characters on export and rejects CSV without required headers", () => {
