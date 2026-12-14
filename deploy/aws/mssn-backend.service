@@ -1,0 +1,40 @@
+# The Fastify backend, on 127.0.0.1:10000 (reached only through Caddy and the frontend).
+# Installed by deploy/aws/setup.sh. Logs: journalctl -u mssn-backend
+
+[Unit]
+Description=MSSN LAUTECH backend
+After=network-online.target
+Wants=network-online.target
+# Skipped (not failed) until the first release is deployed.
+ConditionPathExists=/srv/mssn/current/backend/dist/server.js
+
+[Service]
+Type=simple
+User=mssn
+Group=mssn
+WorkingDirectory=/srv/mssn/current/backend
+# Settings copied from Render, then the generated proxy secret (a later file wins).
+EnvironmentFile=/etc/mssn/backend.env
+EnvironmentFile=/etc/mssn/proxy-secret.env
+# Fixed by how this server is wired, so set here, where nothing in backend.env can override them.
+# TRUST_PROXY=1: the TCP peer is always the frontend on 127.0.0.1, and the X-Forwarded-For entry
+# next to it is the one address proxy.ts sends (backend/docs/production-checklist.md).
+ExecStart=/usr/bin/env NODE_ENV=production HOST=127.0.0.1 PORT=10000 TRUST_PROXY=1 /usr/local/bin/node dist/server.js
+Restart=always
+RestartSec=3
+# The server finishes in-flight requests on SIGTERM; its own watchdog gives up after 10 s.
+TimeoutStopSec=15
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

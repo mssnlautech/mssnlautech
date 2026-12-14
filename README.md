@@ -176,6 +176,8 @@ Every job that ran must be green before a pull request is merged. The repository
 
 ## Deployment
 
+**Moving to AWS.** The site is moving from Netlify (frontend) and Render (backend) to one AWS Lightsail server that runs both. The setup, the GitHub workflow and the switch-over steps are in [deploy/aws/README.md](deploy/aws/README.md). Until the DNS switch, the Netlify and Render setup below is what serves the site. Netlify deploys now run by hand only, to save its credits.
+
 The intended production setup is below, as an outline. The step-by-step checklist, including the checks to run after the first deploy, is [backend/docs/production-checklist.md](backend/docs/production-checklist.md). What is done and what is pending is listed under [Status](#status).
 
 1. **Database (Neon).**

@@ -11,6 +11,9 @@
 // - Further in (route handlers, server components) Netlify appends more internal hops, so
 //   counting from the right is not stable there. That is why proxy.ts derives the address once
 //   and hands it on in CLIENT_IP_HEADER, and everything else reads only that header.
+// On the AWS server (deploy/aws): Caddy sets X-Forwarded-For to exactly the TCP peer, discarding
+// whatever the client sent, and Next's standalone server adds no entry when the header is present
+// (checked against a standalone build). So the last (only) entry is again the real visitor.
 // If the domain is ever put behind Cloudflare's proxy, the last entry becomes Cloudflare's address
 // and this must be revisited.
 

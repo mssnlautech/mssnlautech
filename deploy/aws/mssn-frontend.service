@@ -1,0 +1,39 @@
+# The Next.js frontend (standalone server), on 127.0.0.1:3000 behind Caddy.
+# Installed by deploy/aws/setup.sh. Logs: journalctl -u mssn-frontend
+
+[Unit]
+Description=MSSN LAUTECH frontend
+After=network-online.target mssn-backend.service
+Wants=network-online.target
+# Skipped (not failed) until the first release is deployed.
+ConditionPathExists=/srv/mssn/current/frontend/server.js
+
+[Service]
+Type=simple
+User=mssn
+Group=mssn
+WorkingDirectory=/srv/mssn/current/frontend
+# BACKEND_PROXY_SECRET, the same value the backend gets.
+EnvironmentFile=/etc/mssn/proxy-secret.env
+# The NEXT_PUBLIC_* values are baked in at build time (GitHub repository variables), not set here.
+# jemalloc keeps image resizing (sharp) from fragmenting memory on glibc.
+Environment=LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+ExecStart=/usr/bin/env NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3000 BACKEND_URL=http://127.0.0.1:10000 NEXT_TELEMETRY_DISABLED=1 /usr/local/bin/node server.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+# Not "strict": Next writes under its own .next folder (made writable by mssn-deploy).
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
