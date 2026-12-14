@@ -1,0 +1,45 @@
+# Caddy in front of the site: HTTPS (certificates from Let's Encrypt, renewed automatically),
+# compression, and the client address. setup.sh appends one block per host after this file.
+
+{
+	servers {
+		timeouts {
+			# Slow-header clients are dropped instead of holding connections open.
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+(mssn_site) {
+	encode zstd gzip
+
+	request_body {
+		max_size 20MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+		-X-Powered-By
+	}
+
+	# X-Forwarded-For is set to exactly the TCP peer, the visitor's real address. Anything the
+	# visitor sent in it is thrown away here. frontend/proxy.ts takes the last (here: only) entry.
+
+	# Paystack calls the backend directly. It is believed only for its HMAC signature
+	# (backend/src/routes/payments.ts), and needs no proxy secret.
+	handle /api/payments/paystack/webhook {
+		reverse_proxy 127.0.0.1:10000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	# Everything else goes to Next.js, which forwards /api/* to the backend with the proxy secret.
+	handle {
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+}

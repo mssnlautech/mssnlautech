@@ -1,0 +1,181 @@
+name: AWS Deploy
+
+# Production deploys of the whole site (frontend and backend) to the AWS Lightsail server.
+# Server layout, first-time setup and the switch-over are in deploy/aws/README.md.
+#
+# Off until the repository variable AWS_DEPLOY_ENABLED is "true"; until then every run is skipped.
+#
+# Repository variables (Settings → Secrets and variables → Actions → Variables):
+#   AWS_DEPLOY_ENABLED              "true" to deploy
+#   AWS_HOST                        the server's static IP address
+#   AWS_SSH_KNOWN_HOSTS             the server's SSH host key line(s), from ssh-keyscan
+#   AWS_SITE_HOSTS                  space-separated host names Caddy serves, e.g.
+#                                   "mssnlautech.org www.mssnlautech.org" (www.* redirects)
+#   NEXT_PUBLIC_TURNSTILE_SITE_KEY  public by design; baked in at build time
+#   NEXT_PUBLIC_FEATURE_MEMBER_PORTAL
+# Repository secret:
+#   AWS_SSH_KEY                     private key for the server's "ubuntu" user (Lightsail key pair)
+# The backend's own secrets never come through GitHub: they live only on the server, in
+# /etc/mssn/backend.env, and the proxy secret is generated there.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "deploy/aws/**"
+      - ".github/workflows/aws-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      update_node:
+        description: "Also update Node.js on the server to the latest 22.x release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One deploy at a time. A newer run waits for the current one instead of cancelling it half way.
+concurrency:
+  group: aws-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy to Lightsail
+    if: vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      AWS_HOST: ${{ vars.AWS_HOST }}
+      AWS_SITE_HOSTS: ${{ vars.AWS_SITE_HOSTS }}
+    steps:
+      - name: Check settings
+        env:
+          KNOWN_HOSTS: ${{ vars.AWS_SSH_KNOWN_HOSTS }}
+          HAS_KEY: ${{ secrets.AWS_SSH_KEY != '' }}
+          TURNSTILE: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+        run: |
+          fail=0
+          [ -n "$AWS_HOST" ] || { echo "::error::Repository variable AWS_HOST is not set."; fail=1; }
+          [ -n "$KNOWN_HOSTS" ] || { echo "::error::Repository variable AWS_SSH_KNOWN_HOSTS is not set."; fail=1; }
+          [ "$HAS_KEY" = true ] || { echo "::error::Repository secret AWS_SSH_KEY is not set."; fail=1; }
+          [ -n "$TURNSTILE" ] || { echo "::error::Repository variable NEXT_PUBLIC_TURNSTILE_SITE_KEY is not set."; fail=1; }
+          host_re='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'
+          read -r -a hosts <<< "$AWS_SITE_HOSTS"
+          [ "${#hosts[@]}" -gt 0 ] || { echo "::error::Repository variable AWS_SITE_HOSTS is not set."; fail=1; }
+          for h in "${hosts[@]}"; do
+            [[ $h =~ $host_re ]] || { echo "::error::AWS_SITE_HOSTS: not a host name: $h"; fail=1; }
+          done
+          exit "$fail"
+
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 22, as in ci.yml and on the server.
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      # Checks first. If any of them fails, nothing is deployed.
+      - name: Backend checks and build
+        working-directory: backend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Frontend checks and build
+        working-directory: frontend
+        env:
+          NEXT_OUTPUT: standalone
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+          NEXT_PUBLIC_FEATURE_MEMBER_PORTAL: ${{ vars.NEXT_PUBLIC_FEATURE_MEMBER_PORTAL }}
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+
+      # One archive: backend/ (bundle + production dependencies) and frontend/ (the standalone
+      # server with its static files). Built on the same OS and CPU type as the server.
+      - name: Package the release
+        run: |
+          stage="$RUNNER_TEMP/release"
+          rm -rf "$stage"
+          mkdir -p "$stage/backend" "$stage/frontend/.next"
+          cp -R backend/dist backend/package.json backend/package-lock.json "$stage/backend/"
+          (cd "$stage/backend" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+          cp -R frontend/.next/standalone/. "$stage/frontend/"
+          cp -R frontend/.next/static "$stage/frontend/.next/"
+          cp -R frontend/public "$stage/frontend/"
+          rm -rf "$stage/frontend/.next/cache"
+          echo "$GITHUB_SHA" > "$stage/REVISION"
+          tar -czf "$RUNNER_TEMP/release.tgz" -C "$stage" .
+          ls -lh "$RUNNER_TEMP/release.tgz"
+
+      - name: Deploy
+        env:
+          SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.AWS_SSH_KNOWN_HOSTS }}
+          UPDATE_NODE: ${{ inputs.update_node && '1' || '0' }}
+        run: |
+          key="$RUNNER_TEMP/ssh_key"
+          known="$RUNNER_TEMP/known_hosts"
+          (umask 077 && printf '%s\n' "$SSH_KEY" > "$key")
+          printf '%s\n' "$KNOWN_HOSTS" > "$known"
+          ssh_opts=(-i "$key" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20)
+          remote="ubuntu@$AWS_HOST"
+
+          ssh "${ssh_opts[@]}" "$remote" 'rm -rf ~/mssn-upload && mkdir -m 700 ~/mssn-upload'
+          scp "${ssh_opts[@]}" -r "$RUNNER_TEMP/release.tgz" deploy/aws "$remote:mssn-upload/"
+
+          # setup.sh brings the server up to date (packages, services, Caddy's hosts), then
+          # mssn-deploy switches to the new release, or back to the old one if it doesn't come up.
+          # The host names were checked above, so they are plain words here.
+          ssh "${ssh_opts[@]}" "$remote" bash -s -- "$GITHUB_SHA" "$UPDATE_NODE" $AWS_SITE_HOSTS <<'REMOTE'
+          set -uo pipefail
+          sha=$1
+          update_node=$2
+          shift 2
+          status=0
+          sudo env MSSN_UPDATE_NODE="$update_node" bash "$HOME/mssn-upload/aws/setup.sh" "$*" &&
+            sudo /usr/local/sbin/mssn-deploy "$HOME/mssn-upload/release.tgz" "$sha" || status=$?
+          rm -rf "$HOME/mssn-upload"
+          exit "$status"
+          REMOTE
+          rm -f "$key"
+
+      # The first served host must answer 200 over HTTPS, and the newsletter button reads
+      # "Subscribe" only when NEXT_PUBLIC_TURNSTILE_SITE_KEY was set at build time.
+      - name: Smoke test
+        run: |
+          read -r -a hosts <<< "$AWS_SITE_HOSTS"
+          site=""
+          for h in "${hosts[@]}"; do [[ $h == www.* ]] || { site="$h"; break; }; done
+          [ -n "$site" ] || { echo "No served (non-www) host to test."; exit 0; }
+          status=$(curl -sS -o "$RUNNER_TEMP/home.html" -w '%{http_code}' --retry 5 --retry-delay 10 --retry-all-errors "https://$site/")
+          echo "GET https://$site/ -> $status"
+          [ "$status" = 200 ] || { echo "::error::https://$site/ answered $status, expected 200."; exit 1; }
+          grep -q '>Subscribe</button>' "$RUNNER_TEMP/home.html" ||
+            { echo "::error::The newsletter form is disabled, so NEXT_PUBLIC_TURNSTILE_SITE_KEY was missing at build time."; exit 1; }
+          {
+            echo "### AWS deploy"
+            echo "- Revision: \`${GITHUB_SHA::7}\`"
+            echo "- Site: https://$site/"
+          } >> "$GITHUB_STEP_SUMMARY"
