@@ -37,7 +37,7 @@ export const countdowns: Countdown[] = [
   {
     id: "mis-1-2026",
     title: "Muslim Innovators Summit",
-    target: "2026-12-12T09:00:00+01:00", // keep in step with the MIS entry in lib/content/events.ts
+    target: "2026-12-13T09:00:00+01:00", // keep in step with the MIS entry in lib/content/events.ts
     todayMessage: "The Muslim Innovators Summit is today. See you in Ogbomoso!",
     link: { href: "https://event.mssnlautech.org", label: "Get tickets" },
   },
