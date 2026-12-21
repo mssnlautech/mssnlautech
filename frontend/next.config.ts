@@ -11,7 +11,7 @@ const removedPressSlugs = [
 ];
 
 const nextConfig: NextConfig = {
-  // The AWS deploy (.github/workflows/aws-deploy.yml) builds with NEXT_OUTPUT=standalone: a
+  // The server deploy (.github/workflows/server-deploy.yml) builds with NEXT_OUTPUT=standalone: a
   // self-contained server in .next/standalone that runs without node_modules. Other builds
   // (local, CI, Netlify) are unchanged.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,

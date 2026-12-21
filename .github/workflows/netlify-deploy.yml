@@ -12,10 +12,10 @@ name: Netlify Deploy
 # The only GitHub secrets used are NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID, and only in the
 # deploy step.
 
-# By hand only ("Run workflow"). The site is moving to AWS (aws-deploy.yml, deploy/aws/README.md),
-# and each Netlify production deploy costs credits the free plan no longer has to spare, so merges
-# to main no longer deploy here. Run it by hand only if Netlify must serve a change before the
-# switch, and only with enough credits left.
+# By hand only ("Run workflow"). The site is moving to its own server (server-deploy.yml,
+# deploy/server/README.md), and each Netlify production deploy costs credits the free plan no
+# longer has to spare, so merges to main no longer deploy here. Run it by hand only if Netlify
+# must serve a change before the switch, and only with enough credits left.
 on:
   workflow_dispatch:
 

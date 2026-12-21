@@ -1,20 +1,22 @@
-name: AWS Deploy
+name: Server Deploy
 
-# Production deploys of the whole site (frontend and backend) to the AWS Lightsail server.
-# Server layout, first-time setup and the switch-over are in deploy/aws/README.md.
+# Production deploys of the whole site (frontend and backend) to its own server: a DigitalOcean
+# droplet, or any Ubuntu 24.04 x86_64 server. Server layout, first-time setup and the switch-over
+# are in deploy/server/README.md.
 #
-# Off until the repository variable AWS_DEPLOY_ENABLED is "true"; until then every run is skipped.
+# Off until the repository variable SERVER_DEPLOY_ENABLED is "true"; until then every run is skipped.
 #
 # Repository variables (Settings → Secrets and variables → Actions → Variables):
-#   AWS_DEPLOY_ENABLED              "true" to deploy
-#   AWS_HOST                        the server's static IP address
-#   AWS_SSH_KNOWN_HOSTS             the server's SSH host key line(s), from ssh-keyscan
-#   AWS_SITE_HOSTS                  space-separated host names Caddy serves, e.g.
+#   SERVER_DEPLOY_ENABLED           "true" to deploy
+#   SERVER_HOST                     the server's public IP address
+#   SERVER_SSH_USER                 the login user: "root" on DigitalOcean, "ubuntu" on Lightsail
+#   SERVER_SSH_KNOWN_HOSTS          the server's SSH host key line(s), from ssh-keyscan
+#   SERVER_SITE_HOSTS               space-separated host names Caddy serves, e.g.
 #                                   "mssnlautech.org www.mssnlautech.org" (www.* redirects)
 #   NEXT_PUBLIC_TURNSTILE_SITE_KEY  public by design; baked in at build time
 #   NEXT_PUBLIC_FEATURE_MEMBER_PORTAL
 # Repository secret:
-#   AWS_SSH_KEY                     private key for the server's "ubuntu" user (Lightsail key pair)
+#   SERVER_SSH_KEY                  the private SSH key that logs in as SERVER_SSH_USER
 # The backend's own secrets never come through GitHub: they live only on the server, in
 # /etc/mssn/backend.env, and the proxy secret is generated there.
 
@@ -24,8 +26,8 @@ on:
     paths:
       - "backend/**"
       - "frontend/**"
-      - "deploy/aws/**"
-      - ".github/workflows/aws-deploy.yml"
+      - "deploy/server/**"
+      - ".github/workflows/server-deploy.yml"
   workflow_dispatch:
     inputs:
       update_node:
@@ -38,38 +40,40 @@ permissions:
 
 # One deploy at a time. A newer run waits for the current one instead of cancelling it half way.
 concurrency:
-  group: aws-production
+  group: server-production
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Build and deploy to Lightsail
-    if: vars.AWS_DEPLOY_ENABLED == 'true'
+    name: Build and deploy to the server
+    if: vars.SERVER_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:
       run:
         shell: bash
     env:
-      AWS_HOST: ${{ vars.AWS_HOST }}
-      AWS_SITE_HOSTS: ${{ vars.AWS_SITE_HOSTS }}
+      SERVER_HOST: ${{ vars.SERVER_HOST }}
+      SERVER_SSH_USER: ${{ vars.SERVER_SSH_USER }}
+      SERVER_SITE_HOSTS: ${{ vars.SERVER_SITE_HOSTS }}
     steps:
       - name: Check settings
         env:
-          KNOWN_HOSTS: ${{ vars.AWS_SSH_KNOWN_HOSTS }}
-          HAS_KEY: ${{ secrets.AWS_SSH_KEY != '' }}
+          KNOWN_HOSTS: ${{ vars.SERVER_SSH_KNOWN_HOSTS }}
+          HAS_KEY: ${{ secrets.SERVER_SSH_KEY != '' }}
           TURNSTILE: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
         run: |
           fail=0
-          [ -n "$AWS_HOST" ] || { echo "::error::Repository variable AWS_HOST is not set."; fail=1; }
-          [ -n "$KNOWN_HOSTS" ] || { echo "::error::Repository variable AWS_SSH_KNOWN_HOSTS is not set."; fail=1; }
-          [ "$HAS_KEY" = true ] || { echo "::error::Repository secret AWS_SSH_KEY is not set."; fail=1; }
+          [ -n "$SERVER_HOST" ] || { echo "::error::Repository variable SERVER_HOST is not set."; fail=1; }
+          [[ $SERVER_SSH_USER =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "::error::Repository variable SERVER_SSH_USER is not set (root on DigitalOcean, ubuntu on Lightsail)."; fail=1; }
+          [ -n "$KNOWN_HOSTS" ] || { echo "::error::Repository variable SERVER_SSH_KNOWN_HOSTS is not set."; fail=1; }
+          [ "$HAS_KEY" = true ] || { echo "::error::Repository secret SERVER_SSH_KEY is not set."; fail=1; }
           [ -n "$TURNSTILE" ] || { echo "::error::Repository variable NEXT_PUBLIC_TURNSTILE_SITE_KEY is not set."; fail=1; }
           host_re='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$'
-          read -r -a hosts <<< "$AWS_SITE_HOSTS"
-          [ "${#hosts[@]}" -gt 0 ] || { echo "::error::Repository variable AWS_SITE_HOSTS is not set."; fail=1; }
+          read -r -a hosts <<< "$SERVER_SITE_HOSTS"
+          [ "${#hosts[@]}" -gt 0 ] || { echo "::error::Repository variable SERVER_SITE_HOSTS is not set."; fail=1; }
           for h in "${hosts[@]}"; do
-            [[ $h =~ $host_re ]] || { echo "::error::AWS_SITE_HOSTS: not a host name: $h"; fail=1; }
+            [[ $h =~ $host_re ]] || { echo "::error::SERVER_SITE_HOSTS: not a host name: $h"; fail=1; }
           done
           exit "$fail"
 
@@ -131,8 +135,8 @@ jobs:
 
       - name: Deploy
         env:
-          SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.AWS_SSH_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.SERVER_SSH_KNOWN_HOSTS }}
           UPDATE_NODE: ${{ inputs.update_node && '1' || '0' }}
         run: |
           key="$RUNNER_TEMP/ssh_key"
@@ -140,21 +144,21 @@ jobs:
           (umask 077 && printf '%s\n' "$SSH_KEY" > "$key")
           printf '%s\n' "$KNOWN_HOSTS" > "$known"
           ssh_opts=(-i "$key" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20)
-          remote="ubuntu@$AWS_HOST"
+          remote="$SERVER_SSH_USER@$SERVER_HOST"
 
           ssh "${ssh_opts[@]}" "$remote" 'rm -rf ~/mssn-upload && mkdir -m 700 ~/mssn-upload'
-          scp "${ssh_opts[@]}" -r "$RUNNER_TEMP/release.tgz" deploy/aws "$remote:mssn-upload/"
+          scp "${ssh_opts[@]}" -r "$RUNNER_TEMP/release.tgz" deploy/server "$remote:mssn-upload/"
 
           # setup.sh brings the server up to date (packages, services, Caddy's hosts), then
           # mssn-deploy switches to the new release, or back to the old one if it doesn't come up.
           # The host names were checked above, so they are plain words here.
-          ssh "${ssh_opts[@]}" "$remote" bash -s -- "$GITHUB_SHA" "$UPDATE_NODE" $AWS_SITE_HOSTS <<'REMOTE'
+          ssh "${ssh_opts[@]}" "$remote" bash -s -- "$GITHUB_SHA" "$UPDATE_NODE" $SERVER_SITE_HOSTS <<'REMOTE'
           set -uo pipefail
           sha=$1
           update_node=$2
           shift 2
           status=0
-          sudo env MSSN_UPDATE_NODE="$update_node" bash "$HOME/mssn-upload/aws/setup.sh" "$*" &&
+          sudo env MSSN_UPDATE_NODE="$update_node" bash "$HOME/mssn-upload/server/setup.sh" "$*" &&
             sudo /usr/local/sbin/mssn-deploy "$HOME/mssn-upload/release.tgz" "$sha" || status=$?
           rm -rf "$HOME/mssn-upload"
           exit "$status"
@@ -165,7 +169,7 @@ jobs:
       # "Subscribe" only when NEXT_PUBLIC_TURNSTILE_SITE_KEY was set at build time.
       - name: Smoke test
         run: |
-          read -r -a hosts <<< "$AWS_SITE_HOSTS"
+          read -r -a hosts <<< "$SERVER_SITE_HOSTS"
           site=""
           for h in "${hosts[@]}"; do [[ $h == www.* ]] || { site="$h"; break; }; done
           [ -n "$site" ] || { echo "No served (non-www) host to test."; exit 0; }
@@ -175,7 +179,7 @@ jobs:
           grep -q '>Subscribe</button>' "$RUNNER_TEMP/home.html" ||
             { echo "::error::The newsletter form is disabled, so NEXT_PUBLIC_TURNSTILE_SITE_KEY was missing at build time."; exit 1; }
           {
-            echo "### AWS deploy"
+            echo "### Server deploy"
             echo "- Revision: \`${GITHUB_SHA::7}\`"
             echo "- Site: https://$site/"
           } >> "$GITHUB_STEP_SUMMARY"

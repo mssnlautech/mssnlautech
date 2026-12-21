@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Sets up (or brings up to date) the AWS Lightsail server that runs the whole site: Caddy for
+# Sets up (or brings up to date) the server that runs the whole site: Caddy for
 # HTTPS in front, the Next.js frontend on 127.0.0.1:3000 and the Fastify backend on
-# 127.0.0.1:10000. See deploy/aws/README.md.
+# 127.0.0.1:10000. Any Ubuntu 24.04 x86_64 server (DigitalOcean, Lightsail, ...). See
+# deploy/server/README.md.
 #
 # Run as root from a copy of this folder:  sudo bash setup.sh "<host> [<host> ...]"
-# The AWS Deploy workflow runs it before every deploy, so it is safe to run again: packages and
+# The Server Deploy workflow runs it before every deploy, so it is safe to run again: packages and
 # Node are only installed when missing, and nothing that is already right is touched.
 #
 # Hosts: every host listed is served, except www.<name>, which redirects to <name>. HTTPS
