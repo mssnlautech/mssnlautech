@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { eq } from "drizzle-orm";
 import { dawrahCsvExport, importDawrahAttendees, parseCsv, parseDawrahCsv } from "../dawrah/csv";
-import { applyExamImport, parseGoogleFormsResponses, planExamImport } from "../dawrah/exam-import";
+import { addMissingExamAttempts, applyExamImport, parseGoogleFormsResponses, planExamImport } from "../dawrah/exam-import";
 import { getCertificatesReleasedAt, listDawrahAdminOverview, setCertificatesReleased } from "../dawrah/service";
 import { createDb } from "../db";
 import { dawrahAttendees, dawrahDays } from "../db/schema";
@@ -31,7 +31,8 @@ const USAGE = [
   "  npm run dawrah:export -- [--eligible] [--out <file.csv>]",
   "  npm run dawrah:certificates -- --status | --release | --hide",
   "  npm run dawrah:exam-import -- --questions <questions.csv> --responses <responses.csv> [--alias <form-email>=<attendee-gmail>]...",
-  "      [--pass-percent <0-100>] [--release-answers] [--title <title>] [--utc-offset +01:00] [--day-first] [--report <file.csv>] [--apply]",
+  "      [--pass-percent <0-100>] [--release-answers] [--title <title>] [--utc-offset +01:00] [--day-first] [--report <file.csv>]",
+  "      [--add-missing] [--apply]",
   "",
 ].join("\n");
 
@@ -65,6 +66,7 @@ function parseCommandArgs() {
       "day-first": { type: "boolean", default: false },
       report: { type: "string" },
       apply: { type: "boolean", default: false },
+      "add-missing": { type: "boolean", default: false },
     },
     strict: true,
   });
@@ -269,6 +271,12 @@ async function runExamImport(
   }
   if (!values.apply) {
     process.stdout.write("Dry run only; no database changes were made. Add --apply to import.\n");
+    return;
+  }
+
+  if (values["add-missing"]) {
+    const added = await db.transaction((tx) => addMissingExamAttempts(tx, { questions, plan, now: new Date() }));
+    process.stdout.write(`Added ${added.added} attempt(s); ${added.alreadyHad} attendee(s) already had one and were left as they are.\n`);
     return;
   }
 

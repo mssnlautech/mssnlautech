@@ -188,6 +188,36 @@ export function planExamImport(
   return plan;
 }
 
+/** Submitted attempt rows, answers keyed by the site's question ids (in the form's order). */
+function attemptRows(
+  attempts: PlannedAttempt[],
+  questionIds: string[],
+  exam: { durationMinutes: number; passPercent: number },
+  now: Date,
+): Array<typeof dawrahExamAttempts.$inferInsert> {
+  return attempts.map(({ attendeeId, response, score, total }) => {
+    const answers: Record<string, number> = {};
+    response.answers.forEach((choice, i) => {
+      if (choice !== null) answers[questionIds[i]!] = choice;
+    });
+    return {
+      attendeeId,
+      // Nobody holds this token: the attempt is already submitted, so it is never used.
+      tokenHash: hashAttemptToken(newAttemptToken()),
+      questionOrder: questionIds,
+      answers,
+      startedAt: response.submittedAt,
+      deadlineAt: new Date(response.submittedAt.getTime() + exam.durationMinutes * 60_000),
+      submittedAt: response.submittedAt,
+      score,
+      total,
+      passed: examPassed(score, total, exam.passPercent),
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+}
+
 export type ExamImportSettings = {
   title?: string;
   /** 0 means taking the exam is enough. */
@@ -239,31 +269,42 @@ export async function applyExamImport(
   const questionIds = inserted.sort((a, b) => a.position - b.position).map((q) => q.id);
 
   if (plan.attempts.length > 0) {
-    await tx.insert(dawrahExamAttempts).values(
-      plan.attempts.map(({ attendeeId, response, score, total }) => {
-        const answers: Record<string, number> = {};
-        response.answers.forEach((choice, i) => {
-          if (choice !== null) answers[questionIds[i]!] = choice;
-        });
-        return {
-          attendeeId,
-          // Nobody holds this token: the attempt is already submitted, so it is never used.
-          tokenHash: hashAttemptToken(newAttemptToken()),
-          questionOrder: questionIds,
-          answers,
-          startedAt: response.submittedAt,
-          deadlineAt: new Date(response.submittedAt.getTime() + exam.durationMinutes * 60_000),
-          submittedAt: response.submittedAt,
-          score,
-          total,
-          passed: examPassed(score, total, exam.passPercent),
-          createdAt: now,
-          updatedAt: now,
-        };
-      }),
-    );
+    await tx.insert(dawrahExamAttempts).values(attemptRows(plan.attempts, questionIds, exam, now));
   }
 
   await resyncAllDawrahCertificates(tx, now);
   return { questions: questionIds.length, attempts: plan.attempts.length };
+}
+
+/**
+ * After an import: adds attempts only for attendees who have none yet (say, someone added to the
+ * attendance list later), leaving the exam, its questions and every existing attempt as they are.
+ * The questions file must be the one already imported.
+ */
+export async function addMissingExamAttempts(tx: Tx, input: { questions: ParsedExamQuestion[]; plan: ExamImportPlan; now: Date }) {
+  const { questions, plan, now } = input;
+  const [exam] = await tx.select().from(dawrahExam).where(eq(dawrahExam.id, 1)).for("update");
+  if (!exam) throw new ExamImportError("No exam has been imported yet. Run the import without --add-missing first.");
+  const existing = (await tx.select().from(dawrahExamQuestions)).sort((a, b) => a.position - b.position);
+  const same =
+    existing.length === questions.length &&
+    existing.every(
+      (q, i) =>
+        q.prompt === questions[i]!.prompt &&
+        q.correctIndex === questions[i]!.correctIndex &&
+        q.options.length === questions[i]!.options.length &&
+        q.options.every((o, j) => o === questions[i]!.options[j]),
+    );
+  if (!same) throw new ExamImportError("The questions file differs from the questions already on the site.");
+  const questionIds = existing.map((q) => q.id);
+
+  const ids = new Set((await tx.select({ id: dawrahAttendees.id }).from(dawrahAttendees)).map((a) => a.id));
+  const taken = new Set((await tx.select({ id: dawrahExamAttempts.attendeeId }).from(dawrahExamAttempts)).map((a) => a.id));
+  const toAdd = plan.attempts.filter((a) => ids.has(a.attendeeId) && !taken.has(a.attendeeId));
+
+  if (toAdd.length > 0) {
+    await tx.insert(dawrahExamAttempts).values(attemptRows(toAdd, questionIds, exam, now));
+    await resyncAllDawrahCertificates(tx, now);
+  }
+  return { added: toAdd.length, alreadyHad: plan.attempts.length - toAdd.length };
 }

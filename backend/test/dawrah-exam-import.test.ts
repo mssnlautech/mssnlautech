@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseCsv } from "../src/dawrah/csv";
 import {
+  addMissingExamAttempts,
   applyExamImport,
   ExamImportError,
   parseFormsTimestamp,
@@ -173,5 +174,18 @@ describe("Google Forms exam import: into the site", () => {
     await expect(t.db.transaction((tx) => applyExamImport(tx, { questions: qs, plan, settings: { passPercent: 0, answersReleased: true }, now }))).rejects.toThrow(
       /already exist/,
     );
+
+    // Later the office confirms the unlisted taker attended: add their attendance, then only their attempt.
+    for (const dayNumber of [1, 2]) {
+      await call(t, "POST", "/api/admin/dawrah/attendance", { officialName: "Not listed", email: "not.listed@gmail.com", phoneNumber: "08012345678", dayNumber, present: true }, { cookie });
+    }
+    const again = planExamImport(responses, qs, await t.db.select({ id: dawrahAttendees.id, email: dawrahAttendees.email }).from(dawrahAttendees));
+    expect(await t.db.transaction((tx) => addMissingExamAttempts(tx, { questions: qs, plan: again, now }))).toEqual({ added: 1, alreadyHad: 3 });
+    expect((await progress("not.listed@gmail.com")).certificate).toMatchObject({ examScore: 3, examTotal: 3 });
+    expect((await progress(low)).certificate).toMatchObject({ examScore: 0 });
+    // Nothing left to add, and a different questions file is refused.
+    expect(await t.db.transaction((tx) => addMissingExamAttempts(tx, { questions: qs, plan: again, now }))).toEqual({ added: 0, alreadyHad: 4 });
+    const changed = qs.map((q, i) => (i === 0 ? { ...q, correctIndex: 0 } : q));
+    await expect(t.db.transaction((tx) => addMissingExamAttempts(tx, { questions: changed, plan: again, now }))).rejects.toThrow(/differs/);
   });
 });
