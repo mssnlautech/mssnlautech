@@ -1,0 +1,48 @@
+// The organizer pages under /organizer: they work while the member portal is off, for people
+// given a role by a super admin. The role lists only decide which links to show; the backend
+// checks every request itself (DAWRAH_ADMIN_ROLES in backend/src/routes/dawrah.ts and
+// GOLDEN_INK_STAFF_ROLES in backend/src/routes/golden-ink.ts). Keep them in step.
+
+export const ORGANIZER_HOME_PATH = "/organizer";
+export const DAWRAH_ORGANIZER_PATH = "/organizer/dawrah";
+export const DAWRAH_ORGANIZER_ACCESS_PATH = "/organizer/dawrah/access";
+export const DAWRAH_ORGANIZER_EXAM_PATH = "/organizer/dawrah/exam";
+export const GOLDEN_INK_ORGANIZER_PATH = "/organizer/golden-ink";
+export const GOLDEN_INK_ORGANIZER_ACCESS_PATH = "/organizer/golden-ink/access";
+
+const ORGANIZER_PATHS: readonly string[] = [
+  ORGANIZER_HOME_PATH,
+  DAWRAH_ORGANIZER_PATH,
+  DAWRAH_ORGANIZER_ACCESS_PATH,
+  DAWRAH_ORGANIZER_EXAM_PATH,
+  GOLDEN_INK_ORGANIZER_PATH,
+  GOLDEN_INK_ORGANIZER_ACCESS_PATH,
+];
+
+/** Exactly one of the organizer pages (no prefixes, queries or anything else). */
+export const isOrganizerPath = (value: string) => ORGANIZER_PATHS.includes(value);
+
+const DAWRAH_ROLES = ["super_admin", "pro", "general_secretary", "director_of_studies", "madrasah_coordinator", "dawrah_organizer"];
+const GOLDEN_INK_ROLES = ["super_admin", "pro", "general_secretary", "golden_ink_editor"];
+
+export type OrganizerTool = { href: string; title: string; description: string };
+
+const TOOLS: (OrganizerTool & { roles: readonly string[] })[] = [
+  {
+    href: DAWRAH_ORGANIZER_PATH,
+    title: "Dawrah attendance",
+    description: "Daily check-in, attendance records, the exam and certificates.",
+    roles: DAWRAH_ROLES,
+  },
+  {
+    href: GOLDEN_INK_ORGANIZER_PATH,
+    title: "Golden Ink submissions",
+    description: "Every essay entry by category, a CSV export and each essay to download.",
+    roles: GOLDEN_INK_ROLES,
+  },
+];
+
+/** The organizer pages a member with these roles can use, in menu order. */
+export function organizerToolsFor(roles: readonly string[]): OrganizerTool[] {
+  return TOOLS.filter((tool) => tool.roles.some((role) => roles.includes(role))).map(({ href, title, description }) => ({ href, title, description }));
+}

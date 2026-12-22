@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { ResendVerification } from "@/components/auth/resend-verification";
 import { SignInForm } from "@/components/auth/sign-in-form";
-import { DAWRAH_ORGANIZER_PATH, getCurrentMember, safeNextPath, safeOrganizerNextPath } from "@/lib/auth/session";
+import { ORGANIZER_HOME_PATH, getCurrentMember, safeNextPath, safeOrganizerNextPath } from "@/lib/auth/session";
 import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
@@ -33,17 +33,17 @@ function noticeFor(params: Record<string, string | string[] | undefined>): Notic
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
-  const next = features.memberPortal ? safeNextPath(params.next) : safeOrganizerNextPath(params.next) ?? DAWRAH_ORGANIZER_PATH;
+  const next = features.memberPortal ? safeNextPath(params.next) : safeOrganizerNextPath(params.next) ?? ORGANIZER_HOME_PATH;
   if ((await getCurrentMember()).status === "signed-in") redirect(next ?? "/portal");
   const notice = noticeFor(params);
 
   return (
     <>
       <h1 className="font-heading text-3xl font-semibold text-primary">
-        {features.memberPortal ? "Welcome back" : "Dawrah organizer sign in"}
+        {features.memberPortal ? "Welcome back" : "Organizer sign in"}
       </h1>
       <p className="mt-2 text-muted-foreground">
-        {features.memberPortal ? "Sign in to your member portal." : "Sign in with your organizer account to manage attendance."}
+        {features.memberPortal ? "Sign in to your member portal." : "Sign in with your organizer account for Dawrah or Golden Ink."}
       </p>
 
       {notice && (
@@ -68,7 +68,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <SignInForm next={next} />
       </div>
       <p className="mt-8 text-center text-sm text-muted-foreground">
-        {features.memberPortal ? "New here?" : "New Dawrah organizer?"}{" "}
+        {features.memberPortal ? "New here?" : "New organizer?"}{" "}
         <Link href="/register" className="font-medium text-primary hover:underline">
           Create an account
         </Link>

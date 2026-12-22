@@ -75,6 +75,22 @@ describe("granting and revoking roles", () => {
     expect(revokes.some((r) => r.actorMemberId === adminRow!.id && (r.detail as { role: string }).role === "dawrah_organizer")).toBe(true);
   });
 
+  it("lets a super admin grant and remove the Golden Ink editor role", async () => {
+    const admin = await makeAdmin();
+    const editor = await createSignedInUser(t);
+    const url = `/api/admin/members/${matric(editor)}/roles/golden_ink_editor`;
+
+    expect((await call(t, "PUT", url, {}, { cookie: editor.cookie })).statusCode).toBe(403);
+    expect((await call(t, "PUT", url, {}, { cookie: admin.cookie })).statusCode).toBe(200);
+    expect((await me(editor.cookie)).roles).toEqual(["golden_ink_editor"]);
+    expect((await call(t, "GET", "/api/admin/golden-ink/submissions", undefined, { cookie: editor.cookie })).statusCode).toBe(200);
+    expect((await call(t, "GET", "/api/admin/dawrah", undefined, { cookie: editor.cookie })).statusCode).toBe(403);
+
+    expect((await call(t, "DELETE", url, undefined, { cookie: admin.cookie })).statusCode).toBe(200);
+    expect((await me(editor.cookie)).roles).toEqual([]);
+    expect((await call(t, "GET", "/api/admin/golden-ink/submissions", undefined, { cookie: editor.cookie })).statusCode).toBe(403);
+  });
+
   it("does not log a grant that changed nothing", async () => {
     const admin = await makeAdmin();
     const target = await createVerifiedUser(t);

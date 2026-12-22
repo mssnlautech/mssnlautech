@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
-import { DAWRAH_ORGANIZER_PATH, safeNextPath, safeOrganizerNextPath } from "@/lib/auth/session";
+import { ORGANIZER_HOME_PATH, safeNextPath, safeOrganizerNextPath } from "@/lib/auth/session";
 import { features } from "@/lib/features";
 
 export const metadata: Metadata = {
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default async function ForgotPasswordPage({ searchParams }: PageProps<"/forgot-password">) {
   const params = await searchParams;
-  const next = features.memberPortal ? safeNextPath(params.next) : safeOrganizerNextPath(params.next) ?? DAWRAH_ORGANIZER_PATH;
+  const next = features.memberPortal ? safeNextPath(params.next) : safeOrganizerNextPath(params.next) ?? ORGANIZER_HOME_PATH;
   const signInHref = `/login${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (

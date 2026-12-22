@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
-import { DAWRAH_ORGANIZER_PATH } from "@/lib/auth/session";
+import { ORGANIZER_HOME_PATH } from "@/lib/auth/session";
 import { features } from "@/lib/features";
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 /** Where the emailed reset link lands: /reset-password?token=... (valid 1 hour, single use). */
 export default async function ResetPasswordPage({ searchParams }: PageProps<"/reset-password">) {
   const { token } = await searchParams;
-  const next = features.memberPortal ? "/portal" : DAWRAH_ORGANIZER_PATH;
+  const next = features.memberPortal ? "/portal" : ORGANIZER_HOME_PATH;
   const nextQuery = `?next=${encodeURIComponent(next)}`;
 
   return (

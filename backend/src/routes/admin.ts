@@ -20,6 +20,7 @@ export const ROLE_KEYS = [
   "madrasah_coordinator",
   "welfare",
   "dawrah_organizer",
+  "golden_ink_editor",
 ] as const;
 
 /**

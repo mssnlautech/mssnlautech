@@ -58,8 +58,21 @@ was uploaded; `413 file_too_large` (and the object is deleted) if it is over 5 M
 
 ## Organiser routes (signed in)
 
-For members holding `super_admin`, `pro` or `general_secretary` (`GOLDEN_INK_STAFF_ROLES` in
-`src/routes/golden-ink.ts`). The frontend page is `/portal/golden-ink`.
+For members holding `super_admin`, `pro`, `general_secretary` or `golden_ink_editor`
+(`GOLDEN_INK_STAFF_ROLES` in `src/routes/golden-ink.ts`). The frontend page is
+`/organizer/golden-ink`, which works while the member portal is off; `/portal/golden-ink` shows the
+same list inside the member portal when it is on.
+
+### Giving the editor-in-chief access
+
+1. The editor creates an account at `/register` (with the portal off this is the organizer
+   sign-up) and confirms their email.
+2. A super admin opens `/organizer/golden-ink/access`, searches for the editor by name, email or
+   matric number and chooses **Grant access**. This adds only the `golden_ink_editor` role
+   (migration `0016_golden_ink_editor_role`), not general admin access.
+3. The editor signs in at `/login` and lands on `/organizer/golden-ink`: every entry per category,
+   **Export CSV** and a **Download** link per essay. **Remove access** on the same page takes it
+   away again.
 
 | Route | Answer |
 | --- | --- |

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/api/client";
@@ -18,7 +18,28 @@ type MemberSearchResponse = {
   count: number;
 };
 
-export function DawrahOrganizerAccess() {
+/** The organizer roles a super admin can hand out from an /organizer/.../access page. */
+export type OrganizerAccessRole = "dawrah_organizer" | "golden_ink_editor";
+
+type Labels = {
+  /** The role's name, as in "Granting access adds only the ___ role". */
+  roleName: string;
+  /** As in "___ granted to Aisha Bello." */
+  access: string;
+  /** The badge beside someone who has the role, and beside someone who hasn't. */
+  on: string;
+  off: string;
+};
+
+const LABELS: Record<OrganizerAccessRole, Labels> = {
+  dawrah_organizer: { roleName: "Dawrah Organizer", access: "Dawrah organizer access", on: "Organizer access on", off: "No organizer access" },
+  golden_ink_editor: { roleName: "Golden Ink Editor-in-Chief", access: "Golden Ink editor access", on: "Editor access on", off: "No editor access" },
+};
+
+/** Search for an existing account and grant or remove one organizer role. Super admins only (the backend checks). */
+export function OrganizerAccess({ role }: { role: OrganizerAccessRole }) {
+  const labels = LABELS[role];
+  const resultsId = useId();
   const [query, setQuery] = useState("");
   const [members, setMembers] = useState<MemberResult[]>();
   const [matchCount, setMatchCount] = useState(0);
@@ -58,7 +79,7 @@ export function DawrahOrganizerAccess() {
     setBusyMatric(member.matricNumber);
     setError(undefined);
     setNotice(undefined);
-    const path = `/api/admin/members/${encodeURIComponent(member.matricNumber)}/roles/dawrah_organizer` as const;
+    const path = `/api/admin/members/${encodeURIComponent(member.matricNumber)}/roles/${role}` as const;
     const result = await apiRequest(path, { method: grant ? "PUT" : "DELETE" });
     setBusyMatric(undefined);
     if (!result.ok) {
@@ -70,10 +91,10 @@ export function DawrahOrganizerAccess() {
       current?.map((row) =>
         row.matricNumber !== member.matricNumber
           ? row
-          : { ...row, roles: grant ? [...new Set([...row.roles, "dawrah_organizer"])] : row.roles.filter((role) => role !== "dawrah_organizer") },
+          : { ...row, roles: grant ? [...new Set([...row.roles, role])] : row.roles.filter((key) => key !== role) },
       ),
     );
-    setNotice(grant ? `Dawrah organizer access granted to ${member.fullName}.` : `Dawrah organizer access removed from ${member.fullName}.`);
+    setNotice(grant ? `${labels.access} granted to ${member.fullName}.` : `${labels.access} removed from ${member.fullName}.`);
   }
 
   return (
@@ -81,7 +102,7 @@ export function DawrahOrganizerAccess() {
       <section className="rounded-xl bg-brand-tint p-5">
         <h2 className="font-heading text-lg font-semibold text-primary">Find an existing member account</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Search by name, email, or matric number. Granting access adds only the Dawrah Organizer role, not general admin access.
+          Search by name, email, or matric number. Granting access adds only the {labels.roleName} role, not general admin access.
         </p>
         <form onSubmit={search} className="mt-4 flex flex-col gap-3 sm:flex-row">
           <Input
@@ -101,8 +122,8 @@ export function DawrahOrganizerAccess() {
       {notice && <p role="status" className="rounded-lg bg-brand-tint p-4 text-sm text-primary">{notice}</p>}
 
       {members && members.length > 0 && (
-        <section aria-labelledby="dawrah-member-results">
-          <h2 id="dawrah-member-results" className="mb-3 font-heading text-lg font-semibold text-primary">
+        <section aria-labelledby={resultsId}>
+          <h2 id={resultsId} className="mb-3 font-heading text-lg font-semibold text-primary">
             Search results ({members.length}{matchCount > members.length ? ` of ${matchCount}` : ""})
           </h2>
           {matchCount > members.length && (
@@ -110,7 +131,7 @@ export function DawrahOrganizerAccess() {
           )}
           <ul className="divide-y divide-foreground/10 rounded-xl bg-card ring-1 ring-foreground/10">
             {members.map((member) => {
-              const hasAccess = member.roles.includes("dawrah_organizer");
+              const hasAccess = member.roles.includes(role);
               const busy = busyMatric === member.matricNumber;
               return (
                 <li key={member.matricNumber} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -129,7 +150,7 @@ export function DawrahOrganizerAccess() {
                           : "rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground"
                       }
                     >
-                      {hasAccess ? "Organizer access on" : "No organizer access"}
+                      {hasAccess ? labels.on : labels.off}
                     </span>
                     <Button
                       type="button"

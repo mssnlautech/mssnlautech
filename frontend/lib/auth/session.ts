@@ -3,11 +3,17 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { backendGet } from "@/lib/backend";
+import { isOrganizerPath } from "@/lib/auth/organizer-tools";
 import { PATHNAME_HEADER } from "@/lib/backend-headers";
 
-export const DAWRAH_ORGANIZER_PATH = "/organizer/dawrah";
-export const DAWRAH_ORGANIZER_ACCESS_PATH = "/organizer/dawrah/access";
-export const DAWRAH_ORGANIZER_EXAM_PATH = "/organizer/dawrah/exam";
+export {
+  DAWRAH_ORGANIZER_ACCESS_PATH,
+  DAWRAH_ORGANIZER_EXAM_PATH,
+  DAWRAH_ORGANIZER_PATH,
+  GOLDEN_INK_ORGANIZER_ACCESS_PATH,
+  GOLDEN_INK_ORGANIZER_PATH,
+  ORGANIZER_HOME_PATH,
+} from "@/lib/auth/organizer-tools";
 
 // Who is signed in, for server components: the backend's GET /api/me (see lib/backend.ts).
 
@@ -78,17 +84,12 @@ export const getCurrentMember = cache(async (): Promise<CurrentMember> => {
 /** Only known internal destinations, so ?next= can never send someone off the site. */
 export function safeNextPath(value: string | string[] | undefined): string | undefined {
   if (typeof value !== "string") return undefined;
-  return value === DAWRAH_ORGANIZER_PATH ||
-    value === DAWRAH_ORGANIZER_ACCESS_PATH ||
-    value === DAWRAH_ORGANIZER_EXAM_PATH ||
-    /^\/portal(\/[A-Za-z0-9/_-]*)?$/.test(value)
-    ? value
-    : undefined;
+  return isOrganizerPath(value) || /^\/portal(\/[A-Za-z0-9/_-]*)?$/.test(value) ? value : undefined;
 }
 
+/** The organizer pages only: where sign-in may lead while the member portal is off. */
 export function safeOrganizerNextPath(value: string | string[] | undefined): string | undefined {
-  const next = safeNextPath(value);
-  return next === DAWRAH_ORGANIZER_PATH || next === DAWRAH_ORGANIZER_ACCESS_PATH || next === DAWRAH_ORGANIZER_EXAM_PATH ? next : undefined;
+  return typeof value === "string" && isOrganizerPath(value) ? value : undefined;
 }
 
 /** Sends a signed-out visitor to /login, back to `here` (or the page proxy.ts says was asked for) afterwards. */

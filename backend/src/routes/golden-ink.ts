@@ -37,8 +37,8 @@ export type GoldenInkRouteDeps = {
   now?: () => Date;
 };
 
-/** Offices that may read and export the entries. */
-export const GOLDEN_INK_STAFF_ROLES = ["super_admin", "pro", "general_secretary"] as const;
+/** Offices that may read and export the entries, and the editor-in-chief (granted at /organizer/golden-ink/access). */
+export const GOLDEN_INK_STAFF_ROLES = ["super_admin", "pro", "general_secretary", "golden_ink_editor"] as const;
 
 /** How long the browser has to upload after the form is accepted. */
 const UPLOAD_URL_TTL_SEC = 10 * 60;

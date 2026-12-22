@@ -20,16 +20,16 @@ const portalBenefits = [
 const organizerBenefits = [
   "Open or close attendance for each Dawrah day",
   "See attendee and certificate eligibility totals",
-  "Import attendance or mark it manually",
-  "Export attendance records as a spreadsheet",
+  "Read and download every Golden Ink essay entry",
+  "Export records as a spreadsheet",
 ];
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const pathname = (await headers()).get(PATHNAME_HEADER);
-  // With the portal off, these stay up for Dawrah organizers: sign-up gives an account with no access
-  // until a super admin grants it at /organizer/dawrah/access.
+  // With the portal off, these stay up for organizers: sign-up gives an account with no access until a
+  // super admin grants it at /organizer/dawrah/access or /organizer/golden-ink/access.
   if (!features.memberPortal && !["/login", "/register", "/forgot-password", "/reset-password"].includes(pathname ?? "")) notFound();
 
   const benefits = features.memberPortal ? portalBenefits : organizerBenefits;
@@ -49,7 +49,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           </p>
 
           <h2 className="mt-10 max-w-md font-heading text-4xl font-semibold leading-tight">
-            {features.memberPortal ? "Your MSSN LAUTECH member portal" : "Dawrah organizer dashboard"}
+            {features.memberPortal ? "Your MSSN LAUTECH member portal" : "Organizer dashboard"}
           </h2>
           <ul className="mt-8 space-y-4">
             {benefits.map((b) => (
