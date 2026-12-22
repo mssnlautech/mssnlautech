@@ -435,7 +435,7 @@ function examMissingText(exam: ExamProgress) {
     return `Your exam score was ${exam.percent ?? 0}%, below the pass mark of ${exam.passPercent}%.`;
   }
   if (exam.status === "in_progress") return "You started the Dawrah exam but haven't submitted it yet.";
-  return "You also need to pass the Dawrah exam.";
+  return exam.passPercent > 0 ? "You also need to pass the Dawrah exam." : "You also need to take the Dawrah exam.";
 }
 
 function ProgressPanel({ progress }: { progress: AttendeeProgress }) {
@@ -500,7 +500,7 @@ function ExamStatusLine({ exam }: { exam: ExamProgress }) {
         <span className={cn(passed && "text-foreground")}>
           Dawrah exam:{" "}
           {exam.status === "submitted"
-            ? `${exam.score ?? 0}/${exam.total ?? 0} (${exam.percent ?? 0}%) · ${exam.passed ? "passed" : `pass mark ${exam.passPercent}%`}`
+            ? `${exam.score ?? 0}/${exam.total ?? 0} (${exam.percent ?? 0}%) · ${exam.passPercent === 0 ? "done" : exam.passed ? "passed" : `pass mark ${exam.passPercent}%`}`
             : exam.status === "in_progress"
               ? "started, not submitted yet"
               : "not taken yet"}

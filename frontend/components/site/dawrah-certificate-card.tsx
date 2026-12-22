@@ -29,6 +29,9 @@ export type DawrahCertificateData = {
   attendedDays: number;
   totalDays: number;
   issuedOn: string;
+  /** Dawrah exam score, when the attendee sat it. */
+  examScore?: number | null;
+  examTotal?: number | null;
 };
 
 export function DawrahCertificateCard({ certificate }: { certificate: DawrahCertificateData }) {
@@ -163,6 +166,15 @@ function CertificateFrame({ certificate, qrSvg, forPrint = false }: { certificat
           <strong className="font-semibold text-brand-deep">
             {certificate.attendedDays} of {certificate.totalDays} days
           </strong>
+          {certificate.examScore != null && certificate.examTotal ? (
+            <>
+              , and scored{" "}
+              <strong className="font-semibold text-brand-deep">
+                {certificate.examScore}/{certificate.examTotal}
+              </strong>{" "}
+              in the Dawrah examination
+            </>
+          ) : null}
           .
         </p>
         <p lang="ar" dir="rtl" className="mt-[0.9cqw] text-[1.7cqw] leading-[1.5] font-bold text-[#b8892a]" style={{ fontFamily: arabicFont }}>

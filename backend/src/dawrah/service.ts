@@ -305,6 +305,7 @@ export async function getAttendeeProgressByEmail(db: DbRead, email: string) {
             attendedDays: cert.attendedDays,
             totalDays: cert.totalDays,
             issuedOn: cert.issuedOn,
+            ...certificateExamScore(exam),
           }
         : null,
   };
@@ -403,9 +404,17 @@ export async function listDawrahAdminOverview(db: DbRead) {
   };
 }
 
+/** The exam score printed on a certificate: only for a submitted attempt. */
+function certificateExamScore(exam: Awaited<ReturnType<typeof getAttendeeExamStatus>>) {
+  return exam?.status === "submitted" && exam.score !== null && exam.total !== null
+    ? { examScore: exam.score, examTotal: exam.total }
+    : { examScore: null, examTotal: null };
+}
+
 export async function getActiveCertificateByCode(db: DbRead, code: string) {
-  const [cert] = await db
+  const [row] = await db
     .select({
+      attendeeId: dawrahCertificates.attendeeId,
       verificationCode: dawrahCertificates.verificationCode,
       officialName: dawrahCertificates.officialName,
       attendedDays: dawrahCertificates.attendedDays,
@@ -414,7 +423,9 @@ export async function getActiveCertificateByCode(db: DbRead, code: string) {
     })
     .from(dawrahCertificates)
     .where(and(eq(dawrahCertificates.verificationCode, code), eq(dawrahCertificates.isActive, true)));
-  return cert ?? null;
+  if (!row) return null;
+  const { attendeeId, ...cert } = row;
+  return { ...cert, ...certificateExamScore(await getAttendeeExamStatus(db, attendeeId)) };
 }
 
 /** Ensures all requested day numbers exist; returns matching day rows. */
