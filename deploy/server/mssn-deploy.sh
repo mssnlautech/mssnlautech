@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installed by setup.sh as /usr/local/sbin/mssn-deploy. Run as root (sudo).
 #
-#   mssn-deploy <release.tgz> <git sha>   unpack a release built by the AWS Deploy workflow,
+#   mssn-deploy <release.tgz> <git sha>   unpack a release built by the Server Deploy workflow,
 #                                          switch to it, restart both services and check them;
 #                                          on failure, switch back to the release before it
 #   mssn-deploy --rollback                 go back to the release before the current one

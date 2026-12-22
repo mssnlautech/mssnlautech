@@ -7,7 +7,7 @@ import { CLIENT_IP_HEADER, PATHNAME_HEADER, backendBaseUrl, backendRequestHeader
 // response, Set-Cookie included, comes back unchanged.
 //
 // The visitor's address is derived here, once, from the LAST X-Forwarded-For entry (the one
-// Netlify appends, or the only one Caddy sets on the AWS server; see lib/backend-headers.ts) and
+// Netlify appends, or the only one Caddy sets on our own server; see lib/backend-headers.ts) and
 // handed on as CLIENT_IP_HEADER, a request header server components and route handlers read. A
 // client-sent CLIENT_IP_HEADER is always deleted.
 //

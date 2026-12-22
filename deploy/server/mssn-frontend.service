@@ -1,5 +1,5 @@
 # The Next.js frontend (standalone server), on 127.0.0.1:3000 behind Caddy.
-# Installed by deploy/aws/setup.sh. Logs: journalctl -u mssn-frontend
+# Installed by deploy/server/setup.sh. Logs: journalctl -u mssn-frontend
 
 [Unit]
 Description=MSSN LAUTECH frontend

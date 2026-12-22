@@ -1,5 +1,5 @@
 # The Fastify backend, on 127.0.0.1:10000 (reached only through Caddy and the frontend).
-# Installed by deploy/aws/setup.sh. Logs: journalctl -u mssn-backend
+# Installed by deploy/server/setup.sh. Logs: journalctl -u mssn-backend
 
 [Unit]
 Description=MSSN LAUTECH backend

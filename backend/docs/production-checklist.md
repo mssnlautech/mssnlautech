@@ -121,11 +121,11 @@ Which way a wrong value fails, given that `proxy.ts` sends exactly one address:
 - **Too high**: Fastify runs off the end of the list and takes the leftmost entry, which is the address `proxy.ts` set, so it still works. Prefer the exact value anyway. If `proxy.ts` ever stopped overwriting the header, a too-high count would hand the choice of address to the visitor.
 - Without the secret, no value of `TRUST_PROXY` matters: the request is refused.
 
-### On the AWS Lightsail server
+### On the site's own server (DigitalOcean)
 
-The site is moving to one Lightsail server that runs both halves ([deploy/aws/README.md](../../deploy/aws/README.md)). The chain there is shorter and fully under our control:
+The site is moving to one server, a DigitalOcean droplet, that runs both halves ([deploy/server/README.md](../../deploy/server/README.md)). The chain there is shorter and fully under our control:
 
-1. **Browser → Caddy.** Caddy sets `X-Forwarded-For` to exactly the TCP peer (`header_up X-Forwarded-For {remote_host}` in `deploy/aws/Caddyfile.base`), so nothing the visitor sent in that header survives.
+1. **Browser → Caddy.** Caddy sets `X-Forwarded-For` to exactly the TCP peer (`header_up X-Forwarded-For {remote_host}` in `deploy/server/Caddyfile.base`), so nothing the visitor sent in that header survives.
 2. **Caddy → Next.js** (standalone server on `127.0.0.1:3000`). Next adds no entry when the header is already present. Checked against a standalone build of this app: a request carrying `X-Forwarded-For: 203.0.113.9` reached the backend with exactly `203.0.113.9`, and `6.6.6.6, 203.0.113.10` with exactly `203.0.113.10`. `proxy.ts` takes the last (only) entry as before.
 3. **Next.js → backend** on `127.0.0.1:10000`. The TCP peer is `127.0.0.1`, and the entry next to it is the address `proxy.ts` sent:
 
@@ -134,7 +134,7 @@ positions:  0                    1
             127.0.0.1 (Next.js)  client (set by proxy.ts)
 ```
 
-So `TRUST_PROXY=1`, exact. It is fixed in `deploy/aws/mssn-backend.service`, where `backend.env` can't override it. The backend listens on `127.0.0.1` only. The one public path to it is Paystack's webhook, which Caddy sends straight to the backend and which is believed only for its signature. Still run the forged-header test in section 6 once after the switch-over, with the logs read through `journalctl -u mssn-backend` instead of Render's.
+So `TRUST_PROXY=1`, exact. It is fixed in `deploy/server/mssn-backend.service`, where `backend.env` can't override it. The backend listens on `127.0.0.1` only. The one public path to it is Paystack's webhook, which Caddy sends straight to the backend and which is believed only for its signature. Still run the forged-header test in section 6 once after the switch-over, with the logs read through `journalctl -u mssn-backend` instead of Render's.
 
 ## 6. After the first deploy
 
