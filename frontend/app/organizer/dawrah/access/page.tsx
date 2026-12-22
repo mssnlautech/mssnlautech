@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DawrahOrganizerAccess } from "@/components/portal/dawrah-organizer-access";
+import { OrganizerAccess } from "@/components/portal/organizer-access";
 import { SessionRefresh } from "@/components/portal/session-refresh";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -33,7 +33,7 @@ export default async function DawrahOrganizerAccessPage() {
         </p>
       </section>
 
-      <DawrahOrganizerAccess />
+      <OrganizerAccess role="dawrah_organizer" />
     </main>
   );
 }

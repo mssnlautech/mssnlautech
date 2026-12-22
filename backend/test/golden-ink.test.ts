@@ -159,6 +159,32 @@ describe("golden ink staff export", () => {
     expect(json<{ url: string }>(file).url).toContain("signed=get");
     expect((await call(t, "GET", `/api/admin/golden-ink/submissions/${pending.id}/file`, undefined, { cookie: member.cookie })).statusCode).toBe(404);
   });
+
+  it("lets the editor-in-chief (golden_ink_editor) read everything, but not a Dawrah organizer", async () => {
+    const { body, id } = await submit();
+    const get = (path: string, cookie: string) => call(t, "GET", path, undefined, { cookie });
+
+    const organizer = await createSignedInUser(t);
+    await giveRole(t.db, organizer.body.matricNumber, "dawrah_organizer");
+    for (const path of ["/api/admin/golden-ink/submissions", "/api/admin/golden-ink/submissions.csv", `/api/admin/golden-ink/submissions/${id}/file`])
+      expect((await get(path, organizer.cookie)).statusCode, path).toBe(403);
+
+    const editor = await createSignedInUser(t);
+    await giveRole(t.db, editor.body.matricNumber, "golden_ink_editor");
+    const list = await get("/api/admin/golden-ink/submissions", editor.cookie);
+    expect(list.statusCode).toBe(200);
+    expect(json<{ submissions: { id: string }[] }>(list).submissions.some((r) => r.id === id)).toBe(true);
+    const csv = await get("/api/admin/golden-ink/submissions.csv", editor.cookie);
+    expect(csv.statusCode).toBe(200);
+    expect(csv.body).toContain(`${body.fullName},${body.matricNumber},${body.email},`);
+    const file = await get(`/api/admin/golden-ink/submissions/${id}/file`, editor.cookie);
+    expect(file.statusCode).toBe(200);
+    expect(json<{ url: string }>(file).url).toContain("signed=get");
+
+    // The editor role opens nothing else.
+    expect((await get("/api/admin/dawrah", editor.cookie)).statusCode).toBe(403);
+    expect((await get("/api/admin/members?status=all", editor.cookie)).statusCode).toBe(403);
+  });
 });
 
 describe("golden ink units", () => {

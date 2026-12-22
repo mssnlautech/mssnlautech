@@ -13,6 +13,6 @@ function flag(value: string | undefined) {
 }
 
 export const features = {
-  /** General member portal. When off, Dawrah organizer sign-in and password recovery remain available. */
+  /** General member portal. When off, organizer sign-in (/organizer) and password recovery remain available. */
   memberPortal: flag(process.env.NEXT_PUBLIC_FEATURE_MEMBER_PORTAL),
 };

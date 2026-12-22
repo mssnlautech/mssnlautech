@@ -251,7 +251,7 @@ All require a super admin session (`403 forbidden` otherwise), and every success
 
 | Call | Body | Does |
 | --- | --- | --- |
-| `PUT /api/admin/members/:matric/roles/:role` | `{}` | Grants a role. `:role` is `super_admin`, `pro`, `general_secretary`, `financial_secretary`, `director_of_studies`, `madrasah_coordinator` or `welfare` (`ROLE_KEYS` in `routes/admin.ts`). Idempotent. |
+| `PUT /api/admin/members/:matric/roles/:role` | `{}` | Grants a role. `:role` is `super_admin`, `pro`, `general_secretary`, `financial_secretary`, `director_of_studies`, `madrasah_coordinator`, `welfare`, `dawrah_organizer` or `golden_ink_editor` (`ROLE_KEYS` in `routes/admin.ts`). Idempotent. |
 | `DELETE /api/admin/members/:matric/roles/:role` | none | Revokes a role. `409 last_super_admin` if it would remove the last super admin. |
 | `PUT /api/admin/members/:matric/verification` | `{ "status": "verified" }` or `"unverified"` | Confirms (or withdraws confirmation of) the member's matric number. |
 
