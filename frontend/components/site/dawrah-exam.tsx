@@ -218,8 +218,10 @@ export function DawrahExam() {
             The Dawah office hasn&apos;t opened the Dawrah exam yet. Come back when it is announced in the hall.
           </ClosedNotice>
         ) : !info.isOpen ? (
-          <ClosedNotice title="The exam isn't open right now">
-            The exam opens when it is announced in the hall. Already taken it? Choose &ldquo;Check my result&rdquo;.
+          <ClosedNotice title={info.answersReleased ? "The exam has ended" : "The exam isn't open right now"}>
+            {info.answersReleased
+              ? "Choose “Check my result” to see your score and the correct answers."
+              : "The exam opens when it is announced in the hall. Already taken it? Choose “Check my result”."}
             <Button type="button" size="lg" onClick={() => setMode("result")} className="mt-5 h-11 px-6">
               Check my result
             </Button>
@@ -328,7 +330,7 @@ function StartForm({
           {[
             ["Questions", String(info.questionCount)],
             ["Time", `${info.durationMinutes} min`],
-            ["Pass mark", `${info.passPercent}%`],
+            ["Pass mark", info.passPercent > 0 ? `${info.passPercent}%` : "None"],
           ].map(([label, value]) => (
             <div key={label} className="rounded-lg bg-muted p-3">
               <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -352,8 +354,8 @@ function StartForm({
             <li className="flex gap-2">
               <span aria-hidden>•</span>
               <span>
-                Your certificate needs a pass ({info.passPercent}% or more) and at least {dawrah.minDays} of the {dawrah.totalDays} days of
-                attendance.
+                Your certificate needs {info.passPercent > 0 ? `a pass (${info.passPercent}% or more)` : "you to take the exam"} and at least{" "}
+                {dawrah.minDays} of the {dawrah.totalDays} days of attendance.
               </span>
             </li>
           )}
@@ -678,13 +680,15 @@ export function ExamResultView({ result }: { result: DawrahExamResult }) {
             )}
           >
             <HugeiconsIcon icon={result.passed ? CheckmarkCircle02Icon : Cancel01Icon} size={16} />
-            {result.passed ? "Passed" : "Not passed"}
+            {result.passPercent === 0 ? "Completed" : result.passed ? "Passed" : "Not passed"}
           </p>
         </div>
         <p className="mt-4 text-sm text-muted-foreground">
-          {result.passed
-            ? `You reached the pass mark of ${result.passPercent}%. Your certificate also needs at least ${dawrah.minDays} of the ${dawrah.totalDays} days of attendance.`
-            : `The pass mark is ${result.passPercent}%.`}{" "}
+          {result.passPercent === 0
+            ? `Your certificate also needs at least ${dawrah.minDays} of the ${dawrah.totalDays} days of attendance.`
+            : result.passed
+              ? `You reached the pass mark of ${result.passPercent}%. Your certificate also needs at least ${dawrah.minDays} of the ${dawrah.totalDays} days of attendance.`
+              : `The pass mark is ${result.passPercent}%.`}{" "}
           <Link href={dawrahPath} className="font-medium text-primary underline-offset-4 hover:underline">
             Check your attendance and certificate
           </Link>

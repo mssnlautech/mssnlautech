@@ -15,6 +15,8 @@ type VerifiedCertificate = {
   attendedDays: number;
   totalDays: number;
   issuedOn: string;
+  examScore?: number | null;
+  examTotal?: number | null;
 };
 
 const normaliseCode = (code: string) => code.trim().toUpperCase().replace(/\s+/g, "");
@@ -118,6 +120,9 @@ export function DawrahVerifyClient({ initialCode }: { initialCode: string }) {
                 label="Attendance"
                 value={`${certificate.attendedDays} of ${certificate.totalDays} days (${Math.round((certificate.attendedDays / certificate.totalDays) * 100)}%)`}
               />
+              {certificate.examScore != null && certificate.examTotal ? (
+                <Field label="Exam score" value={`${certificate.examScore}/${certificate.examTotal}`} />
+              ) : null}
               <Field label="Date issued" value={formatDate(certificate.issuedOn)} />
               <Field label="Certificate ID" value={certificate.verificationCode} mono wide />
             </dl>
