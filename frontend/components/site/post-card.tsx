@@ -7,6 +7,8 @@ export function PostCard({ post }: { post: Post }) {
   return (
     <ContentCard
       media={post.image ? { kind: "image", ...post.image } : { kind: "placeholder", icon: News01Icon, tone: "lime" }}
+      // Press artwork is made at 3:2, so the card shows all of it (titles and logos included).
+      mediaAspect="photo"
       eyebrow={pressCategories[post.category].label}
       title={post.title}
       description={post.subtitle}
