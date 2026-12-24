@@ -14,7 +14,7 @@ export type GoldenInkEntry = Awaited<ReturnType<typeof listGoldenInkEntries>>[nu
 
 const letterFiles = alias(goldenInkFiles, "letter_files");
 
-/** Every finished entry with its essay's (and admission letter's) metadata, by category then submission time. */
+/** Every finished entry with its essay's (and acceptance fee receipt's) metadata, by category then submission time. */
 export function listGoldenInkEntries(db: Pick<Database, "select">) {
   return (
     db
@@ -55,7 +55,7 @@ export type GoldenInkLinks = { header: string; byId: Map<string, string>; letter
 
 /**
  * The entries as CSV that opens cleanly in Excel and Google Sheets. `links` adds columns with a
- * download link per essay and per admission letter, keyed by entry id.
+ * download link per essay and per acceptance fee receipt, keyed by entry id.
  */
 export function goldenInkCsv(rows: GoldenInkEntry[], links?: GoldenInkLinks) {
   const header = [
@@ -69,8 +69,8 @@ export function goldenInkCsv(rows: GoldenInkEntry[], links?: GoldenInkLinks) {
     "File name",
     "File size (bytes)",
     "Storage key",
-    "Admission letter file",
-    "Admission letter storage key",
+    "Acceptance fee receipt file",
+    "Acceptance fee receipt storage key",
   ];
   if (links) header.push(links.header, links.letterHeader);
   const lines = rows.map((r) => {
@@ -98,7 +98,7 @@ export function goldenInkCsv(rows: GoldenInkEntry[], links?: GoldenInkLinks) {
 /** The longest a SigV4 presigned URL may live. */
 export const LINK_TTL_SEC = 7 * 24 * 60 * 60;
 
-/** A download link for every essay and admission letter, valid for seven days. Signing is local: nothing is fetched. */
+/** A download link for every essay and acceptance fee receipt, valid for seven days. Signing is local: nothing is fetched. */
 export async function essayLinks(store: ObjectStore, rows: GoldenInkEntry[], now: Date): Promise<GoldenInkLinks> {
   const byId = new Map<string, string>();
   const letterById = new Map<string, string>();
@@ -106,16 +106,17 @@ export async function essayLinks(store: ObjectStore, rows: GoldenInkEntry[], now
     const matric = r.matricNumber.replace(/[^A-Z0-9]/g, "-");
     byId.set(r.id, await store.presignDownload(r.objectKey, { filename: `${matric}-${r.filename}`, expiresInSec: LINK_TTL_SEC }));
     if (r.letterObjectKey && r.letterFilename) {
-      letterById.set(r.id, await store.presignDownload(r.letterObjectKey, { filename: `${matric}-admission-letter-${r.letterFilename}`, expiresInSec: LINK_TTL_SEC }));
+      letterById.set(r.id, await store.presignDownload(r.letterObjectKey, { filename: `${matric}-acceptance-receipt-${r.letterFilename}`, expiresInSec: LINK_TTL_SEC }));
     }
   }
   const expires = new Date(now.getTime() + LINK_TTL_SEC * 1000).toISOString().slice(0, 10);
-  return { header: `Essay link (works until ${expires})`, byId, letterHeader: `Admission letter link (works until ${expires})`, letterById };
+  return { header: `Essay link (works until ${expires})`, byId, letterHeader: `Acceptance fee receipt link (works until ${expires})`, letterById };
 }
 
 /**
- * Saves every essay and admission letter under `dir/<category>/`, named like its storage key
- * (matric number, name, a random part; letters end in "-admission-letter"). A file already there
+ * Saves every essay and acceptance fee receipt under `dir/<category>/`, named like its storage key
+ * (matric number, name, a random part; receipts end in "-acceptance-receipt", older entries'
+ * admission letters in "-admission-letter"). A file already there
  * with the right size is skipped, so a re-run only fetches new entries. Returns how many files were
  * downloaded, skipped and failed.
  */

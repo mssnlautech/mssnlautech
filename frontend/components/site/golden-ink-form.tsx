@@ -16,17 +16,18 @@ import { cn } from "@/lib/utils";
 
 // The Golden Ink submission form. Three steps, all from the browser:
 //   1. POST /api/golden-ink/submissions       the details; the backend answers with upload URLs
-//   2. PUT  <upload URLs>                     the essay and the admission letter, straight to object storage
+//   2. PUT  <upload URLs>                     the essay (and a fresher's acceptance fee receipt), straight to object storage
 //   3. POST /api/golden-ink/submissions/:id/complete   the backend checks the file arrived
 // Rules are enforced by the backend (backend/src/domain/golden-ink.ts); the checks here are for
 // quick feedback only.
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const FILE_EXTENSIONS = [".pdf", ".doc", ".docx"];
-const LETTER_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".pdf"];
+const RECEIPT_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".pdf"];
 const deadline = new Date(goldenInk.deadline).getTime();
 
 type Upload = { method: "PUT"; url: string; headers: Record<string, string> };
+// The API still calls the receipt admissionLetter: its first name, kept so older forms keep working.
 type Started = { id: string; upload: Upload; uploads?: { essay: Upload; admissionLetter: Upload | null } };
 type Step = "details" | "upload" | "confirm";
 const stepLabel: Record<Step, string> = { details: "Checking your details…", upload: "Uploading your files…", confirm: "Finishing up…" };
@@ -78,18 +79,23 @@ const GoldenInkForm = memo(function GoldenInkForm() {
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? "").trim();
     const file = data.get("file");
-    const letter = data.get("admissionLetter");
+    // Freshers (100 Level) attach their acceptance fee receipt; 200 Level and above need only the matric number.
+    const fresher = text("category") === "freshers";
+    const receipt = data.get("admissionLetter");
 
     void run(async () => {
       if (!data.get("question")) return fieldError("question", "Choose the question you answered.");
       if (!(file instanceof File) || file.size === 0) return fieldError("file", "Choose your essay file.");
       if (!FILE_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) return fieldError("file", "Upload a PDF or Word document (.pdf, .doc or .docx).");
       if (file.size > MAX_FILE_BYTES) return fieldError("file", "The file must be 5 MB or smaller.");
-      if (!(letter instanceof File) || letter.size === 0) return fieldError("admissionLetter", "Add a screenshot or photo of your admission letter.");
-      if (!LETTER_EXTENSIONS.some((ext) => letter.name.toLowerCase().endsWith(ext))) {
-        return fieldError("admissionLetter", "Upload a screenshot or photo (.jpg, .png, .webp, .heic) or a PDF of your admission letter.");
+      if (fresher) {
+        if (!(receipt instanceof File) || receipt.size === 0) return fieldError("admissionLetter", "Add a screenshot or photo of your acceptance fee receipt.");
+        if (!RECEIPT_EXTENSIONS.some((ext) => receipt.name.toLowerCase().endsWith(ext))) {
+          return fieldError("admissionLetter", "Upload a screenshot or photo (.jpg, .png, .webp, .heic) or a PDF of your acceptance fee receipt.");
+        }
+        if (receipt.size > MAX_FILE_BYTES) return fieldError("admissionLetter", "The acceptance fee receipt must be 5 MB or smaller.");
       }
-      if (letter.size > MAX_FILE_BYTES) return fieldError("admissionLetter", "The admission letter must be 5 MB or smaller.");
+      const receiptFile = fresher && receipt instanceof File ? receipt : null;
       if (data.get("confirmOriginal") !== "on") return fieldError("confirmOriginal", "Confirm that you wrote the essay yourself.");
       const token = turnstile.current?.token();
       if (!token) return { status: "error", message: "Please complete the security check, then press Submit again." };
@@ -106,7 +112,7 @@ const GoldenInkForm = memo(function GoldenInkForm() {
           question: Number(data.get("question")),
           confirmOriginal: true,
           file: { name: file.name, size: file.size },
-          admissionLetter: { name: letter.name, size: letter.size },
+          ...(receiptFile ? { admissionLetter: { name: receiptFile.name, size: receiptFile.size } } : {}),
           turnstileToken: token,
         },
       });
@@ -115,11 +121,16 @@ const GoldenInkForm = memo(function GoldenInkForm() {
       if (!started.ok) return withFileErrors(failureState(started.error));
 
       setStep("upload");
-      const letterUpload = started.data.uploads?.admissionLetter;
-      if (!letterUpload) return { status: "error", message: "We couldn't take your admission letter just now. Please try again in a few minutes." };
-      const [essayDone, letterDone] = await Promise.all([put(started.data.upload, file), put(letterUpload, letter)]);
-      if (!essayDone || !letterDone) {
-        const what = !essayDone && !letterDone ? "Your files" : !essayDone ? "Your essay" : "Your admission letter";
+      const receiptUpload = started.data.uploads?.admissionLetter ?? null;
+      if (receiptFile && !receiptUpload) {
+        return { status: "error", message: "We couldn't take your acceptance fee receipt just now. Please try again in a few minutes." };
+      }
+      const [essayDone, receiptDone] = await Promise.all([
+        put(started.data.upload, file),
+        receiptFile && receiptUpload ? put(receiptUpload, receiptFile) : Promise.resolve(true),
+      ]);
+      if (!essayDone || !receiptDone) {
+        const what = !essayDone && !receiptDone ? "Your files" : !essayDone ? "Your essay" : "Your acceptance fee receipt";
         return { status: "error", message: `${what} did not finish uploading. Check your connection, complete the security check and press Submit again.` };
       }
 
@@ -226,25 +237,28 @@ const GoldenInkForm = memo(function GoldenInkForm() {
         <FieldError errors={errors("file")} />
       </div>
 
-      <div data-invalid={!!errors("admissionLetter") || undefined} className="flex flex-col gap-2">
-        <label htmlFor="field-admission-letter" className="text-sm font-medium">
-          Admission letter
-        </label>
-        <input
-          id="field-admission-letter"
-          name="admissionLetter"
-          type="file"
-          accept="image/*,.heic,.heif,.pdf,application/pdf"
-          aria-invalid={!!errors("admissionLetter") || undefined}
-          aria-describedby="field-admission-letter-description"
-          required
-          className="w-full rounded-lg border border-input bg-card text-base file:mr-4 file:h-11 file:cursor-pointer file:border-0 file:bg-brand-tint file:px-4 file:font-medium file:text-primary aria-invalid:border-destructive"
-        />
-        <p id="field-admission-letter-description" className="text-sm text-muted-foreground">
-          A screenshot or photo of your LAUTECH admission letter (JPG, PNG, WebP, HEIC or PDF), 5 MB or smaller.
-        </p>
-        <FieldError errors={errors("admissionLetter")} />
-      </div>
+      {/* Freshers only: 200 Level and above are identified by their matric number alone. */}
+      {category === "freshers" && (
+        <div data-invalid={!!errors("admissionLetter") || undefined} className="flex flex-col gap-2">
+          <label htmlFor="field-acceptance-receipt" className="text-sm font-medium">
+            Acceptance fee receipt
+          </label>
+          <input
+            id="field-acceptance-receipt"
+            name="admissionLetter"
+            type="file"
+            accept="image/*,.heic,.heif,.pdf,application/pdf"
+            aria-invalid={!!errors("admissionLetter") || undefined}
+            aria-describedby="field-acceptance-receipt-description"
+            required
+            className="w-full rounded-lg border border-input bg-card text-base file:mr-4 file:h-11 file:cursor-pointer file:border-0 file:bg-brand-tint file:px-4 file:font-medium file:text-primary aria-invalid:border-destructive"
+          />
+          <p id="field-acceptance-receipt-description" className="text-sm text-muted-foreground">
+            For Freshers (100 Level): a screenshot or photo of your LAUTECH acceptance fee receipt (JPG, PNG, WebP, HEIC or PDF), 5 MB or smaller.
+          </p>
+          <FieldError errors={errors("admissionLetter")} />
+        </div>
+      )}
 
       <div data-invalid={!!errors("confirmOriginal") || undefined} className="flex flex-col gap-2">
         <label className="flex cursor-pointer gap-3 rounded-lg bg-brand-tint p-4 font-medium text-primary">

@@ -13,7 +13,8 @@ export const goldenInkCategoryEnum = pgEnum("golden_ink_category", ["freshers", 
 export const goldenInkFileKindEnum = pgEnum("golden_ink_file_kind", ["essay", "first_draft", "admission_letter"]);
 
 /**
- * "This file is the admission letter", compared as text: comparing the enum to a label that
+ * "This file is the entrant's proof of admission" (since 25 Dec 2026 the Freshers' acceptance fee
+ * receipt; before that an admission letter), compared as text: comparing the enum to a label that
  * migration 0017 hasn't added yet is an error in Postgres, and the backend may deploy before the
  * migration runs. Inserts only happen once the new form (which needs the migration) sends a letter.
  */
@@ -59,7 +60,8 @@ export const goldenInkSubmissions = pgTable(
 );
 
 /**
- * A submission's files: the essay and a screenshot of the admission letter ("first_draft" is from
+ * A submission's files: the essay and, for Freshers, a screenshot of the acceptance fee receipt
+ * (kind "admission_letter", its first name; entries from 24-25 Dec 2026 hold admission letters). "first_draft" is from
  * an earlier draft of the rules and is unused). Metadata only; the object key points into storage.
  */
 export const goldenInkFiles = pgTable(

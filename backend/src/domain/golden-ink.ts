@@ -26,7 +26,7 @@ export const GOLDEN_INK_FILE_TYPES = {
 
 export type GoldenInkExtension = keyof typeof GOLDEN_INK_FILE_TYPES;
 
-/** The admission letter: a screenshot or photo, or the PDF. */
+/** A Freshers entrant's acceptance fee receipt: a screenshot or photo, or a PDF. */
 export const GOLDEN_INK_LETTER_TYPES = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
@@ -69,27 +69,40 @@ export const goldenInkSubmissionSchema = z.object({
       size: fileSize,
     })
     .refine((f) => isAllowedExtension(fileExtension(f.name)), { path: ["name"], message: "Upload a PDF or Word document (.pdf, .doc or .docx)." }),
-  // The form requires it. Optional here only so the form already on the site (which doesn't send
-  // one) keeps working until the new form is deployed; make it required after that.
+  // The Freshers' acceptance fee receipt (see requireFreshersReceipt). It keeps its first name,
+  // admissionLetter, along with the stored file kind (admission_letter) and the API fields, because
+  // the form on the live site sends it under that name. Entries from 24-25 Dec 2026 hold admission letters.
   admissionLetter: z
     .object({
-      name: z.string().trim().min(1, "Choose your admission letter.").max(255, "That file name is too long."),
+      name: z.string().trim().min(1, "Choose your acceptance fee receipt.").max(255, "That file name is too long."),
       size: fileSize,
     })
     .refine((f) => isLetterExtension(fileExtension(f.name)), {
       path: ["name"],
-      message: "Upload a screenshot or photo (.jpg, .png, .webp, .heic) or a PDF of your admission letter.",
+      message: "Upload a screenshot or photo (.jpg, .png, .webp, .heic) or a PDF of your acceptance fee receipt.",
     })
     .optional(),
 });
+
+/**
+ * Freshers (100 Level) attach their acceptance fee receipt; for 200 Level and above the matric
+ * number is enough. One from 200 Level and above is still taken, not refused: the form on the
+ * live site until 25 Dec 2026 asked everyone for a document.
+ */
+export function requireFreshersReceipt(entry: { category: string; admissionLetter?: unknown }, ctx: z.RefinementCtx) {
+  if (entry.category === "freshers" && !entry.admissionLetter) {
+    ctx.addIssue({ code: "custom", path: ["admissionLetter"], message: "Add a screenshot or photo of your acceptance fee receipt." });
+  }
+}
 
 export type GoldenInkSubmissionInput = z.output<typeof goldenInkSubmissionSchema>;
 
 /**
  * Where an entry's file lives in the bucket. Readable, so the bucket can be browsed by category and
- * matric number; the admission letter sits next to the essay with "-admission-letter" added.
+ * matric number; the acceptance fee receipt sits next to the essay with "-acceptance-receipt" added
+ * (older entries' admission letters end in "-admission-letter").
  */
-export function essayObjectKey(p: { category: string; matricNumber: string; fullName: string; extension: string; random: string; suffix?: "admission-letter" }) {
+export function essayObjectKey(p: { category: string; matricNumber: string; fullName: string; extension: string; random: string; suffix?: "acceptance-receipt" }) {
   const name = p.fullName
     .normalize("NFKD")
     .replace(/[^A-Za-z0-9]+/g, "-")

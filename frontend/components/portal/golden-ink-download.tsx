@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { apiRequest } from "@/lib/api/client";
 
-/** Asks the backend for a short-lived link to one essay (or admission letter), then lets the browser download it. */
+/** Asks the backend for a short-lived link to one essay (or acceptance fee receipt), then lets the browser download it. */
 export function GoldenInkDownload({ id, kind = "essay" }: { id: string; kind?: "essay" | "admission_letter" }) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
 
