@@ -10,6 +10,8 @@ type Media =
   // Stands in for a photo until one is supplied. "lime" suits cards shown on deep green.
   | { kind: "placeholder"; icon: IconSvgElement; tone?: "deep" | "lime" };
 
+const aspectClass = { wide: "aspect-16/10", square: "aspect-square", photo: "aspect-3/2" } as const;
+
 /**
  * The one card used for Programs, Directorates, Executives and News, so no section
  * grows its own card style.
@@ -32,8 +34,8 @@ export function ContentCard({
   description?: string;
   href?: string;
   meta?: React.ReactNode;
-  /** "square" suits portraits (executive headshots). */
-  mediaAspect?: "wide" | "square";
+  /** "square" suits portraits (executive headshots); "photo" (3:2) suits press artwork. */
+  mediaAspect?: "wide" | "square" | "photo";
   /** Makes the title a real heading, for cards listed under a section heading. */
   titleAs?: "h2" | "h3";
   children?: React.ReactNode;
@@ -57,14 +59,14 @@ export function ContentCard({
       )}
     >
       {media?.kind === "image" && (
-        <div className={cn("relative", mediaAspect === "square" ? "aspect-square" : "aspect-16/10")}>
+        <div className={cn("relative", aspectClass[mediaAspect])}>
           <Image src={media.src} alt={media.alt} fill className="object-cover" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
         </div>
       )}
       {media?.kind === "placeholder" && (
         <div aria-hidden className={cn(
             "grid place-items-center",
-            media.tone === "lime" ? "bg-brand-lime text-brand-deep" : "bg-brand-deep text-brand-lime", mediaAspect === "square" ? "aspect-square" : "aspect-16/10")}>
+            media.tone === "lime" ? "bg-brand-lime text-brand-deep" : "bg-brand-deep text-brand-lime", aspectClass[mediaAspect])}>
           <HugeiconsIcon icon={media.icon} size={40} strokeWidth={1.5} />
         </div>
       )}

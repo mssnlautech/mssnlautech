@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { JsonLd, organization } from "@/components/site/json-ld";
 import { PageHero } from "@/components/site/page-hero";
@@ -71,6 +72,14 @@ export default async function PressArticlePage({ params }: PageProps<"/press/[sl
           {post.author} · <time dateTime={post.date}>{formatDate(post.date)}</time>
         </p>
       </PageHero>
+
+      {post.image && (
+        <div className="mx-auto max-w-3xl px-4 pt-10 sm:pt-14">
+          <div className="relative aspect-3/2 overflow-hidden rounded-2xl bg-brand-deep shadow-sm ring-1 ring-border">
+            <Image src={post.image.src} alt={post.image.alt} fill preload sizes="(min-width: 768px) 720px, 100vw" className="object-cover" />
+          </div>
+        </div>
+      )}
 
       {/* Footnote targets (#ref-n, #cite-n) land below the sticky header. */}
       <article className="prose prose-lg mx-auto max-w-3xl px-4 py-14 prose-headings:font-heading prose-headings:font-semibold prose-headings:text-primary prose-a:text-primary prose-li:marker:text-brand-green [&_[id]]:scroll-mt-24 [&_.references]:text-base [&_.references_li]:break-words">
