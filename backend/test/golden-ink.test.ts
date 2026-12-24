@@ -35,7 +35,7 @@ const entry = (overrides: Record<string, unknown> = {}) => {
     fullName: "Aisha Bello",
     matricNumber: `2024${String(100000 + n).padStart(6, "0")}`,
     email: `writer${n}@example.com`,
-    category: "freshers",
+    category: "main",
     question: 2,
     confirmOriginal: true,
     file: { name: "My Essay.docx", size: 48_000 },
@@ -65,7 +65,7 @@ describe("golden ink submission", () => {
     expect(res.statusCode).toBe(200);
     const started = json<Started>(res);
     expect(started.upload.method).toBe("PUT");
-    expect(started.upload.url).toContain(`golden-ink/2026/freshers/${body.matricNumber}-aisha-bello-`);
+    expect(started.upload.url).toContain(`golden-ink/2026/main/${body.matricNumber}-aisha-bello-`);
     expect(started.upload.url).toMatch(/\.docx\?/);
     expect(started.upload.headers["content-type"]).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 
@@ -80,7 +80,7 @@ describe("golden ink submission", () => {
     await t.settle();
     const mails = t.sent.filter((m) => m.to === body.email);
     expect(mails).toHaveLength(1);
-    expect(mails[0]!.text).toContain("Freshers (100 Level), question 2");
+    expect(mails[0]!.text).toContain("Main (200 Level and above), question 2");
   });
 
   it("allows one entry per email and per matric number, in any spelling", async () => {
@@ -252,24 +252,38 @@ describe("golden ink export command", () => {
   });
 });
 
-describe("golden ink admission letter", () => {
+describe("golden ink acceptance fee receipt (Freshers)", () => {
   type StartedBoth = Started & { uploads: { essay: Started["upload"]; admissionLetter: Started["upload"] | null } };
+  const receipt = { name: "Screenshot 2026-12-20.PNG", size: 120_000 };
 
-  it("takes a screenshot of the admission letter next to the essay, checks both arrived, and shows it to staff", async () => {
-    const body = entry({ fullName: "Hauwa Musa", admissionLetter: { name: "Screenshot 2026-12-20.PNG", size: 120_000 } });
+  it("needs the receipt from Freshers only; 200 Level and above need just the matric number", async () => {
+    const fresher = await start(entry({ category: "freshers" }));
+    expect(fresher.statusCode).toBe(400);
+    expect(JSON.stringify(json(fresher))).toContain("admissionLetter");
+    expect(JSON.stringify(json(fresher))).toContain("acceptance fee receipt");
+
+    const main = json<StartedBoth>(await start(entry({ category: "main" })));
+    expect(main.uploads.admissionLetter).toBeNull();
+    // The form live until 25 Dec 2026 asked everyone for a document; 200 Level and above may still send one.
+    const mainWithOne = json<StartedBoth>(await start(entry({ category: "main", admissionLetter: receipt })));
+    expect(mainWithOne.uploads.admissionLetter).not.toBeNull();
+  });
+
+  it("takes a screenshot of the receipt next to the essay, checks both arrived, and shows it to staff", async () => {
+    const body = entry({ fullName: "Hauwa Musa", category: "freshers", admissionLetter: receipt });
     const started = json<StartedBoth>(await start(body));
     // The form already on the site reads `upload`; it is still the essay.
     expect(started.uploads.essay).toEqual(started.upload);
     const letter = started.uploads.admissionLetter!;
     expect(letter.url).toContain(`golden-ink/2026/freshers/${body.matricNumber}-hauwa-musa-`);
-    expect(letter.url).toMatch(/-admission-letter\.png\?/);
+    expect(letter.url).toMatch(/-acceptance-receipt\.png\?/);
     expect(letter.headers["content-type"]).toBe("image/png");
 
     // The essay alone is not enough.
     bucket.upload(started.upload.url, 48_000);
     const missing = await complete(started.id);
     expect(code(missing)).toBe("upload_missing");
-    expect(json<{ error: { message: string } }>(missing).error.message).toContain("admission letter");
+    expect(json<{ error: { message: string } }>(missing).error.message).toContain("acceptance fee receipt");
     bucket.upload(letter.url, 118_500);
     expect(json(await complete(started.id))).toMatchObject({ status: "received" });
 
@@ -283,25 +297,25 @@ describe("golden ink admission letter", () => {
     expect(rows.filter((r) => r.admissionLetter === null).length).toBeGreaterThan(0);
 
     const link = json<{ url: string }>(await get(`/api/admin/golden-ink/submissions/${started.id}/file?kind=admission_letter`)).url;
-    expect(link).toMatch(/-admission-letter\.png\?signed=get/);
+    expect(link).toMatch(/-acceptance-receipt\.png\?signed=get/);
     expect(json<{ url: string }>(await get(`/api/admin/golden-ink/submissions/${started.id}/file`)).url).toMatch(/\.docx\?signed=get/);
     expect((await get(`/api/admin/golden-ink/submissions/${started.id}/file?kind=first_draft`)).statusCode).toBe(400);
     const essayOnly = rows.find((r) => r.admissionLetter === null)!;
     expect((await get(`/api/admin/golden-ink/submissions/${essayOnly.id as string}/file?kind=admission_letter`)).statusCode).toBe(404);
 
     const csv = (await get("/api/admin/golden-ink/submissions.csv")).body;
-    expect(csv.split("\r\n")[0]).toContain("Admission letter file,Admission letter storage key");
+    expect(csv.split("\r\n")[0]).toContain("Acceptance fee receipt file,Acceptance fee receipt storage key");
     expect(csv).toContain(",Screenshot 2026-12-20.PNG,golden-ink/2026/freshers/");
   });
 
-  it("refuses a letter that isn't an image or PDF, and forgets a letter from an unfinished try", async () => {
-    const bad = await start(entry({ admissionLetter: { name: "letter.exe", size: 10 } }));
+  it("refuses a receipt that isn't an image or PDF, and forgets one from an unfinished try", async () => {
+    const bad = await start(entry({ category: "freshers", admissionLetter: { name: "receipt.exe", size: 10 } }));
     expect(bad.statusCode).toBe(400);
     expect(JSON.stringify(json(bad))).toContain("admissionLetter.name");
-    expect((await start(entry({ admissionLetter: { name: "letter.jpg", size: GOLDEN_INK_MAX_FILE_BYTES + 1 } }))).statusCode).toBe(400);
+    expect((await start(entry({ category: "freshers", admissionLetter: { name: "receipt.jpg", size: GOLDEN_INK_MAX_FILE_BYTES + 1 } }))).statusCode).toBe(400);
 
-    // First try with a letter never finished; the retry (the old form) sends none.
-    const base = entry();
+    // A 200 Level entrant's first try (the old form) sent a document and never finished; the retry sends none.
+    const base = entry({ category: "main" });
     expect((await start({ ...base, admissionLetter: { name: "letter.pdf", size: 9_000 } })).statusCode).toBe(200);
     const retry = json<StartedBoth>(await start(base));
     expect(retry.uploads.admissionLetter).toBeNull();
@@ -309,13 +323,13 @@ describe("golden ink admission letter", () => {
     expect(json(await complete(retry.id))).toMatchObject({ status: "received" });
   });
 
-  it("puts letter links in the export CSV and saves the letters with the essays", async () => {
+  it("puts receipt links in the export CSV and saves the receipts with the essays", async () => {
     const { mkdtemp, readdir, rm } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
     const { downloadEssays, essayLinks, goldenInkCsv, listGoldenInkEntries } = await import("../src/admin/golden-ink-export");
 
-    const body = entry({ fullName: "Bisi Lawal", category: "main", admissionLetter: { name: "admission.jpeg", size: 4 } });
+    const body = entry({ fullName: "Bisi Lawal", category: "freshers", admissionLetter: { name: "receipt.jpeg", size: 4 } });
     const started = json<StartedBoth>(await start(body));
     bucket.upload(started.upload.url, 3);
     bucket.upload(started.uploads.admissionLetter!.url, 4);
@@ -323,17 +337,17 @@ describe("golden ink admission letter", () => {
 
     const rows = (await listGoldenInkEntries(t.db)).filter((r) => r.id === started.id);
     const links = await essayLinks(bucket.store, rows, new Date("2026-12-24T10:00:00Z"));
-    expect(links.letterHeader).toBe("Admission letter link (works until 2026-12-31)");
+    expect(links.letterHeader).toBe("Acceptance fee receipt link (works until 2026-12-31)");
     const csv = goldenInkCsv(rows, links);
-    expect(csv).toContain(`name=${encodeURIComponent(`${body.matricNumber}-admission-letter-admission.jpeg`)}`);
+    expect(csv).toContain(`name=${encodeURIComponent(`${body.matricNumber}-acceptance-receipt-receipt.jpeg`)}`);
 
     const dir = await mkdtemp(join(tmpdir(), "golden-ink-"));
     try {
       const fetchImpl = (async () => new Response("abc")) as unknown as typeof fetch;
       expect(await downloadEssays(bucket.store, rows, dir, fetchImpl)).toEqual({ downloaded: 2, skipped: 0, failed: [] });
-      const files = (await readdir(join(dir, "main"))).sort();
+      const files = (await readdir(join(dir, "freshers"))).sort();
       expect(files).toHaveLength(2);
-      expect(files.some((f) => f.endsWith("-admission-letter.jpeg"))).toBe(true);
+      expect(files.some((f) => f.endsWith("-acceptance-receipt.jpeg"))).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

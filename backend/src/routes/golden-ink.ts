@@ -19,6 +19,7 @@ import {
   essayObjectKey,
   fileExtension,
   goldenInkSubmissionSchema,
+  requireFreshersReceipt,
   type GoldenInkExtension,
   type GoldenInkLetterExtension,
 } from "../domain/golden-ink";
@@ -46,7 +47,7 @@ export const GOLDEN_INK_STAFF_ROLES = ["super_admin", "pro", "general_secretary"
 const UPLOAD_URL_TTL_SEC = 10 * 60;
 const DOWNLOAD_URL_TTL_SEC = 5 * 60;
 
-const startBody = goldenInkSubmissionSchema.extend({ turnstileToken: z.string().max(2048).optional() });
+const startBody = goldenInkSubmissionSchema.extend({ turnstileToken: z.string().max(2048).optional() }).superRefine(requireFreshersReceipt);
 const idParams = z.object({ id: z.uuid() });
 const fileQuery = z.object({ kind: z.enum(["essay", "admission_letter"]).default("essay") });
 
@@ -103,7 +104,7 @@ export function goldenInkRoutes(deps: GoldenInkRouteDeps): FastifyPluginAsync {
                 fullName: body.fullName,
                 extension: ext,
                 random: randomBytes(6).toString("hex"),
-                suffix: "admission-letter",
+                suffix: "acceptance-receipt",
               }),
               originalFilename: body.admissionLetter.name,
               sizeBytes: body.admissionLetter.size,
@@ -199,11 +200,11 @@ export function goldenInkRoutes(deps: GoldenInkRouteDeps): FastifyPluginAsync {
         .where(and(eq(goldenInkFiles.submissionId, id), isAdmissionLetter(goldenInkFiles.kind)));
       const letterObject = letter ? await store.head(letter.objectKey) : null;
       if (letter && (!letterObject || letterObject.sizeBytes === 0)) {
-        throw new AppError(409, "upload_missing", "We did not receive your admission letter. Please submit the form again.");
+        throw new AppError(409, "upload_missing", "We did not receive your acceptance fee receipt. Please submit the form again.");
       }
       if (letter && letterObject && letterObject.sizeBytes > GOLDEN_INK_MAX_FILE_BYTES) {
         await store.remove(letter.objectKey).catch(() => undefined);
-        throw new AppError(413, "file_too_large", `The admission letter must be ${GOLDEN_INK_MAX_FILE_BYTES / 1024 / 1024} MB or smaller.`);
+        throw new AppError(413, "file_too_large", `The acceptance fee receipt must be ${GOLDEN_INK_MAX_FILE_BYTES / 1024 / 1024} MB or smaller.`);
       }
 
       const updated = await db.transaction(async (tx) => {
@@ -252,7 +253,7 @@ export function goldenInkAdminRoutes(deps: Pick<GoldenInkRouteDeps, "db" | "stor
       return goldenInkCsv(rows);
     });
 
-    /** A short-lived link to one entry's essay, or (?kind=admission_letter) its admission letter. */
+    /** A short-lived link to one entry's essay, or (?kind=admission_letter) its acceptance fee receipt. */
     app.get("/api/admin/golden-ink/submissions/:id/file", guard, async (request) => {
       if (!store) throw unavailable();
       const { id } = parseInput(idParams, request.params);

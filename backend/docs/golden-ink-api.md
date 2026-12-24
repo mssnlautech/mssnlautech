@@ -30,10 +30,12 @@ Both sit behind the proxy secret and the Origin check like every other route. No
 
 - `category` is `freshers` (100 Level) or `main` (200 Level and above); `question` is 1, 2 or 3 within that category.
 - `file.name` must end in `.pdf`, `.doc` or `.docx`; `file.size` is at most 5 MB.
-- `admissionLetter` is a screenshot or photo of the entrant's admission letter: `.jpg`, `.jpeg`,
-  `.png`, `.webp`, `.heic`, `.heif` or `.pdf`, at most 5 MB. The form requires it. The API still
-  accepts entries without one, so the form deployed before it was added keeps working; make it
-  required in `src/domain/golden-ink.ts` once the new form is live.
+- `admissionLetter` is a Freshers entrant's **acceptance fee receipt**: a screenshot or photo
+  (`.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`) or a `.pdf`, at most 5 MB. Required when
+  `category` is `freshers`; 200 Level and above need only their matric number. One sent with a
+  `main` entry is still accepted, because the form live until 25 Dec 2026 asked everyone for a
+  document (then an admission letter). The field keeps its first name, as does the stored file kind
+  `admission_letter`.
 - Limited to 15 attempts an hour per address, then Turnstile is verified (fail closed).
 
 Answers `200` with where to upload:
@@ -51,8 +53,9 @@ Answers `200` with where to upload:
 ```
 
 The browser must `PUT` each file to its URL with exactly those headers within 10 minutes. `upload`
-is the essay again, for the older form; `uploads.admissionLetter` is `null` when no letter was sent.
-The letter is stored next to the essay, its key ending in `-admission-letter.<ext>`.
+is the essay again, for the older form; `uploads.admissionLetter` is `null` when no receipt was sent.
+The receipt is stored next to the essay, its key ending in `-acceptance-receipt.<ext>` (older
+entries' admission letters end in `-admission-letter.<ext>`).
 
 | Status | Code | Meaning |
 | --- | --- | --- |
@@ -67,7 +70,7 @@ matric number reuses the row and issues a new upload URL.
 
 ### `POST /api/golden-ink/submissions/:id/complete`
 
-Called after the uploads. The API checks the essay (and the admission letter, if one was declared)
+Called after the uploads. The API checks the essay (and the acceptance fee receipt, if one was declared)
 exist in R2 and are within the size limit, marks the entry `received` and emails a confirmation.
 Safe to repeat. `409 upload_missing` if a file was not uploaded; `413 file_too_large` (and the
 object is deleted) if one is over 5 MB.
@@ -92,9 +95,9 @@ same list inside the member portal when it is on.
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/admin/golden-ink/submissions` | Every finished entry: name, matric number, email, category, question, status, time, file name and size, and `admissionLetter` (`{ filename, sizeBytes }`, or `null` for entries sent before it was asked for). |
+| `GET /api/admin/golden-ink/submissions` | Every finished entry: name, matric number, email, category, question, status, time, file name and size, and `admissionLetter`: the acceptance fee receipt (`{ filename, sizeBytes }`, or `null` when there is none). |
 | `GET /api/admin/golden-ink/submissions.csv` | The same as a CSV download (opens in Excel and Google Sheets). |
-| `GET /api/admin/golden-ink/submissions/:id/file` | `{ "url": "..." }`: a link to that essay, valid for 5 minutes. Add `?kind=admission_letter` for the admission letter. |
+| `GET /api/admin/golden-ink/submissions/:id/file` | `{ "url": "..." }`: a link to that essay, valid for 5 minutes. Add `?kind=admission_letter` for the acceptance fee receipt. |
 
 ## Export command (no website sign-in needed)
 
@@ -109,8 +112,8 @@ npm run golden-ink:export -- --out entries.csv
 ```
 
 - The CSV opens in Excel and Google Sheets. Its last two columns are download links per essay and
-  per admission letter that work for 7 days; run the command again for fresh links.
-- `--files` saves the admission letters next to the essays and skips files already downloaded, so
+  per acceptance fee receipt that work for 7 days; run the command again for fresh links.
+- `--files` saves the receipts next to the essays and skips files already downloaded, so
   re-running only fetches new entries.
 - Read-only: it never changes the database or the bucket. The terminal shows counts and paths only.
 - The CSV holds names, emails and matric numbers: share it only with the organisers.

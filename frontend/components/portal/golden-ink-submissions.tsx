@@ -14,7 +14,11 @@ export type GoldenInkSubmission = {
   submittedAt: string;
   filename: string;
   sizeBytes: number;
-  /** null for entries sent before the form asked for it. */
+  /**
+   * The Freshers' acceptance fee receipt (the API keeps the field's first name). null when there is
+   * none: 200 Level and above don't need one, and early entries weren't asked. Entries from
+   * 24-25 Dec 2026 hold admission letters, which the form asked everyone for then.
+   */
   admissionLetter?: { filename: string; sizeBytes: number } | null;
 };
 
@@ -31,6 +35,14 @@ export function GoldenInkSubmissions({ submissions }: { submissions: GoldenInkSu
     <>
       {goldenInk.categories.map((c) => {
         const rows = submissions.filter((s) => s.category === c.id);
+        // Freshers attach their acceptance fee receipt. 200 Level and above need none, so their table
+        // only has the column for the admission letters some sent on 24-25 Dec 2026.
+        const proof =
+          c.id === "freshers"
+            ? { label: "Acceptance fee receipt", none: "Not asked for yet" }
+            : rows.some((s) => s.admissionLetter)
+              ? { label: "Admission letter", none: "Not needed" }
+              : null;
         return (
           <section key={c.id} aria-labelledby={`entries-${c.id}`} className="mb-10">
             <h2 id={`entries-${c.id}`} className="font-heading text-xl font-semibold text-primary">
@@ -43,7 +55,7 @@ export function GoldenInkSubmissions({ submissions }: { submissions: GoldenInkSu
                 <table className="w-full text-left text-sm">
                   <thead className="bg-brand-tint text-muted-foreground">
                     <tr>
-                      {["Name", "Matric number", "Email", "Question", "Submitted", "Essay", "Admission letter"].map((h) => (
+                      {["Name", "Matric number", "Email", "Question", "Submitted", "Essay", ...(proof ? [proof.label] : [])].map((h) => (
                         <th key={h} scope="col" className="px-4 py-3 font-medium whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -60,16 +72,18 @@ export function GoldenInkSubmissions({ submissions }: { submissions: GoldenInkSu
                           <GoldenInkDownload id={s.id} />
                           <span className="ml-2 text-muted-foreground">{kb(s.sizeBytes)}</span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          {s.admissionLetter ? (
-                            <>
-                              <GoldenInkDownload id={s.id} kind="admission_letter" />
-                              <span className="ml-2 text-muted-foreground">{kb(s.admissionLetter.sizeBytes)}</span>
-                            </>
-                          ) : (
-                            <span className="text-muted-foreground">Not asked for yet</span>
-                          )}
-                        </td>
+                        {proof && (
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            {s.admissionLetter ? (
+                              <>
+                                <GoldenInkDownload id={s.id} kind="admission_letter" />
+                                <span className="ml-2 text-muted-foreground">{kb(s.admissionLetter.sizeBytes)}</span>
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground">{proof.none}</span>
+                            )}
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

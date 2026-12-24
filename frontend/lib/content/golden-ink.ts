@@ -68,7 +68,7 @@ export const goldenInk = {
     "One submission per person.",
     "Deadline: 31st December, 2026.",
     "Submit through the form on this page only.",
-    "Attach a screenshot or photo of your LAUTECH admission letter with your essay.",
+    "Freshers (100 Level): attach a screenshot or photo of your LAUTECH acceptance fee receipt with your essay. 200 Level and above: your matric number is enough.",
   ],
 
   aiPolicy: [
