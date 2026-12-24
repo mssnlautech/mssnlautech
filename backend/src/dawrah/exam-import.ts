@@ -224,11 +224,15 @@ export type ExamImportSettings = {
   passPercent: number;
   /** Let attendees see the correct answers next to theirs under "Check my result". */
   answersReleased: boolean;
+  /** false: the score still shows on certificates, but attendance alone earns one. */
+  requiredForCertificate: boolean;
+  /** The form's time limit; keeps the current one when left out. */
+  durationMinutes?: number;
 };
 
 /**
- * Writes the import, in the caller's transaction: the exam settings (closed, required for the
- * certificate), the questions, one submitted attempt per matched attendee, then every certificate
+ * Writes the import, in the caller's transaction: the exam settings (closed, and required for the
+ * certificate unless settings say otherwise), the questions, one submitted attempt per matched attendee, then every certificate
  * re-checked. Refuses if anyone has already started the exam on the site.
  */
 export async function applyExamImport(
@@ -248,12 +252,12 @@ export async function applyExamImport(
   const [existing] = await tx.select().from(dawrahExam).where(eq(dawrahExam.id, 1)).for("update");
   const exam = {
     title: settings.title ?? existing?.title ?? DAWRAH_EXAM_DEFAULTS.title,
-    durationMinutes: existing?.durationMinutes ?? DAWRAH_EXAM_DEFAULTS.durationMinutes,
+    durationMinutes: settings.durationMinutes ?? existing?.durationMinutes ?? DAWRAH_EXAM_DEFAULTS.durationMinutes,
     passPercent: settings.passPercent,
     examCode: null,
     isOpen: false,
     answersReleased: settings.answersReleased,
-    requiredForCertificate: true,
+    requiredForCertificate: settings.requiredForCertificate,
     updatedAt: now,
   };
   await tx

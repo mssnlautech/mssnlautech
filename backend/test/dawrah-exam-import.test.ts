@@ -132,7 +132,7 @@ describe("Google Forms exam import: into the site", () => {
     expect(plan).toMatchObject({ unmatched: [{ name: "Not listed" }], scoreMismatches: [] });
 
     const now = new Date("2026-12-22T18:00:00Z");
-    const result = await t.db.transaction((tx) => applyExamImport(tx, { questions: qs, plan, settings: { passPercent: 0, answersReleased: true }, now }));
+    const result = await t.db.transaction((tx) => applyExamImport(tx, { questions: qs, plan, settings: { passPercent: 0, answersReleased: true, requiredForCertificate: true }, now }));
     expect(result).toEqual({ questions: 3, attempts: 3 });
 
     // Public exam info: closed, no pass mark, answers out.
@@ -171,7 +171,7 @@ describe("Google Forms exam import: into the site", () => {
     expect(verified.certificate).not.toHaveProperty("attendeeId");
 
     // Never twice: once attempts exist the import refuses, and nothing changes.
-    await expect(t.db.transaction((tx) => applyExamImport(tx, { questions: qs, plan, settings: { passPercent: 0, answersReleased: true }, now }))).rejects.toThrow(
+    await expect(t.db.transaction((tx) => applyExamImport(tx, { questions: qs, plan, settings: { passPercent: 0, answersReleased: true, requiredForCertificate: true }, now }))).rejects.toThrow(
       /already exist/,
     );
 
@@ -187,5 +187,55 @@ describe("Google Forms exam import: into the site", () => {
     expect(await t.db.transaction((tx) => addMissingExamAttempts(tx, { questions: qs, plan: again, now }))).toEqual({ added: 0, alreadyHad: 4 });
     const changed = qs.map((q, i) => (i === 0 ? { ...q, correctIndex: 0 } : q));
     await expect(t.db.transaction((tx) => addMissingExamAttempts(tx, { questions: changed, plan: again, now }))).rejects.toThrow(/differs/);
+  });
+});
+
+describe("Google Forms exam import: not required for the certificate", () => {
+  let t: TestApp;
+  beforeAll(async () => {
+    t = await makeApp();
+  });
+  afterAll(async () => {
+    await t.close();
+  });
+
+  const json = <T = Record<string, unknown>>(res: { body: string }) => JSON.parse(res.body) as T;
+
+  it("gives everyone with enough attendance a certificate; the score shows only for those who sat it", async () => {
+    const admin = await createSignedInUser(t);
+    await giveRole(t.db, admin.body.matricNumber as string, "dawrah_organizer");
+    const cookie = admin.cookie;
+    const attendee = async (days: number[]) => {
+      const email = `optional.taker${nextId()}@gmail.com`;
+      for (const dayNumber of days) {
+        await call(t, "POST", "/api/admin/dawrah/attendance", { officialName: "Optional Taker", email, phoneNumber: "08012345678", dayNumber, present: true }, { cookie });
+      }
+      return email;
+    };
+    const sat = await attendee([1, 2, 3]);
+    const skipped = await attendee([2, 3]);
+    const oneDay = await attendee([3]);
+
+    const qs = questions();
+    const csv = [header, row("12/11/2026 9:00:00", sat, "2 / 3", "Sat", ["Surah Ya-Sin", "Tarteel", "الشعر"]), row("12/11/2026 9:01:00", oneDay, "3 / 3", "One day", ["Surah Ya-Sin", "Tarteel", "القرآن"])].join("\n");
+    const plan = planExamImport(
+      parseGoogleFormsResponses(parseCsv(csv), qs),
+      qs,
+      await t.db.select({ id: dawrahAttendees.id, email: dawrahAttendees.email }).from(dawrahAttendees),
+    );
+    const now = new Date("2026-12-24T10:00:00Z");
+    await t.db.transaction((tx) =>
+      applyExamImport(tx, { questions: qs, plan, settings: { passPercent: 0, answersReleased: true, requiredForCertificate: false, durationMinutes: 10 }, now }),
+    );
+    expect(json(await call(t, "GET", "/api/dawrah/exam"))).toMatchObject({ exam: { durationMinutes: 10, requiredForCertificate: false } });
+
+    await call(t, "PUT", "/api/admin/dawrah/certificates/release", { released: true }, { cookie });
+    const cert = async (email: string) =>
+      json<{ progress: { certificate: null | { examScore: number | null; examTotal: number | null } } }>(
+        await call(t, "POST", "/api/dawrah/lookup", { email, turnstileToken: GOOD_CAPTCHA }),
+      ).progress.certificate;
+    expect(await cert(sat)).toMatchObject({ examScore: 2, examTotal: 3 });
+    expect(await cert(skipped)).toMatchObject({ examScore: null, examTotal: null });
+    expect(await cert(oneDay)).toBeNull();
   });
 });

@@ -32,7 +32,7 @@ const USAGE = [
   "  npm run dawrah:certificates -- --status | --release | --hide",
   "  npm run dawrah:exam-import -- --questions <questions.csv> --responses <responses.csv> [--alias <form-email>=<attendee-gmail>]...",
   "      [--pass-percent <0-100>] [--release-answers] [--title <title>] [--utc-offset +01:00] [--day-first] [--report <file.csv>]",
-  "      [--add-missing] [--apply]",
+  "      [--not-required] [--duration <minutes>] [--add-missing] [--apply]",
   "",
 ].join("\n");
 
@@ -67,6 +67,8 @@ function parseCommandArgs() {
       report: { type: "string" },
       apply: { type: "boolean", default: false },
       "add-missing": { type: "boolean", default: false },
+      "not-required": { type: "boolean", default: false },
+      duration: { type: "string" },
     },
     strict: true,
   });
@@ -220,6 +222,11 @@ async function runExamImport(
     process.stderr.write("--pass-percent must be a whole number from 0 to 100.\n");
     process.exit(1);
   }
+  const durationMinutes = values.duration === undefined ? undefined : Number(values.duration);
+  if (durationMinutes !== undefined && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 300)) {
+    process.stderr.write("--duration must be a whole number of minutes from 1 to 300.\n");
+    process.exit(1);
+  }
   const aliases = new Map<string, string>();
   for (const pair of values.alias ?? []) {
     const [from, to, extra] = pair.split("=").map((s) => s.trim().toLowerCase());
@@ -284,13 +291,20 @@ async function runExamImport(
     applyExamImport(tx, {
       questions,
       plan,
-      settings: { title: values.title, passPercent, answersReleased: values["release-answers"] },
+      settings: {
+        title: values.title,
+        passPercent,
+        answersReleased: values["release-answers"],
+        requiredForCertificate: !values["not-required"],
+        durationMinutes,
+      },
       now: new Date(),
     }),
   );
   const overview = await listDawrahAdminOverview(db);
   process.stdout.write(
-    `Imported ${result.questions} question(s) and ${result.attempts} submitted attempt(s). The exam is closed` +
+    `Imported ${result.questions} question(s) and ${result.attempts} submitted attempt(s). The exam is closed, ` +
+      `${values["not-required"] ? "not required for the certificate" : "required for the certificate"}` +
       `${values["release-answers"] ? " and attendees can see the correct answers" : ""}.\n` +
       `Certificates now: ${overview.stats.eligibleCount} of ${overview.stats.totalAttendees} attendees qualify.\n`,
   );
