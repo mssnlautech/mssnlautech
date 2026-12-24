@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, date, index, integer, pgEnum, pgTable, smallint, text, unique, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, integer, pgEnum, pgTable, smallint, text, unique, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { pk, randomCode, timestamps, tstz } from "./_shared";
 
 export const goldenInkSubmissionStatusEnum = pgEnum("golden_ink_submission_status", [
@@ -10,7 +10,14 @@ export const goldenInkSubmissionStatusEnum = pgEnum("golden_ink_submission_statu
 ]);
 /** Decided by the entrant's level: 100 Level is "freshers", everyone else "main". Each has its own three questions. */
 export const goldenInkCategoryEnum = pgEnum("golden_ink_category", ["freshers", "main"]);
-export const goldenInkFileKindEnum = pgEnum("golden_ink_file_kind", ["essay", "first_draft"]);
+export const goldenInkFileKindEnum = pgEnum("golden_ink_file_kind", ["essay", "first_draft", "admission_letter"]);
+
+/**
+ * "This file is the admission letter", compared as text: comparing the enum to a label that
+ * migration 0017 hasn't added yet is an error in Postgres, and the backend may deploy before the
+ * migration runs. Inserts only happen once the new form (which needs the migration) sends a letter.
+ */
+export const isAdmissionLetter = (kind: AnyPgColumn) => sql`${kind}::text = 'admission_letter'`;
 export const goldenInkCertificateStatusEnum = pgEnum("golden_ink_certificate_status", [
   "participant",
   "first_place",
@@ -52,8 +59,8 @@ export const goldenInkSubmissions = pgTable(
 );
 
 /**
- * A submission's files. The 2026 rules ask for the essay only ("first_draft" is from an earlier
- * draft of the rules and is unused). Metadata only; the object key points into storage.
+ * A submission's files: the essay and a screenshot of the admission letter ("first_draft" is from
+ * an earlier draft of the rules and is unused). Metadata only; the object key points into storage.
  */
 export const goldenInkFiles = pgTable(
   "golden_ink_files",

@@ -68,6 +68,7 @@ export const goldenInk = {
     "One submission per person.",
     "Deadline: 31st December, 2026.",
     "Submit through the form on this page only.",
+    "Attach a screenshot or photo of your LAUTECH admission letter with your essay.",
   ],
 
   aiPolicy: [

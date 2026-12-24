@@ -23,21 +23,36 @@ Both sit behind the proxy secret and the Origin check like every other route. No
   "question": 2,
   "confirmOriginal": true,
   "file": { "name": "essay.docx", "size": 48213 },
+  "admissionLetter": { "name": "Screenshot.png", "size": 120000 },
   "turnstileToken": "..."
 }
 ```
 
 - `category` is `freshers` (100 Level) or `main` (200 Level and above); `question` is 1, 2 or 3 within that category.
 - `file.name` must end in `.pdf`, `.doc` or `.docx`; `file.size` is at most 5 MB.
+- `admissionLetter` is a screenshot or photo of the entrant's admission letter: `.jpg`, `.jpeg`,
+  `.png`, `.webp`, `.heic`, `.heif` or `.pdf`, at most 5 MB. The form requires it. The API still
+  accepts entries without one, so the form deployed before it was added keeps working; make it
+  required in `src/domain/golden-ink.ts` once the new form is live.
 - Limited to 15 attempts an hour per address, then Turnstile is verified (fail closed).
 
 Answers `200` with where to upload:
 
 ```json
-{ "id": "<uuid>", "upload": { "method": "PUT", "url": "https://...", "headers": { "content-type": "application/pdf" } }, "expiresInSec": 600 }
+{
+  "id": "<uuid>",
+  "upload": { "method": "PUT", "url": "https://...", "headers": { "content-type": "application/pdf" } },
+  "uploads": {
+    "essay": { "method": "PUT", "url": "https://...", "headers": { "content-type": "application/pdf" } },
+    "admissionLetter": { "method": "PUT", "url": "https://...", "headers": { "content-type": "image/png" } }
+  },
+  "expiresInSec": 600
+}
 ```
 
-The browser must `PUT` the file to `upload.url` with exactly those headers within 10 minutes.
+The browser must `PUT` each file to its URL with exactly those headers within 10 minutes. `upload`
+is the essay again, for the older form; `uploads.admissionLetter` is `null` when no letter was sent.
+The letter is stored next to the essay, its key ending in `-admission-letter.<ext>`.
 
 | Status | Code | Meaning |
 | --- | --- | --- |
@@ -52,9 +67,10 @@ matric number reuses the row and issues a new upload URL.
 
 ### `POST /api/golden-ink/submissions/:id/complete`
 
-Called after the upload. The API checks the object exists in R2 and is within the size limit, marks
-the entry `received` and emails a confirmation. Safe to repeat. `409 upload_missing` if nothing
-was uploaded; `413 file_too_large` (and the object is deleted) if it is over 5 MB.
+Called after the uploads. The API checks the essay (and the admission letter, if one was declared)
+exist in R2 and are within the size limit, marks the entry `received` and emails a confirmation.
+Safe to repeat. `409 upload_missing` if a file was not uploaded; `413 file_too_large` (and the
+object is deleted) if one is over 5 MB.
 
 ## Organiser routes (signed in)
 
@@ -76,9 +92,9 @@ same list inside the member portal when it is on.
 
 | Route | Answer |
 | --- | --- |
-| `GET /api/admin/golden-ink/submissions` | Every finished entry: name, matric number, email, category, question, status, time, file name and size. |
+| `GET /api/admin/golden-ink/submissions` | Every finished entry: name, matric number, email, category, question, status, time, file name and size, and `admissionLetter` (`{ filename, sizeBytes }`, or `null` for entries sent before it was asked for). |
 | `GET /api/admin/golden-ink/submissions.csv` | The same as a CSV download (opens in Excel and Google Sheets). |
-| `GET /api/admin/golden-ink/submissions/:id/file` | `{ "url": "..." }`: a link to that essay, valid for 5 minutes. |
+| `GET /api/admin/golden-ink/submissions/:id/file` | `{ "url": "..." }`: a link to that essay, valid for 5 minutes. Add `?kind=admission_letter` for the admission letter. |
 
 ## Export command (no website sign-in needed)
 
@@ -92,9 +108,10 @@ npm run golden-ink:export -- --files essays   # also saves every essay into essa
 npm run golden-ink:export -- --out entries.csv
 ```
 
-- The CSV opens in Excel and Google Sheets. Its last column is a download link per essay that works
-  for 7 days; run the command again for fresh links.
-- `--files` skips essays already downloaded, so re-running only fetches new entries.
+- The CSV opens in Excel and Google Sheets. Its last two columns are download links per essay and
+  per admission letter that work for 7 days; run the command again for fresh links.
+- `--files` saves the admission letters next to the essays and skips files already downloaded, so
+  re-running only fetches new entries.
 - Read-only: it never changes the database or the bucket. The terminal shows counts and paths only.
 - The CSV holds names, emails and matric numbers: share it only with the organisers.
 

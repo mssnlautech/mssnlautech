@@ -26,8 +26,28 @@ export const GOLDEN_INK_FILE_TYPES = {
 
 export type GoldenInkExtension = keyof typeof GOLDEN_INK_FILE_TYPES;
 
+/** The admission letter: a screenshot or photo, or the PDF. */
+export const GOLDEN_INK_LETTER_TYPES = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  heic: "image/heic",
+  heif: "image/heif",
+  pdf: "application/pdf",
+} as const;
+
+export type GoldenInkLetterExtension = keyof typeof GOLDEN_INK_LETTER_TYPES;
+
 export const fileExtension = (filename: string) => /\.([A-Za-z0-9]+)$/.exec(filename.trim())?.[1]?.toLowerCase() ?? "";
 const isAllowedExtension = (ext: string): ext is GoldenInkExtension => ext in GOLDEN_INK_FILE_TYPES;
+const isLetterExtension = (ext: string): ext is GoldenInkLetterExtension => ext in GOLDEN_INK_LETTER_TYPES;
+
+const fileSize = z
+  .number()
+  .int()
+  .min(1, "That file is empty.")
+  .max(GOLDEN_INK_MAX_FILE_BYTES, `The file must be ${GOLDEN_INK_MAX_FILE_BYTES / 1024 / 1024} MB or smaller.`);
 
 /** Upper-case with spaces removed, so "2024 000 123" and "2024000123" are the same entrant. */
 export const normaliseMatric = (matric: string) => matric.replace(/\s+/g, "").toUpperCase();
@@ -46,19 +66,30 @@ export const goldenInkSubmissionSchema = z.object({
   file: z
     .object({
       name: z.string().trim().min(1, "Choose your essay file.").max(255, "That file name is too long."),
-      size: z
-        .number()
-        .int()
-        .min(1, "That file is empty.")
-        .max(GOLDEN_INK_MAX_FILE_BYTES, `The file must be ${GOLDEN_INK_MAX_FILE_BYTES / 1024 / 1024} MB or smaller.`),
+      size: fileSize,
     })
     .refine((f) => isAllowedExtension(fileExtension(f.name)), { path: ["name"], message: "Upload a PDF or Word document (.pdf, .doc or .docx)." }),
+  // The form requires it. Optional here only so the form already on the site (which doesn't send
+  // one) keeps working until the new form is deployed; make it required after that.
+  admissionLetter: z
+    .object({
+      name: z.string().trim().min(1, "Choose your admission letter.").max(255, "That file name is too long."),
+      size: fileSize,
+    })
+    .refine((f) => isLetterExtension(fileExtension(f.name)), {
+      path: ["name"],
+      message: "Upload a screenshot or photo (.jpg, .png, .webp, .heic) or a PDF of your admission letter.",
+    })
+    .optional(),
 });
 
 export type GoldenInkSubmissionInput = z.output<typeof goldenInkSubmissionSchema>;
 
-/** Where an essay lives in the bucket. Readable, so the bucket can be browsed by category and matric number. */
-export function essayObjectKey(p: { category: string; matricNumber: string; fullName: string; extension: string; random: string }) {
+/**
+ * Where an entry's file lives in the bucket. Readable, so the bucket can be browsed by category and
+ * matric number; the admission letter sits next to the essay with "-admission-letter" added.
+ */
+export function essayObjectKey(p: { category: string; matricNumber: string; fullName: string; extension: string; random: string; suffix?: "admission-letter" }) {
   const name = p.fullName
     .normalize("NFKD")
     .replace(/[^A-Za-z0-9]+/g, "-")
@@ -66,5 +97,5 @@ export function essayObjectKey(p: { category: string; matricNumber: string; full
     .slice(0, 60)
     .toLowerCase();
   const matric = p.matricNumber.replace(/[^A-Z0-9]/g, "-");
-  return `golden-ink/2026/${p.category}/${matric}-${name || "entrant"}-${p.random}.${p.extension}`;
+  return `golden-ink/2026/${p.category}/${matric}-${name || "entrant"}-${p.random}${p.suffix ? `-${p.suffix}` : ""}.${p.extension}`;
 }

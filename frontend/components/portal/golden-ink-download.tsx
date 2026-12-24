@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { apiRequest } from "@/lib/api/client";
 
-/** Asks the backend for a short-lived link to one essay, then lets the browser download it. */
-export function GoldenInkDownload({ id }: { id: string }) {
+/** Asks the backend for a short-lived link to one essay (or admission letter), then lets the browser download it. */
+export function GoldenInkDownload({ id, kind = "essay" }: { id: string; kind?: "essay" | "admission_letter" }) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
 
   async function download() {
     setState("busy");
-    const res = await apiRequest<{ url: string }>(`/api/admin/golden-ink/submissions/${id}/file`);
+    const res = await apiRequest<{ url: string }>(`/api/admin/golden-ink/submissions/${id}/file${kind === "essay" ? "" : `?kind=${kind}`}`);
     if (!res.ok) return setState("failed");
     setState("idle");
     window.location.assign(res.data.url);
