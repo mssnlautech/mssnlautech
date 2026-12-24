@@ -9,16 +9,18 @@ import type { Background, Mailer } from "../auth/mailer";
 import { consume, limiterKey, policies } from "../auth/rate-limit";
 import type { TurnstileVerifier } from "../auth/turnstile";
 import type { Database } from "../db";
-import { goldenInkFiles, goldenInkSubmissions } from "../db/schema";
+import { goldenInkFiles, goldenInkSubmissions, isAdmissionLetter } from "../db/schema";
 import {
   GOLDEN_INK_CATEGORY_LABELS,
   GOLDEN_INK_DEADLINE,
   GOLDEN_INK_FILE_TYPES,
+  GOLDEN_INK_LETTER_TYPES,
   GOLDEN_INK_MAX_FILE_BYTES,
   essayObjectKey,
   fileExtension,
   goldenInkSubmissionSchema,
   type GoldenInkExtension,
+  type GoldenInkLetterExtension,
 } from "../domain/golden-ink";
 import type { Env } from "../env";
 import { uniqueViolation } from "../lib/db-errors";
@@ -46,6 +48,7 @@ const DOWNLOAD_URL_TTL_SEC = 5 * 60;
 
 const startBody = goldenInkSubmissionSchema.extend({ turnstileToken: z.string().max(2048).optional() });
 const idParams = z.object({ id: z.uuid() });
+const fileQuery = z.object({ kind: z.enum(["essay", "admission_letter"]).default("essay") });
 
 const unavailable = () => new AppError(503, "golden_ink_unavailable", "Submissions are not open on the website yet. Please check back shortly.");
 const alreadySubmitted = () =>
@@ -90,6 +93,24 @@ export function goldenInkRoutes(deps: GoldenInkRouteDeps): FastifyPluginAsync {
         originalityConfirmedAt: now(),
       };
       const file = { objectKey, originalFilename: body.file.name, sizeBytes: body.file.size, contentType };
+      const letter = body.admissionLetter
+        ? (() => {
+            const ext = fileExtension(body.admissionLetter.name) as GoldenInkLetterExtension;
+            return {
+              objectKey: essayObjectKey({
+                category: body.category,
+                matricNumber: body.matricNumber,
+                fullName: body.fullName,
+                extension: ext,
+                random: randomBytes(6).toString("hex"),
+                suffix: "admission-letter",
+              }),
+              originalFilename: body.admissionLetter.name,
+              sizeBytes: body.admissionLetter.size,
+              contentType: GOLDEN_INK_LETTER_TYPES[ext],
+            };
+          })()
+        : null;
 
       let id: string;
       try {
@@ -113,6 +134,15 @@ export function goldenInkRoutes(deps: GoldenInkRouteDeps): FastifyPluginAsync {
             .insert(goldenInkFiles)
             .values({ submissionId, kind: "essay", ...file })
             .onConflictDoUpdate({ target: [goldenInkFiles.submissionId, goldenInkFiles.kind], set: file });
+          if (letter) {
+            await tx
+              .insert(goldenInkFiles)
+              .values({ submissionId, kind: "admission_letter", ...letter })
+              .onConflictDoUpdate({ target: [goldenInkFiles.submissionId, goldenInkFiles.kind], set: letter });
+          } else {
+            // A retry without a letter: drop one left from an earlier, unfinished try.
+            await tx.delete(goldenInkFiles).where(and(eq(goldenInkFiles.submissionId, submissionId), isAdmissionLetter(goldenInkFiles.kind)));
+          }
           return submissionId;
         });
       } catch (err) {
@@ -121,8 +151,16 @@ export function goldenInkRoutes(deps: GoldenInkRouteDeps): FastifyPluginAsync {
         throw err;
       }
 
-      const url = await store.presignUpload(objectKey, { contentType, expiresInSec: UPLOAD_URL_TTL_SEC });
-      return { id, upload: { method: "PUT", url, headers: { "content-type": contentType } }, expiresInSec: UPLOAD_URL_TTL_SEC };
+      const upload = { method: "PUT", url: await store.presignUpload(objectKey, { contentType, expiresInSec: UPLOAD_URL_TTL_SEC }), headers: { "content-type": contentType } };
+      const letterUpload = letter
+        ? {
+            method: "PUT",
+            url: await store.presignUpload(letter.objectKey, { contentType: letter.contentType, expiresInSec: UPLOAD_URL_TTL_SEC }),
+            headers: { "content-type": letter.contentType },
+          }
+        : null;
+      // `upload` (the essay) stays for the form already on the site; the new form reads `uploads`.
+      return { id, upload, uploads: { essay: upload, admissionLetter: letterUpload }, expiresInSec: UPLOAD_URL_TTL_SEC };
     });
 
     app.post("/api/golden-ink/submissions/:id/complete", async (request) => {
@@ -155,13 +193,29 @@ export function goldenInkRoutes(deps: GoldenInkRouteDeps): FastifyPluginAsync {
         throw new AppError(413, "file_too_large", `The file must be ${GOLDEN_INK_MAX_FILE_BYTES / 1024 / 1024} MB or smaller.`);
       }
 
+      const [letter] = await db
+        .select({ id: goldenInkFiles.id, objectKey: goldenInkFiles.objectKey })
+        .from(goldenInkFiles)
+        .where(and(eq(goldenInkFiles.submissionId, id), isAdmissionLetter(goldenInkFiles.kind)));
+      const letterObject = letter ? await store.head(letter.objectKey) : null;
+      if (letter && (!letterObject || letterObject.sizeBytes === 0)) {
+        throw new AppError(409, "upload_missing", "We did not receive your admission letter. Please submit the form again.");
+      }
+      if (letter && letterObject && letterObject.sizeBytes > GOLDEN_INK_MAX_FILE_BYTES) {
+        await store.remove(letter.objectKey).catch(() => undefined);
+        throw new AppError(413, "file_too_large", `The admission letter must be ${GOLDEN_INK_MAX_FILE_BYTES / 1024 / 1024} MB or smaller.`);
+      }
+
       const updated = await db.transaction(async (tx) => {
         const done = await tx
           .update(goldenInkSubmissions)
           .set({ status: "received" })
           .where(and(eq(goldenInkSubmissions.id, id), eq(goldenInkSubmissions.status, "pending_upload")))
           .returning({ id: goldenInkSubmissions.id });
-        if (done.length > 0) await tx.update(goldenInkFiles).set({ sizeBytes: object.sizeBytes }).where(eq(goldenInkFiles.id, row.fileId));
+        if (done.length > 0) {
+          await tx.update(goldenInkFiles).set({ sizeBytes: object.sizeBytes }).where(eq(goldenInkFiles.id, row.fileId));
+          if (letter && letterObject) await tx.update(goldenInkFiles).set({ sizeBytes: letterObject.sizeBytes }).where(eq(goldenInkFiles.id, letter.id));
+        }
         return done.length > 0;
       });
       if (updated) {
@@ -182,7 +236,12 @@ export function goldenInkAdminRoutes(deps: Pick<GoldenInkRouteDeps, "db" | "stor
   return async (app) => {
     app.get("/api/admin/golden-ink/submissions", guard, async () => {
       const rows = await listGoldenInkEntries(db);
-      return { submissions: rows.map(({ objectKey: _key, ...r }) => r) };
+      return {
+        submissions: rows.map(({ objectKey: _key, letterObjectKey: _letterKey, letterFilename, letterSizeBytes, ...r }) => ({
+          ...r,
+          admissionLetter: letterFilename !== null && letterSizeBytes !== null ? { filename: letterFilename, sizeBytes: letterSizeBytes } : null,
+        })),
+      };
     });
 
     app.get("/api/admin/golden-ink/submissions.csv", guard, async (_request, reply) => {
@@ -193,15 +252,16 @@ export function goldenInkAdminRoutes(deps: Pick<GoldenInkRouteDeps, "db" | "stor
       return goldenInkCsv(rows);
     });
 
-    /** A short-lived link to one essay. */
+    /** A short-lived link to one entry's essay, or (?kind=admission_letter) its admission letter. */
     app.get("/api/admin/golden-ink/submissions/:id/file", guard, async (request) => {
       if (!store) throw unavailable();
       const { id } = parseInput(idParams, request.params);
+      const { kind } = parseInput(fileQuery, request.query);
       const [row] = await db
         .select({ objectKey: goldenInkFiles.objectKey, filename: goldenInkFiles.originalFilename, matricNumber: goldenInkSubmissions.matricNumber, status: goldenInkSubmissions.status })
         .from(goldenInkFiles)
         .innerJoin(goldenInkSubmissions, eq(goldenInkSubmissions.id, goldenInkFiles.submissionId))
-        .where(and(eq(goldenInkFiles.submissionId, id), eq(goldenInkFiles.kind, "essay")));
+        .where(and(eq(goldenInkFiles.submissionId, id), kind === "essay" ? eq(goldenInkFiles.kind, "essay") : isAdmissionLetter(goldenInkFiles.kind)));
       if (!row || row.status === "pending_upload") throw notFound();
       const filename = `${row.matricNumber.replace(/[^A-Z0-9]/g, "-")}-${row.filename}`;
       return { url: await store.presignDownload(row.objectKey, { filename, expiresInSec: DOWNLOAD_URL_TTL_SEC }), expiresInSec: DOWNLOAD_URL_TTL_SEC };

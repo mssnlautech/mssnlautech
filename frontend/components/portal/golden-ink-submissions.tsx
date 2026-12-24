@@ -14,7 +14,11 @@ export type GoldenInkSubmission = {
   submittedAt: string;
   filename: string;
   sizeBytes: number;
+  /** null for entries sent before the form asked for it. */
+  admissionLetter?: { filename: string; sizeBytes: number } | null;
 };
+
+const kb = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 export const goldenInkEntryCount = (n: number) => `${n} ${n === 1 ? "entry" : "entries"} received so far.`;
 
@@ -39,7 +43,7 @@ export function GoldenInkSubmissions({ submissions }: { submissions: GoldenInkSu
                 <table className="w-full text-left text-sm">
                   <thead className="bg-brand-tint text-muted-foreground">
                     <tr>
-                      {["Name", "Matric number", "Email", "Question", "Submitted", "Essay"].map((h) => (
+                      {["Name", "Matric number", "Email", "Question", "Submitted", "Essay", "Admission letter"].map((h) => (
                         <th key={h} scope="col" className="px-4 py-3 font-medium whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
@@ -54,7 +58,17 @@ export function GoldenInkSubmissions({ submissions }: { submissions: GoldenInkSu
                         <td className="px-4 py-3 whitespace-nowrap">{formatDate(s.submittedAt)}</td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <GoldenInkDownload id={s.id} />
-                          <span className="ml-2 text-muted-foreground">{Math.max(1, Math.round(s.sizeBytes / 1024))} KB</span>
+                          <span className="ml-2 text-muted-foreground">{kb(s.sizeBytes)}</span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {s.admissionLetter ? (
+                            <>
+                              <GoldenInkDownload id={s.id} kind="admission_letter" />
+                              <span className="ml-2 text-muted-foreground">{kb(s.admissionLetter.sizeBytes)}</span>
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground">Not asked for yet</span>
+                          )}
                         </td>
                       </tr>
                     ))}

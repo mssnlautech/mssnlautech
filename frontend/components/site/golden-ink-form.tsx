@@ -15,27 +15,37 @@ import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
 // The Golden Ink submission form. Three steps, all from the browser:
-//   1. POST /api/golden-ink/submissions       the details; the backend answers with an upload URL
-//   2. PUT  <upload URL>                      the essay, straight to object storage
+//   1. POST /api/golden-ink/submissions       the details; the backend answers with upload URLs
+//   2. PUT  <upload URLs>                     the essay and the admission letter, straight to object storage
 //   3. POST /api/golden-ink/submissions/:id/complete   the backend checks the file arrived
 // Rules are enforced by the backend (backend/src/domain/golden-ink.ts); the checks here are for
 // quick feedback only.
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const FILE_EXTENSIONS = [".pdf", ".doc", ".docx"];
+const LETTER_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".pdf"];
 const deadline = new Date(goldenInk.deadline).getTime();
 
-type Started = { id: string; upload: { method: "PUT"; url: string; headers: Record<string, string> } };
+type Upload = { method: "PUT"; url: string; headers: Record<string, string> };
+type Started = { id: string; upload: Upload; uploads?: { essay: Upload; admissionLetter: Upload | null } };
 type Step = "details" | "upload" | "confirm";
-const stepLabel: Record<Step, string> = { details: "Checking your details…", upload: "Uploading your essay…", confirm: "Finishing up…" };
+const stepLabel: Record<Step, string> = { details: "Checking your details…", upload: "Uploading your files…", confirm: "Finishing up…" };
+
+const put = (upload: Upload, body: File) =>
+  fetch(upload.url, { method: "PUT", headers: upload.headers, body })
+    .then((res) => res.ok)
+    .catch(() => false);
 
 const fieldError = (name: string, message: string): FormState => ({ status: "error", message: "Please fix the highlighted fields.", fieldErrors: { [name]: [message] } });
 
-/** The backend names file problems "file.name" and "file.size"; the form has one file field. */
+/** The backend names file problems "file.name", "admissionLetter.size" and so on; the form has one field for each file. */
 function withFileErrors(state: FormState): FormState {
-  const errors = state.fieldErrors;
-  const file = [...(errors?.["file.name"] ?? []), ...(errors?.["file.size"] ?? []), ...(errors?.file ?? [])];
-  return file.length > 0 ? { ...state, fieldErrors: { ...errors, file } } : state;
+  let errors = state.fieldErrors;
+  for (const field of ["file", "admissionLetter"]) {
+    const messages = [...(errors?.[`${field}.name`] ?? []), ...(errors?.[`${field}.size`] ?? []), ...(errors?.[field] ?? [])];
+    if (messages.length > 0) errors = { ...errors, [field]: messages };
+  }
+  return errors === state.fieldErrors ? state : { ...state, fieldErrors: errors };
 }
 
 /** Submit section of the Golden Ink page: the form while entries are open, a notice otherwise. */
@@ -68,12 +78,18 @@ const GoldenInkForm = memo(function GoldenInkForm() {
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? "").trim();
     const file = data.get("file");
+    const letter = data.get("admissionLetter");
 
     void run(async () => {
       if (!data.get("question")) return fieldError("question", "Choose the question you answered.");
       if (!(file instanceof File) || file.size === 0) return fieldError("file", "Choose your essay file.");
       if (!FILE_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext))) return fieldError("file", "Upload a PDF or Word document (.pdf, .doc or .docx).");
       if (file.size > MAX_FILE_BYTES) return fieldError("file", "The file must be 5 MB or smaller.");
+      if (!(letter instanceof File) || letter.size === 0) return fieldError("admissionLetter", "Add a screenshot or photo of your admission letter.");
+      if (!LETTER_EXTENSIONS.some((ext) => letter.name.toLowerCase().endsWith(ext))) {
+        return fieldError("admissionLetter", "Upload a screenshot or photo (.jpg, .png, .webp, .heic) or a PDF of your admission letter.");
+      }
+      if (letter.size > MAX_FILE_BYTES) return fieldError("admissionLetter", "The admission letter must be 5 MB or smaller.");
       if (data.get("confirmOriginal") !== "on") return fieldError("confirmOriginal", "Confirm that you wrote the essay yourself.");
       const token = turnstile.current?.token();
       if (!token) return { status: "error", message: "Please complete the security check, then press Submit again." };
@@ -90,6 +106,7 @@ const GoldenInkForm = memo(function GoldenInkForm() {
           question: Number(data.get("question")),
           confirmOriginal: true,
           file: { name: file.name, size: file.size },
+          admissionLetter: { name: letter.name, size: letter.size },
           turnstileToken: token,
         },
       });
@@ -98,11 +115,12 @@ const GoldenInkForm = memo(function GoldenInkForm() {
       if (!started.ok) return withFileErrors(failureState(started.error));
 
       setStep("upload");
-      const uploaded = await fetch(started.data.upload.url, { method: "PUT", headers: started.data.upload.headers, body: file })
-        .then((res) => res.ok)
-        .catch(() => false);
-      if (!uploaded) {
-        return { status: "error", message: "Your essay did not finish uploading. Check your connection, complete the security check and press Submit again." };
+      const letterUpload = started.data.uploads?.admissionLetter;
+      if (!letterUpload) return { status: "error", message: "We couldn't take your admission letter just now. Please try again in a few minutes." };
+      const [essayDone, letterDone] = await Promise.all([put(started.data.upload, file), put(letterUpload, letter)]);
+      if (!essayDone || !letterDone) {
+        const what = !essayDone && !letterDone ? "Your files" : !essayDone ? "Your essay" : "Your admission letter";
+        return { status: "error", message: `${what} did not finish uploading. Check your connection, complete the security check and press Submit again.` };
       }
 
       setStep("confirm");
@@ -206,6 +224,26 @@ const GoldenInkForm = memo(function GoldenInkForm() {
           PDF or Word (.pdf, .doc, .docx), 5 MB or smaller. Maximum {goldenInk.maxWords.toLocaleString("en-NG")} words.
         </p>
         <FieldError errors={errors("file")} />
+      </div>
+
+      <div data-invalid={!!errors("admissionLetter") || undefined} className="flex flex-col gap-2">
+        <label htmlFor="field-admission-letter" className="text-sm font-medium">
+          Admission letter
+        </label>
+        <input
+          id="field-admission-letter"
+          name="admissionLetter"
+          type="file"
+          accept="image/*,.heic,.heif,.pdf,application/pdf"
+          aria-invalid={!!errors("admissionLetter") || undefined}
+          aria-describedby="field-admission-letter-description"
+          required
+          className="w-full rounded-lg border border-input bg-card text-base file:mr-4 file:h-11 file:cursor-pointer file:border-0 file:bg-brand-tint file:px-4 file:font-medium file:text-primary aria-invalid:border-destructive"
+        />
+        <p id="field-admission-letter-description" className="text-sm text-muted-foreground">
+          A screenshot or photo of your LAUTECH admission letter (JPG, PNG, WebP, HEIC or PDF), 5 MB or smaller.
+        </p>
+        <FieldError errors={errors("admissionLetter")} />
       </div>
 
       <div data-invalid={!!errors("confirmOriginal") || undefined} className="flex flex-col gap-2">

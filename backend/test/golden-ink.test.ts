@@ -251,3 +251,91 @@ describe("golden ink export command", () => {
     }
   });
 });
+
+describe("golden ink admission letter", () => {
+  type StartedBoth = Started & { uploads: { essay: Started["upload"]; admissionLetter: Started["upload"] | null } };
+
+  it("takes a screenshot of the admission letter next to the essay, checks both arrived, and shows it to staff", async () => {
+    const body = entry({ fullName: "Hauwa Musa", admissionLetter: { name: "Screenshot 2026-12-20.PNG", size: 120_000 } });
+    const started = json<StartedBoth>(await start(body));
+    // The form already on the site reads `upload`; it is still the essay.
+    expect(started.uploads.essay).toEqual(started.upload);
+    const letter = started.uploads.admissionLetter!;
+    expect(letter.url).toContain(`golden-ink/2026/freshers/${body.matricNumber}-hauwa-musa-`);
+    expect(letter.url).toMatch(/-admission-letter\.png\?/);
+    expect(letter.headers["content-type"]).toBe("image/png");
+
+    // The essay alone is not enough.
+    bucket.upload(started.upload.url, 48_000);
+    const missing = await complete(started.id);
+    expect(code(missing)).toBe("upload_missing");
+    expect(json<{ error: { message: string } }>(missing).error.message).toContain("admission letter");
+    bucket.upload(letter.url, 118_500);
+    expect(json(await complete(started.id))).toMatchObject({ status: "received" });
+
+    const staff = await createSignedInUser(t);
+    await giveRole(t.db, staff.body.matricNumber, "golden_ink_editor");
+    const get = (path: string) => call(t, "GET", path, undefined, { cookie: staff.cookie });
+    const rows = json<{ submissions: Record<string, unknown>[] }>(await get("/api/admin/golden-ink/submissions")).submissions;
+    const mine = rows.find((r) => r.id === started.id)!;
+    expect(mine.admissionLetter).toEqual({ filename: "Screenshot 2026-12-20.PNG", sizeBytes: 118_500 });
+    expect(mine).not.toHaveProperty("letterObjectKey");
+    expect(rows.filter((r) => r.admissionLetter === null).length).toBeGreaterThan(0);
+
+    const link = json<{ url: string }>(await get(`/api/admin/golden-ink/submissions/${started.id}/file?kind=admission_letter`)).url;
+    expect(link).toMatch(/-admission-letter\.png\?signed=get/);
+    expect(json<{ url: string }>(await get(`/api/admin/golden-ink/submissions/${started.id}/file`)).url).toMatch(/\.docx\?signed=get/);
+    expect((await get(`/api/admin/golden-ink/submissions/${started.id}/file?kind=first_draft`)).statusCode).toBe(400);
+    const essayOnly = rows.find((r) => r.admissionLetter === null)!;
+    expect((await get(`/api/admin/golden-ink/submissions/${essayOnly.id as string}/file?kind=admission_letter`)).statusCode).toBe(404);
+
+    const csv = (await get("/api/admin/golden-ink/submissions.csv")).body;
+    expect(csv.split("\r\n")[0]).toContain("Admission letter file,Admission letter storage key");
+    expect(csv).toContain(",Screenshot 2026-12-20.PNG,golden-ink/2026/freshers/");
+  });
+
+  it("refuses a letter that isn't an image or PDF, and forgets a letter from an unfinished try", async () => {
+    const bad = await start(entry({ admissionLetter: { name: "letter.exe", size: 10 } }));
+    expect(bad.statusCode).toBe(400);
+    expect(JSON.stringify(json(bad))).toContain("admissionLetter.name");
+    expect((await start(entry({ admissionLetter: { name: "letter.jpg", size: GOLDEN_INK_MAX_FILE_BYTES + 1 } }))).statusCode).toBe(400);
+
+    // First try with a letter never finished; the retry (the old form) sends none.
+    const base = entry();
+    expect((await start({ ...base, admissionLetter: { name: "letter.pdf", size: 9_000 } })).statusCode).toBe(200);
+    const retry = json<StartedBoth>(await start(base));
+    expect(retry.uploads.admissionLetter).toBeNull();
+    bucket.upload(retry.upload.url, 48_000);
+    expect(json(await complete(retry.id))).toMatchObject({ status: "received" });
+  });
+
+  it("puts letter links in the export CSV and saves the letters with the essays", async () => {
+    const { mkdtemp, readdir, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { downloadEssays, essayLinks, goldenInkCsv, listGoldenInkEntries } = await import("../src/admin/golden-ink-export");
+
+    const body = entry({ fullName: "Bisi Lawal", category: "main", admissionLetter: { name: "admission.jpeg", size: 4 } });
+    const started = json<StartedBoth>(await start(body));
+    bucket.upload(started.upload.url, 3);
+    bucket.upload(started.uploads.admissionLetter!.url, 4);
+    expect((await complete(started.id)).statusCode).toBe(200);
+
+    const rows = (await listGoldenInkEntries(t.db)).filter((r) => r.id === started.id);
+    const links = await essayLinks(bucket.store, rows, new Date("2026-12-24T10:00:00Z"));
+    expect(links.letterHeader).toBe("Admission letter link (works until 2026-12-31)");
+    const csv = goldenInkCsv(rows, links);
+    expect(csv).toContain(`name=${encodeURIComponent(`${body.matricNumber}-admission-letter-admission.jpeg`)}`);
+
+    const dir = await mkdtemp(join(tmpdir(), "golden-ink-"));
+    try {
+      const fetchImpl = (async () => new Response("abc")) as unknown as typeof fetch;
+      expect(await downloadEssays(bucket.store, rows, dir, fetchImpl)).toEqual({ downloaded: 2, skipped: 0, failed: [] });
+      const files = (await readdir(join(dir, "main"))).sort();
+      expect(files).toHaveLength(2);
+      expect(files.some((f) => f.endsWith("-admission-letter.jpeg"))).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

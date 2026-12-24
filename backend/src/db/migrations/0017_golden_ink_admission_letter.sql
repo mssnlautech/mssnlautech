@@ -1,0 +1,1 @@
+ALTER TYPE "public"."golden_ink_file_kind" ADD VALUE 'admission_letter';

@@ -120,6 +120,13 @@
       "when": 1797964897688,
       "tag": "0016_golden_ink_editor_role",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798130800572,
+      "tag": "0017_golden_ink_admission_letter",
+      "breakpoints": true
     }
   ]
 }
