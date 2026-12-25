@@ -30,6 +30,7 @@ import { goldenInkAdminRoutes, goldenInkRoutes } from "./routes/golden-ink";
 import { gpaRoutes } from "./routes/gpa";
 import { healthRoutes } from "./routes/health";
 import { hostelRoutes } from "./routes/hostel";
+import { libraryAdminRoutes, libraryMemberRoutes, libraryRoutes } from "./routes/library";
 import { meRoutes } from "./routes/me";
 import { newsletterRoutes } from "./routes/newsletter";
 import { paymentRoutes, paystackWebhookRoutes } from "./routes/payments";
@@ -203,6 +204,8 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
   await app.register(dawrahRoutes({ env, db, verifyTurnstile: routeDeps.verifyTurnstile }));
   // The Dawrah exam: no account either; Gmail from attendance + the exam code from the hall.
   await app.register(dawrahExamRoutes({ env, db, verifyTurnstile: routeDeps.verifyTurnstile }));
+  // The materials library's list of approved titles: public, like a catalogue. Files need an account.
+  await app.register(libraryRoutes({ db }));
 
   const portalDeps = { auditSecret: env.AUDIT_HMAC_SECRET, db, mailer: theMailer, background, appUrl: env.APP_URL };
   const paystack = env.PAYSTACK_SECRET_KEY ? createPaystackClient({ secretKey: env.PAYSTACK_SECRET_KEY, fetchImpl: paystackFetch }) : null;
@@ -227,6 +230,8 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
     await scope.register(goldenInkAdminRoutes({ db, store }));
     await scope.register(dawrahAdminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
     await scope.register(dawrahExamAdminRoutes({ auditSecret: env.AUDIT_HMAC_SECRET, db }));
+    await scope.register(libraryMemberRoutes({ env, db, store }));
+    await scope.register(libraryAdminRoutes({ env, db, store }));
   });
 
   return app;

@@ -6,6 +6,7 @@ import {
   ChampionIcon,
   FireIcon,
   Home01Icon,
+  LibraryIcon,
   Mosque01Icon,
   TaskDone01Icon,
   Ticket01Icon,
@@ -43,6 +44,11 @@ export const portalNav: PortalNavItem[] = [
     label: "Dues & payments",
     shortLabel: "Dues",
     icon: Wallet01Icon,
+  },
+  {
+    slug: "library",
+    label: "Library",
+    icon: LibraryIcon,
   },
   {
     slug: "hostel",

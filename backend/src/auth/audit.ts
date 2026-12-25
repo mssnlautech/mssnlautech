@@ -57,4 +57,6 @@ export const AuditAction = {
   dawrahExamQuestionsReplaced: "dawrah.exam_questions_replaced",
   dawrahExamAnswerChanged: "dawrah.exam_answer_changed",
   dawrahExamAttemptReset: "dawrah.exam_attempt_reset",
+  libraryMaterialReviewed: "library.material_reviewed",
+  libraryMaterialRemoved: "library.material_removed",
 } as const;

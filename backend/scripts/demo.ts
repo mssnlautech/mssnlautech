@@ -7,6 +7,7 @@
 // The frontend needs BACKEND_URL=http://localhost:10000 in frontend/.env.local, and so does the
 // admin dashboard (mssnlautech-admin/.env.local) to leave preview mode.
 
+import { createServer } from "node:http";
 import { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
@@ -17,12 +18,15 @@ import type { Database } from "../src/db";
 import * as schema from "../src/db/schema";
 import { loadEnv } from "../src/env";
 import { createLogger } from "../src/logger";
+import { inspectStream, type ObjectStore } from "../src/storage/r2";
 
 const PORT = 10000;
 const ORIGIN = "http://localhost:3000";
 /** The admin dashboard (the mssnlautech-admin repo, `npm run dev` on port 3001). */
 const ADMIN_ORIGIN = "http://localhost:3001";
 const PASSWORD = "salaam-portal-demo-26";
+/** Stands in for R2: uploads (Golden Ink, the library) go here and stay in memory. */
+const FILES_PORT = 10001;
 
 const ACCOUNTS = {
   verified: { email: "demo@example.com", fullName: "Aisha Bello", matricNumber: "2022000101", gender: "female" },
@@ -56,6 +60,41 @@ async function main() {
     TRUST_PROXY: "false",
   });
 
+  // Files stay in memory too, behind presigned-style URLs on FILES_PORT.
+  const files = new Map<string, { body: Buffer; contentType: string }>();
+  const fileUrl = (key: string) => `http://localhost:${FILES_PORT}/${encodeURIComponent(key)}`;
+  const fileServer = createServer((req, res) => {
+    res.setHeader("access-control-allow-origin", ORIGIN);
+    res.setHeader("access-control-allow-methods", "GET, PUT");
+    res.setHeader("access-control-allow-headers", "content-type");
+    const url = new URL(req.url ?? "/", fileUrl(""));
+    const key = decodeURIComponent(url.pathname.slice(1));
+    if (req.method === "OPTIONS") return void res.writeHead(204).end();
+    if (req.method === "PUT") {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        files.set(key, { body: Buffer.concat(chunks), contentType: req.headers["content-type"] ?? "application/octet-stream" });
+        res.writeHead(200).end();
+      });
+      return;
+    }
+    const file = req.method === "GET" ? files.get(key) : undefined;
+    if (!file) return void res.writeHead(404).end();
+    const name = (url.searchParams.get("filename") ?? "file").replace(/["\\\r\n]/g, "");
+    res.writeHead(200, { "content-type": file.contentType, "content-disposition": `attachment; filename="${name}"` }).end(file.body);
+  });
+  const objectStore: ObjectStore = {
+    presignUpload: async (key) => fileUrl(key),
+    presignDownload: async (key, { filename }) => `${fileUrl(key)}?filename=${encodeURIComponent(filename)}`,
+    head: async (key) => (files.has(key) ? { sizeBytes: files.get(key)!.body.byteLength } : null),
+    remove: async (key) => void files.delete(key),
+    inspect: async (key, opts) => {
+      const file = files.get(key);
+      return file ? inspectStream(new Blob([new Uint8Array(file.body)]).stream(), opts) : null;
+    },
+  };
+
   // Emails stay in memory; the console only says that one went out.
   const sent: Mail[] = [];
   const app = await buildApp({
@@ -63,6 +102,7 @@ async function main() {
     log: createLogger("warn"),
     db,
     close: () => client.close(),
+    objectStore,
     mailer: {
       async send(mail) {
         sent.push(mail);
@@ -152,6 +192,25 @@ async function main() {
   // GPA so the dashboard has numbers.
   await call("PUT", "/api/gpa", { cgpa: 3.62, target: 4, unitsCompleted: 96, planner: null }, staff);
 
+  // The materials library: three approved, one waiting for review.
+  const samplePdf = (title: string) =>
+    Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\n% ${title}\ntrailer<</Root 1 0 R>>\n%%EOF\n`);
+  const shared = [
+    { title: "Past questions 2019–2024", courseCode: "CPE 301", courseTitle: "Digital Systems Design", type: "past_question", session: "2023/2024", semester: "first", approve: true },
+    { title: "Week 1–6 lecture notes", courseCode: "MTH 201", courseTitle: "Mathematical Methods I", type: "notes", description: "Vectors, limits and series, with worked examples.", approve: true },
+    { title: "Lecture slides: Operating systems", courseCode: "CSC 303", courseTitle: "Operating Systems I", type: "slides", semester: "second", approve: true },
+    { title: "Assignment 2 with solutions", courseCode: "GNS 101", courseTitle: "Use of English", type: "assignment", approve: false },
+  ];
+  for (const { approve, ...m } of shared) {
+    const body = samplePdf(m.title);
+    const started = await call("POST", "/api/library/materials", { ...m, file: { name: `${m.title}.pdf`, size: body.byteLength } }, staff);
+    const { id, upload } = JSON.parse(started.body) as { id: string; upload: { url: string } };
+    files.set(decodeURIComponent(new URL(upload.url).pathname.slice(1)), { body, contentType: "application/pdf" });
+    await call("POST", `/api/library/materials/${id}/complete`, {}, staff);
+    if (approve) await call("POST", `/api/admin/library/materials/${id}/review`, { decision: "approve" }, staff);
+  }
+
+  await new Promise<void>((resolve) => fileServer.listen(FILES_PORT, "localhost", resolve));
   await app.listen({ port: PORT, host: "localhost" });
   process.stdout.write(`
 Demo API running on http://localhost:${PORT} (in-memory data, reset on every start)
@@ -162,6 +221,9 @@ Open http://localhost:3000/login and sign in with:
 
 Admin dashboard: http://localhost:3001/login, same accounts (demo@ is a super admin; pending@
 is waiting in Members for verification).
+
+Library: /portal/library (members), /organizer/library (review queue). Uploaded files are kept
+in memory on http://localhost:${FILES_PORT}.
 
 Online payment is off (no Paystack). Press Ctrl+C to stop.
 `);

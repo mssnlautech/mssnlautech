@@ -62,11 +62,13 @@ describe("organizerToolsFor", () => {
   it("sends each organizer role to its own page only", () => {
     expect(hrefs(["golden_ink_editor"])).toEqual(["/organizer/golden-ink"]);
     expect(hrefs(["dawrah_organizer"])).toEqual(["/organizer/dawrah"]);
-    expect(hrefs(["director_of_studies", "welfare"])).toEqual(["/organizer/dawrah"]);
+    expect(hrefs(["library_reviewer"])).toEqual(["/organizer/library"]);
+    expect(hrefs(["director_of_studies", "welfare"])).toEqual(["/organizer/dawrah", "/organizer/library"]);
   });
 
   it("offers both to the offices that run both, and nothing to anyone else", () => {
-    for (const role of ["super_admin", "pro", "general_secretary"]) expect(hrefs([role]), role).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
+    for (const role of ["pro", "general_secretary"]) expect(hrefs([role]), role).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
+    expect(hrefs(["super_admin"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink", "/organizer/library"]);
     expect(hrefs(["dawrah_organizer", "golden_ink_editor"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
     expect(hrefs([])).toEqual([]);
     expect(hrefs(["welfare", "financial_secretary"])).toEqual([]);

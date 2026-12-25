@@ -9,5 +9,6 @@ export * from "./hostel";
 export * from "./cbt";
 export * from "./golden-ink";
 export * from "./dawrah";
+export * from "./library";
 export * from "./audit";
 export * from "./relations";
