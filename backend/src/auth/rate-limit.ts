@@ -147,4 +147,8 @@ export const policies = {
   dawrahExamSaveAttempt: { limit: 1200, windowSec: HOUR, blockBaseSec: 30, blockMaxSec: HOUR },
   dawrahExamSubmitAttempt: { limit: 30, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
   dawrahExamResultIp: { limit: 300, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
+  // Materials library, per member. Uploads are reviewed by hand, so a burst would bury the queue;
+  // downloads count separately (the unverified limit is in the table, not here).
+  libraryUploadMember: { limit: 20, windowSec: 24 * HOUR, blockBaseSec: HOUR, blockMaxSec: 24 * HOUR },
+  libraryDownloadMember: { limit: 120, windowSec: HOUR, blockBaseSec: 60, blockMaxSec: HOUR },
 } satisfies Record<string, Policy>;

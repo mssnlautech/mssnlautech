@@ -93,6 +93,11 @@ const MESSAGES: Record<string, string> = {
   invalid_correct_option: "Mark which option is correct.",
   dawrah_exam_too_many_questions: "The exam can have at most 200 questions.",
   dawrah_exam_options_locked: "Students have already started the exam, so the number of options can't change. You can still edit the wording or the correct answer.",
+  // Materials library
+  library_unavailable: "The library isn't available right now. Please try again later.",
+  download_limit_reached: "You've used your downloads for now. Once an executive confirms your membership, downloads are unlimited.",
+  file_type_mismatch: "That file isn't a real PDF, Word, PowerPoint or image file. Please upload the original.",
+  not_pending: "That material has already been reviewed.",
 };
 
 /** The message to show for an error code. */

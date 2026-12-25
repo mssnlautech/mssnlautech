@@ -33,10 +33,11 @@ Worked out from what `src/` reads, writes and deletes. Nothing gets `TRUNCATE`, 
 | `rate_limits` | select, insert, update, delete | upsert per attempt; a bucket is deleted after a provider outage, stale ones by the cleanup |
 | `member_roles` | select, insert, update, delete | granting and revoking; the revoke takes a `FOR UPDATE` lock, which needs `UPDATE` |
 | `cbt_questions` | select, insert, update, delete | staff remove a question nobody has answered yet; its answer key follows by `ON DELETE CASCADE`, which runs as the table owner. Granted by migration `0004` too |
+| `library_materials` | select, insert, update, delete | members delete their own uploads, reviewers take files down, and a file that isn't what its name says is deleted on arrival. Its `library_downloads` rows follow by `ON DELETE CASCADE`. Granted by migration `0018` |
 | `user`, `account`, `members` | select, insert, update | sign-up, email confirmation, password changes, verification status, profile edits. No account deletion exists, so no `DELETE` |
 | `roles` | select | reference data written only by migration `0001` |
 | `audit_log` | select, insert | append-only |
-| every other table (dues, dues_sessions, payments, payment_events, events, tickets, gpa_records, hostel_requests, the other cbt_\* tables, golden_ink_\*) | select, insert, update | the portal routes only add and change rows: cancelled tickets and closed requests are statuses, not deletions. Row locks (`FOR UPDATE`) need `UPDATE` |
+| every other table (dues, dues_sessions, payments, payment_events, events, tickets, gpa_records, hostel_requests, the other cbt_\* tables, golden_ink_\*, library_downloads) | select, insert, update | the portal routes only add and change rows: cancelled tickets and closed requests are statuses, not deletions. Row locks (`FOR UPDATE`) need `UPDATE` |
 
 Also: `USAGE` on schema `public` (no `CREATE`), `CONNECT` on the database (no `CREATE`, no `TEMPORARY`), `USAGE, SELECT` on sequences (none exist today; all keys are uuids). `PUBLIC` loses its default `CONNECT` and `TEMPORARY` on the database, `USAGE` on `public`, and `EXECUTE` on our functions.
 

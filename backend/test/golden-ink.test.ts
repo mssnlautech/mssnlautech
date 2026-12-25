@@ -15,6 +15,9 @@ function fakeStore() {
     presignDownload: async (key, { filename }) => `https://bucket.example/${key}?signed=get&name=${encodeURIComponent(filename)}`,
     head: async (key) => (objects.has(key) ? { sizeBytes: objects.get(key)! } : null),
     remove: async (key) => void objects.delete(key),
+    inspect: async () => {
+      throw new Error("not used by Golden Ink");
+    },
   };
   return { store, objects, upload: (url: string, size: number) => objects.set(keyOf(url), size) };
 }

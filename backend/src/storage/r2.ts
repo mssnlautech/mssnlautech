@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { AwsClient } from "aws4fetch";
 
 /**
@@ -12,6 +13,33 @@ export interface ObjectStore {
   /** The stored object's size, or null if nothing has been uploaded to the key. */
   head(key: string): Promise<{ sizeBytes: number } | null>;
   remove(key: string): Promise<void>;
+  /**
+   * Reads the object once, streaming: its size, SHA-256 and first `headBytes` bytes. null if
+   * nothing is stored under the key. Throws if it is larger than `maxBytes`.
+   */
+  inspect(key: string, opts: { headBytes: number; maxBytes: number }): Promise<ObjectInspection | null>;
+}
+
+export type ObjectInspection = { sizeBytes: number; sha256: string; head: Uint8Array };
+
+/** Hashes a byte stream and keeps its first bytes, refusing more than maxBytes. */
+export async function inspectStream(body: ReadableStream<Uint8Array>, { headBytes, maxBytes }: { headBytes: number; maxBytes: number }): Promise<ObjectInspection> {
+  const hash = createHash("sha256");
+  const head = new Uint8Array(headBytes);
+  let size = 0;
+  const reader = body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (size < headBytes) head.set(value.subarray(0, headBytes - size), size);
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new Error("object is larger than allowed");
+    }
+    hash.update(value);
+  }
+  return { sizeBytes: size, sha256: hash.digest("hex"), head: head.subarray(0, Math.min(size, headBytes)) };
 }
 
 export type R2Options = {
@@ -23,6 +51,8 @@ export type R2Options = {
 };
 
 const TIMEOUT_MS = 8_000;
+/** Reading a whole file (inspect) takes longer than a HEAD or DELETE. */
+const READ_TIMEOUT_MS = 60_000;
 
 /** Each path segment encoded, slashes kept. */
 const encodeKey = (key: string) => key.split("/").map(encodeURIComponent).join("/");
@@ -61,6 +91,20 @@ export function createR2Store(opts: R2Options): ObjectStore {
       const size = Number(res.headers.get("content-length"));
       if (!Number.isSafeInteger(size) || size < 0) throw new Error("object storage sent no size");
       return { sizeBytes: size };
+    },
+
+    async inspect(key, opts) {
+      const signed = await client.sign(new Request(objectUrl(key), { method: "GET" }));
+      const res = await doFetch(signed, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+      if (res.status === 404) {
+        await res.body?.cancel().catch(() => undefined);
+        return null;
+      }
+      if (!res.ok || !res.body) {
+        await res.body?.cancel().catch(() => undefined);
+        throw new Error(`object storage returned ${res.status}`);
+      }
+      return inspectStream(res.body, opts);
     },
 
     async remove(key) {
