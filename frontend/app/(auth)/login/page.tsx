@@ -5,7 +5,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle02Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { ResendVerification } from "@/components/auth/resend-verification";
 import { SignInForm } from "@/components/auth/sign-in-form";
-import { ORGANIZER_HOME_PATH, getCurrentMember, safeNextPath, safeOrganizerNextPath } from "@/lib/auth/session";
+import { isPortalPath, portalGate } from "@/lib/auth/portal-gate";
+import { ORGANIZER_HOME_PATH, getCurrentMember, safeNextPath } from "@/lib/auth/session";
 import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
@@ -33,8 +34,14 @@ function noticeFor(params: Record<string, string | string[] | undefined>): Notic
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
-  const next = features.memberPortal ? safeNextPath(params.next) : safeOrganizerNextPath(params.next) ?? ORGANIZER_HOME_PATH;
-  if ((await getCurrentMember()).status === "signed-in") redirect(next ?? "/portal");
+  // Before launch, ?next= may still be a portal page: the preview group signs in here too.
+  const next = safeNextPath(params.next) ?? (features.memberPortal ? undefined : ORGANIZER_HOME_PATH);
+  const current = await getCurrentMember();
+  if (current.status === "signed-in") {
+    // A portal page this account can't open would only 404, so the organizer home instead.
+    const hidden = next !== undefined && isPortalPath(next) && portalGate(current, features.memberPortal) === "not-found";
+    redirect(hidden ? ORGANIZER_HOME_PATH : (next ?? "/portal"));
+  }
   const notice = noticeFor(params);
 
   return (

@@ -5,10 +5,11 @@ import { GoldenInkSubmissions, goldenInkEntryCount, type GoldenInkSubmission } f
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { SessionRefresh } from "@/components/portal/session-refresh";
 import { buttonVariants } from "@/components/ui/button";
-import { organizerToolsFor } from "@/lib/auth/organizer-tools";
+import { organizerHomeFor } from "@/lib/auth/organizer-tools";
 import { GOLDEN_INK_ORGANIZER_ACCESS_PATH, GOLDEN_INK_ORGANIZER_PATH, ORGANIZER_HOME_PATH, redirectToLogin, requireMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
 import { goldenInkPath } from "@/lib/content/golden-ink";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Golden Ink submissions", robots: { index: false, follow: false } };
@@ -46,7 +47,7 @@ export default async function GoldenInkOrganizerPage() {
     throw new Error("The member service is unavailable right now.");
   }
   const { submissions } = res.data;
-  const otherTools = organizerToolsFor(member.roles).length > 1;
+  const otherTools = organizerHomeFor(member.roles, features.memberPortal).length > 1;
 
   return (
     <main className="mx-auto min-h-dvh max-w-7xl px-4 py-8 sm:px-8">

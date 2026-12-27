@@ -3,7 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { budgetBands, hostelSteps, moveInOptions, preferredAreas, roomTypes } from "@/lib/content/hostels";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 import type { HostelRequest } from "@/lib/portal/data";
 
 export const metadata: Metadata = { title: "Hostel" };
@@ -73,7 +73,7 @@ const sampleRequests: HostelRequest[] = [
 ];
 
 export default async function HostelPage() {
-  await requireMember("/portal/hostel");
+  await requirePortalMember("/portal/hostel");
   return (
     <>
       <PortalPageHeader

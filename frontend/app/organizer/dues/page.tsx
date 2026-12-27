@@ -5,10 +5,11 @@ import { DuesOrganizer } from "@/components/portal/dues-organizer";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { SessionRefresh } from "@/components/portal/session-refresh";
 import { buttonVariants } from "@/components/ui/button";
-import { organizerToolsFor } from "@/lib/auth/organizer-tools";
+import { organizerHomeFor } from "@/lib/auth/organizer-tools";
 import { DUES_ORGANIZER_ACCESS_PATH, DUES_ORGANIZER_PATH, ORGANIZER_HOME_PATH, redirectToLogin, requireMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
 import { defaultPaymentFilters, paymentsPath, type DuesLedger, type PaymentsPage } from "@/lib/dues";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dues and payments", robots: { index: false, follow: false } };
@@ -50,7 +51,7 @@ export default async function DuesOrganizerPage() {
     throw new Error("The member service is unavailable right now.");
   }
   const superAdmin = member.roles.includes("super_admin");
-  const otherTools = organizerToolsFor(member.roles).length > 1;
+  const otherTools = organizerHomeFor(member.roles, features.memberPortal).length > 1;
 
   return (
     <main className="mx-auto min-h-dvh w-full max-w-7xl px-4 py-8 sm:px-8">

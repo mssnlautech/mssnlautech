@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, LockIcon } from "@hugeicons/core-free-icons";
 import { CbtRunner } from "@/components/cbt/cbt-runner";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 import { LOCKED, getCbtAttempts, getCbtTest } from "@/lib/portal/data";
 
 export async function generateMetadata({ params }: PageProps<"/portal/cbt/[testId]">): Promise<Metadata> {
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<"/portal/cbt/[testI
 
 export default async function CbtTestPage({ params }: PageProps<"/portal/cbt/[testId]">) {
   const { testId } = await params;
-  await requireMember(`/portal/cbt/${testId}`);
+  await requirePortalMember(`/portal/cbt/${testId}`);
   const [test, attempts] = await Promise.all([getCbtTest(testId), getCbtAttempts()]);
   if (!test) notFound();
 

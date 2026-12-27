@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LibraryShareForm } from "@/components/portal/library-share-form";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 import { LIBRARY_PATH, LIBRARY_SHARE_PATH } from "@/lib/library";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ const guidelines = [
 ];
 
 export default async function LibrarySharePage() {
-  const member = await requireMember(LIBRARY_SHARE_PATH);
+  const member = await requirePortalMember(LIBRARY_SHARE_PATH);
   const back = (
     <Link href={LIBRARY_PATH} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 px-4")}>
       Back to the library

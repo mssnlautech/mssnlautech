@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LibraryBrowser } from "@/components/portal/library-browser";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { redirectToLogin, requireMember } from "@/lib/auth/session";
+import { redirectToLogin, requirePortalMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
 import { LIBRARY_MINE_PATH, LIBRARY_PATH, LIBRARY_SHARE_PATH, type LibraryAllowance, type LibraryCourse, type LibraryPage } from "@/lib/library";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Library" };
 
 export default async function LibraryPage() {
-  const member = await requireMember(LIBRARY_PATH);
+  const member = await requirePortalMember(LIBRARY_PATH);
   const [list, courses, allowance] = await Promise.all([
     backendGet<LibraryPage>("/api/library/materials"),
     backendGet<{ courses: LibraryCourse[] }>("/api/library/courses"),

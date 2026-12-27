@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { GoldenInkSubmissions, goldenInkEntryCount, type GoldenInkSubmission } from "@/components/portal/golden-ink-submissions";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { redirectToLogin, requireMember } from "@/lib/auth/session";
+import { redirectToLogin, requirePortalMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Golden Ink submissions", robots: { i
  * backend/src/routes/golden-ink.ts); everyone else gets a 404. Not linked from the portal menu.
  */
 export default async function GoldenInkSubmissionsPage() {
-  await requireMember("/portal/golden-ink");
+  await requirePortalMember("/portal/golden-ink");
   const res = await backendGet<{ submissions: GoldenInkSubmission[] }>("/api/admin/golden-ink/submissions");
   if (!res.ok) {
     if (res.status === 401) return redirectToLogin("/portal/golden-ink");

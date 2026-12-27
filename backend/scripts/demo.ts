@@ -154,6 +154,18 @@ async function main() {
   const staff = await account(ACCOUNTS.verified);
   await account(ACCOUNTS.pending);
 
+  // ---- Member verification sample (/organizer/members) ----------------------------------------
+  // Three more sign-ups waiting for their matric numbers to be confirmed, so the queue and its
+  // search have something to show. They never confirm their email, so they can't sign in.
+  for (const m of [
+    { email: "zainab@example.com", fullName: "Zainab Akanbi", matricNumber: "2024000707", gender: "female", faculty: "Pure and Applied Sciences", department: "Microbiology", level: "100" },
+    { email: "mustapha@example.com", fullName: "Mustapha Oyewole", matricNumber: "2022000808", gender: "male", faculty: "Management Sciences", department: "Marketing", level: "300" },
+    { email: "hafsat@example.com", fullName: "Hafsat Ogundele", matricNumber: "2021000909", gender: "female", faculty: "Engineering and Technology", department: "Civil Engineering", level: "400" },
+  ])
+    await call("POST", "/api/auth/register", { ...m, password: PASSWORD, confirmPassword: PASSWORD, residentialArea: "Stadium" });
+  await app.background.idle();
+  // ---- end of the member verification sample -------------------------------------------------
+
   // The verified demo member is confirmed and a super admin, so it can also load the sample data below.
   const [member] = await db.select({ id: schema.members.id }).from(schema.members).where(eq(schema.members.matricNumber, ACCOUNTS.verified.matricNumber));
   const [superAdmin] = await db.select({ id: schema.roles.id }).from(schema.roles).where(eq(schema.roles.key, "super_admin"));
