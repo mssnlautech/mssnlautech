@@ -3,8 +3,9 @@
 // checks every request itself (DAWRAH_ADMIN_ROLES in backend/src/routes/dawrah.ts,
 // GOLDEN_INK_STAFF_ROLES in backend/src/routes/golden-ink.ts, LIBRARY_REVIEW_ROLES in
 // backend/src/routes/library.ts, LEDGER_ROLES in backend/src/routes/payments.ts, CBT_STAFF_ROLES
-// in backend/src/domain/cbt.ts, and VERIFIER_ROLES and the super-admin-only role grants in
-// backend/src/routes/admin.ts). Keep them in step.
+// in backend/src/domain/cbt.ts, EVENT_ADMIN_ROLES and CHECKIN_ROLES in backend/src/routes/events.ts,
+// and VERIFIER_ROLES and the super-admin-only role grants in backend/src/routes/admin.ts).
+// Keep them in step.
 
 import { canPreviewPortal } from "@/lib/auth/portal-gate";
 
@@ -22,6 +23,10 @@ export const MEMBERS_ORGANIZER_PATH = "/organizer/members";
 export const PORTAL_ORGANIZER_ACCESS_PATH = "/organizer/portal/access";
 export const CBT_ORGANIZER_PATH = "/organizer/cbt";
 export const CBT_ORGANIZER_ACCESS_PATH = "/organizer/cbt/access";
+export const EVENTS_ORGANIZER_PATH = "/organizer/events";
+export const EVENTS_ORGANIZER_TICKETS_PATH = "/organizer/events/tickets";
+export const EVENTS_ORGANIZER_CHECK_IN_PATH = "/organizer/events/check-in";
+export const EVENTS_ORGANIZER_ACCESS_PATH = "/organizer/events/access";
 
 const ORGANIZER_PATHS: readonly string[] = [
   ORGANIZER_HOME_PATH,
@@ -38,6 +43,10 @@ const ORGANIZER_PATHS: readonly string[] = [
   PORTAL_ORGANIZER_ACCESS_PATH,
   CBT_ORGANIZER_PATH,
   CBT_ORGANIZER_ACCESS_PATH,
+  EVENTS_ORGANIZER_PATH,
+  EVENTS_ORGANIZER_TICKETS_PATH,
+  EVENTS_ORGANIZER_CHECK_IN_PATH,
+  EVENTS_ORGANIZER_ACCESS_PATH,
 ];
 
 /** Exactly one of the organizer pages (no prefixes, queries or anything else). */
@@ -48,6 +57,9 @@ const GOLDEN_INK_ROLES = ["super_admin", "pro", "general_secretary", "golden_ink
 const LIBRARY_ROLES = ["super_admin", "director_of_studies", "library_reviewer"];
 const DUES_ROLES = ["financial_secretary", "super_admin"];
 const CBT_ROLES = ["super_admin", "director_of_studies", "madrasah_coordinator", "cbt_editor"];
+const EVENT_ROLES = ["super_admin", "pro"];
+/** Door volunteers (ticket_checker) check tickets in without being able to edit events. */
+const CHECK_IN_ROLES = [...EVENT_ROLES, "ticket_checker"];
 const VERIFIER_ROLES = ["super_admin"];
 const ROLE_GRANT_ROLES = ["super_admin"];
 
@@ -83,6 +95,18 @@ const TOOLS: (OrganizerTool & { roles: readonly string[] })[] = [
     title: "CBT tests",
     description: "Set practice tests and mock exams for members, add the questions and see the scores.",
     roles: CBT_ROLES,
+  },
+  {
+    href: EVENTS_ORGANIZER_PATH,
+    title: "Events and tickets",
+    description: "Set up event registration, open or close it, and see who has a ticket.",
+    roles: EVENT_ROLES,
+  },
+  {
+    href: EVENTS_ORGANIZER_CHECK_IN_PATH,
+    title: "Ticket check-in",
+    description: "Scan tickets at the door with a phone, or type the code.",
+    roles: CHECK_IN_ROLES,
   },
   {
     href: MEMBERS_ORGANIZER_PATH,

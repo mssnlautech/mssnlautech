@@ -29,8 +29,8 @@ export default async function OrganizerHomePage() {
           <h1 className="font-heading text-2xl font-semibold text-primary">Organizer access needed</h1>
           <p className="mt-3 text-muted-foreground">
             This account doesn&apos;t have access to any organizer tools yet. Ask a super administrator to give your account access to
-            the Dawrah dashboard, the Golden Ink submissions, the library review queue, the dues ledger or the CBT tests, then sign in
-            again.
+            the Dawrah dashboard, the Golden Ink submissions, the library review queue, the dues ledger, the CBT tests or ticket
+            check-in, then sign in again.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <SignOutButton className={cn(buttonVariants({ variant: "outline" }))} />

@@ -73,6 +73,17 @@ describe("parseResponse", () => {
     const r = await parseResponse(json({ error: { code: "<script>alert(1)</script>" } }, 400));
     expect(!r.ok && r.error.code).toBe("unexpected_response");
   });
+
+  it("keeps flat details and drops anything else", async () => {
+    const details = { checkedInAt: "2026-12-27T09:42:00.000Z", fullName: "Aisha Bello", seats: 3, nested: { a: 1 }, list: [1], long: "x".repeat(301) };
+    const r = await parseResponse(json({ error: { code: "already_checked_in", message: "x", details } }, 409));
+    expect(!r.ok && r.error.details).toEqual({ checkedInAt: "2026-12-27T09:42:00.000Z", fullName: "Aisha Bello", seats: 3 });
+    expect(!r.ok && r.error.message).toBe("This ticket has already been checked in.");
+    for (const junk of [undefined, "text", [1, 2], { nested: {} }]) {
+      const j = await parseResponse(json({ error: { code: "conflict", details: junk } }, 409));
+      expect(!j.ok && j.error.details, String(junk)).toBeUndefined();
+    }
+  });
 });
 
 describe("apiRequest", () => {

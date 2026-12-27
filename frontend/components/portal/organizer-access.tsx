@@ -19,7 +19,14 @@ type MemberSearchResponse = {
 };
 
 /** The organizer roles a super admin can hand out from an /organizer/.../access page. */
-export type OrganizerAccessRole = "dawrah_organizer" | "golden_ink_editor" | "library_reviewer" | "financial_secretary" | "portal_tester" | "cbt_editor";
+export type OrganizerAccessRole =
+  | "dawrah_organizer"
+  | "golden_ink_editor"
+  | "library_reviewer"
+  | "financial_secretary"
+  | "portal_tester"
+  | "cbt_editor"
+  | "ticket_checker";
 
 type Labels = {
   /** The role's name, as in "Granting access adds only the ___ role". */
@@ -38,6 +45,7 @@ const LABELS: Record<OrganizerAccessRole, Labels> = {
   financial_secretary: { roleName: "Financial Secretary", access: "Dues ledger access", on: "Ledger access on", off: "No ledger access" },
   portal_tester: { roleName: "Portal Tester", access: "Portal preview access", on: "Portal access on", off: "No portal access" },
   cbt_editor: { roleName: "CBT Editor", access: "CBT editor access", on: "Editor access on", off: "No editor access" },
+  ticket_checker: { roleName: "Ticket Checker", access: "Ticket check-in access", on: "Check-in access on", off: "No check-in access" },
 };
 
 /** Search for an existing account and grant or remove one organizer role. Super admins only (the backend checks). */
