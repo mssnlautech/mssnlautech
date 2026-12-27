@@ -280,6 +280,44 @@ async function main() {
     staff,
   );
 
+  // ---- Events and tickets for /organizer/events and the door (organizer events tool) ----
+  // A lecture next week with registration closed, to open from /organizer/events, and an evening
+  // programme today with sample attendees, two already through the door and one cancelled. The
+  // attendees have no password: they are only names on tickets.
+  const halfHour = 1_800_000;
+  const tidy = (fromNowMs: number) => new Date(Math.ceil((Date.now() + fromNowMs) / halfHour) * halfHour).toISOString();
+  await call("PUT", "/api/admin/events/freshers-welcome-lecture", { title: "Freshers' Welcome Lecture", startsAt: tidy(7 * 86_400_000), venue: "LAUTECH Central Mosque", capacity: 300 }, staff);
+  await call("PATCH", "/api/admin/events/freshers-welcome-lecture/registration", { open: false }, staff);
+  await call("PUT", "/api/admin/events/tafsir-evening", { title: "Tafsir Evening", startsAt: tidy(halfHour), venue: "Main Auditorium", capacity: 120 }, staff);
+  const attendees = [
+    { fullName: "Abdulrahman Oyelami", gender: "male", status: "checked_in" },
+    { fullName: "Fatimah Sulaimon", gender: "female", status: "checked_in" },
+    { fullName: "Muhammad Adeyemi", gender: "male", status: "valid" },
+    { fullName: "Khadijah Lawal", gender: "female", status: "valid" },
+    { fullName: "Ibrahim Olanrewaju", gender: "male", status: "valid" },
+    { fullName: "Maryam Yusuf", gender: "female", status: "cancelled" },
+  ] as const;
+  for (const [i, a] of attendees.entries()) {
+    const email = `attendee${i + 1}@example.com`;
+    const [u] = await db.insert(schema.user).values({ id: `demo-attendee-${i + 1}`, name: a.fullName, email, emailVerified: true }).returning();
+    const [m] = await db
+      .insert(schema.members)
+      .values({
+        userId: u!.id,
+        fullName: a.fullName,
+        matricNumber: `20240003${String(i + 1).padStart(2, "0")}`,
+        faculty: "Engineering and Technology",
+        department: "Civil Engineering",
+        level: "100",
+        gender: a.gender,
+        residentialArea: "Adenike",
+      })
+      .returning();
+    const checkedIn = a.status === "checked_in" ? { checkedInAt: new Date(Date.now() - (i + 1) * 300_000), checkedInBy: member!.id } : {};
+    await db.insert(schema.tickets).values({ memberId: m!.id, eventSlug: "tafsir-evening", status: a.status, ...checkedIn });
+  }
+  // ---- end of events and tickets ----
+
   // GPA so the dashboard has numbers.
   await call("PUT", "/api/gpa", { cgpa: 3.62, target: 4, unitsCompleted: 96, planner: null }, staff);
 
