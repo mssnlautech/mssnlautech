@@ -79,7 +79,8 @@ export function TicketCheckIn({ events, initialSlug }: { events: AdminEvent[]; i
 
   function show(result: CheckInOutcome) {
     setOutcome(result);
-    navigator.vibrate?.(result.kind === "checked_in" ? 120 : [90, 60, 90]);
+    // A buzz to feel the answer, on phones that can (browsers allow it once the page has been tapped).
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(result.kind === "checked_in" ? 120 : [90, 60, 90]);
   }
 
   /** A QR value from the camera. false if it's the one just handled, still in view. */
@@ -219,7 +220,8 @@ export function TicketCheckIn({ events, initialSlug }: { events: AdminEvent[]; i
             Checking…
           </p>
         )}
-        <div aria-live="assertive" className={cn(outcome ? "absolute inset-0" : "sr-only")}>
+        {/* In the flow, so the scanner grows to fit the result; positioned, so it covers the video. */}
+        <div aria-live="assertive" className={cn(outcome ? "relative w-full place-self-stretch" : "sr-only")}>
           {outcome && <Outcome outcome={outcome} onNext={next} />}
         </div>
       </section>
