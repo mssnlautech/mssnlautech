@@ -5,12 +5,16 @@ import { z } from "zod";
 
 export type CbtKind = "tutorial" | "madrasah";
 
-/** Which roles manage which kind of test. Super admins manage both. */
+/**
+ * Which roles manage which kind of test. Super admins manage both. `cbt_editor` is for others in
+ * the Academic directorate, given by a super admin at /organizer/cbt/access: tutorial tests only.
+ */
 export const CBT_MANAGERS: Record<CbtKind, readonly string[]> = {
-  tutorial: ["director_of_studies", "super_admin"],
+  tutorial: ["director_of_studies", "cbt_editor", "super_admin"],
   madrasah: ["madrasah_coordinator", "super_admin"],
 };
-export const CBT_STAFF_ROLES = ["director_of_studies", "madrasah_coordinator", "super_admin"] as const;
+/** Who may use the staff routes at all (routes/cbt-admin.ts). Mirrored in frontend/lib/auth/organizer-tools.ts. */
+export const CBT_STAFF_ROLES = ["director_of_studies", "madrasah_coordinator", "cbt_editor", "super_admin"] as const;
 
 export const canManage = (roles: readonly string[], kind: CbtKind) => CBT_MANAGERS[kind].some((r) => roles.includes(r));
 

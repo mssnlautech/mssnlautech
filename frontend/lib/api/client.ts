@@ -98,6 +98,12 @@ const MESSAGES: Record<string, string> = {
   download_limit_reached: "You've used your downloads for now. Once an executive confirms your membership, downloads are unlimited.",
   file_type_mismatch: "That file isn't a real PDF, Word, PowerPoint or image file. Please upload the original.",
   not_pending: "That material has already been reviewed.",
+  // CBT staff
+  slug_taken: "Another test already uses that web address. Choose a different one.",
+  invalid_window: "The closing time must be after the opening time.",
+  bank_too_small: "A published test needs at least as many questions as each attempt draws. Add questions, draw fewer, or unpublish it first.",
+  has_repeat_attempts: "Some members have already taken this test more than once, so it can't be limited to one attempt now.",
+  question_in_use: "Members have already answered this question, so it can't be deleted. Edit it instead.",
 };
 
 /** The message to show for an error code. */

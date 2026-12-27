@@ -230,7 +230,7 @@ Each section's roles live in one constant in the route file, so widening access 
 | `PUT /api/admin/events/:slug` | PRO, super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. `409 capacity_below_tickets` if capacity would drop below the tickets already issued. Audited |
 | `GET /api/admin/events/:slug/tickets` | PRO, super admin | Attendee list |
 | `POST /api/admin/tickets/:code/check-in` | PRO, super admin (`CHECKIN_ROLES`) | Optional `{ eventSlug }`: the event at this door. Marks a ticket used and answers who holds it. `409 wrong_event` (the ticket stays valid) / `already_checked_in` / `ticket_cancelled`. Audited |
-| `GET /api/admin/cbt/tests` | director of studies, madrasah coordinator, super admin | Tests of the kinds the caller manages, with `bankSize` and `attempts` |
+| `GET /api/admin/cbt/tests` | director of studies, madrasah coordinator, CBT editor, super admin (`CBT_STAFF_ROLES`) | Tests of the kinds the caller manages, with `bankSize` and `attempts` |
 | `POST /api/admin/cbt/tests` | as above, per kind | `{ slug, kind, title, courseCode?, description, opensAt?, closesAt?, durationMinutes, questionCount, singleAttempt? }`. Created unpublished |
 | `PATCH /api/admin/cbt/tests/:id` | as above | Any of those fields (not `slug`/`kind`), plus `isPublished`. `409 bank_too_small` if publishing without enough questions |
 | `GET /api/admin/cbt/tests/:id` | as above | The test with its whole bank, answer keys included |
@@ -241,7 +241,7 @@ Each section's roles live in one constant in the route file, so widening access 
 | `GET /api/admin/dues?session` | financial secretary (read-only), super admin | Every verified member's dues for a session (default: the latest): `paid`, or `unpaid` at the session's amount if they never opened their dues page. Waived dues are left out. Also lists `sessions` |
 | `GET /api/admin/payments?status&kind&from&to&limit&offset` | financial secretary (read-only), super admin | The ledger with payer names, plus `count` and `totalKobo` for the filter. `from`/`to` are Lagos days (`YYYY-MM-DD`), inclusive |
 
-A director of studies manages `tutorial` tests and the madrasah coordinator manages `madrasah` tests. A test of the other kind answers `404`, not `403`.
+A director of studies and members given `cbt_editor` (a super admin grants it at `/organizer/cbt/access`) manage `tutorial` tests; the madrasah coordinator manages `madrasah` tests (`CBT_MANAGERS` in `domain/cbt.ts`). A test of the other kind answers `404`, not `403`.
 
 ## Frontend wiring
 
@@ -251,6 +251,7 @@ The portal reads these routes; there is no sample data left. Server components r
 | --- | --- |
 | `components/portal/payments.tsx` | dues and Sadaqah checkout, and the `?reference=` return (polls `GET /api/payments/:reference`) |
 | `components/cbt/cbt-runner.tsx` | start/resume, debounced answer saves, submit |
+| `components/portal/cbt-admin.tsx` (`/organizer/cbt`) | the staff routes above: tests, settings and publishing, the question bank, results |
 | `components/portal/gpa-planner.tsx` | `PUT /api/gpa`, debounced |
 | `components/portal/profile-forms.tsx` | `PATCH /api/me/profile` |
 | `components/events/event-registration.tsx` | `GET /api/events/:slug`, `POST .../registration` on event pages |
