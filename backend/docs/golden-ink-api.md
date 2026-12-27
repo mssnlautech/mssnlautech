@@ -29,6 +29,7 @@ Both sit behind the proxy secret and the Origin check like every other route. No
 ```
 
 - `category` is `freshers` (100 Level) or `main` (200 Level and above); `question` is 1, 2 or 3 within that category.
+- `matricNumber` is required for `main`. For `freshers` it is optional (blank or left out becomes `null`), since many have none yet and the receipt shows they are students. An entry without one is limited by its email alone, and staff see `matricNumber: null`.
 - `file.name` must end in `.pdf`, `.doc` or `.docx`; `file.size` is at most 5 MB.
 - `admissionLetter` is a Freshers entrant's **acceptance fee receipt**: a screenshot or photo
   (`.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`) or a `.pdf`, at most 5 MB. Required when
@@ -119,7 +120,7 @@ npm run golden-ink:export -- --out entries.csv
 - The CSV holds names, emails and matric numbers: share it only with the organisers.
 
 Essays are also browsable in the Cloudflare dashboard (R2, the bucket, `golden-ink/2026/<category>/`).
-Each object is named `<matric>-<name>-<random>.<ext>`, and the CSV's last column is the same key.
+Each object is named `<matric>-<name>-<random>.<ext>` (`<name>-<random>.<ext>` for a Fresher without a matric number), and the CSV's last column is the same key.
 
 ## Cloudflare R2 setup
 

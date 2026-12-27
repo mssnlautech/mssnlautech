@@ -272,6 +272,35 @@ describe("golden ink acceptance fee receipt (Freshers)", () => {
     expect(mainWithOne.uploads.admissionLetter).not.toBeNull();
   });
 
+  it("lets Freshers leave out the matric number, but not 200 Level and above", async () => {
+    const noMatric = (overrides: Record<string, unknown>) => ({ ...entry(overrides), matricNumber: "" });
+    const main = await start(noMatric({ category: "main" }));
+    expect(main.statusCode).toBe(400);
+    expect(JSON.stringify(json(main))).toContain("matricNumber");
+
+    const first = noMatric({ fullName: "Zainab Ola", category: "freshers", admissionLetter: receipt });
+    const started = json<StartedBoth>(await start(first));
+    expect(started.upload.url).toContain("golden-ink/2026/freshers/zainab-ola-");
+    bucket.upload(started.upload.url, first.file.size);
+    bucket.upload(started.uploads.admissionLetter!.url, receipt.size);
+    expect((await complete(started.id)).statusCode).toBe(200);
+    await t.settle();
+    // Another Fresher without one (the field left out altogether) is a separate entrant; the email still allows one entry each.
+    const { matricNumber: _blank, ...withoutField } = noMatric({ category: "freshers", admissionLetter: receipt });
+    expect((await start(withoutField)).statusCode).toBe(200);
+    expect(code(await start(first))).toBe("already_submitted");
+
+    // Staff see no matric number, and the downloads are named after the entrant instead.
+    const staff = await createSignedInUser(t);
+    await giveRole(t.db, staff.body.matricNumber, "golden_ink_editor");
+    const get = (path: string) => call(t, "GET", path, undefined, { cookie: staff.cookie });
+    const rows = json<{ submissions: Record<string, unknown>[] }>(await get("/api/admin/golden-ink/submissions")).submissions;
+    expect(rows.find((r) => r.id === started.id)).toMatchObject({ name: "Zainab Ola", matricNumber: null });
+    const link = json<{ url: string }>(await get(`/api/admin/golden-ink/submissions/${started.id}/file`)).url;
+    expect(link).toContain("name=zainab-ola-My%20Essay.docx");
+    expect((await get("/api/admin/golden-ink/submissions.csv")).body).toContain(`Zainab Ola,,${first.email}`);
+  });
+
   it("takes a screenshot of the receipt next to the essay, checks both arrived, and shows it to staff", async () => {
     const body = entry({ fullName: "Hauwa Musa", category: "freshers", admissionLetter: receipt });
     const started = json<StartedBoth>(await start(body));

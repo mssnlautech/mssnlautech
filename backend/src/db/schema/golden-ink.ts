@@ -39,7 +39,8 @@ export const goldenInkSubmissions = pgTable(
     /** Stored lower-case (checked), so the unique index is case-insensitive. Normalise before insert and lookup. */
     email: text("email").notNull(),
     /** Upper-case, no spaces (checked). Normalise before insert and lookup. */
-    matricNumber: text("matric_number").notNull(),
+    /** Null only for a Fresher who has no matric number yet. */
+    matricNumber: text("matric_number"),
     category: goldenInkCategoryEnum("category").notNull(),
     /** Which of the category's three questions was answered: 1, 2 or 3. */
     question: smallint("question").notNull(),
