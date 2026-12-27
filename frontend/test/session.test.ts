@@ -21,6 +21,10 @@ describe("safeNextPath", () => {
       "/organizer",
       "/organizer/golden-ink",
       "/organizer/golden-ink/access",
+      "/organizer/library",
+      "/organizer/library/access",
+      "/organizer/dues",
+      "/organizer/dues/access",
     ])
       expect(safeNextPath(ok), ok).toBe(ok);
     for (const bad of [
@@ -35,6 +39,9 @@ describe("safeNextPath", () => {
       "/organizer/golden-ink?x=1",
       "/organizer/dawrah/access/other",
       "/organizer/dawrah/exam/other",
+      "/organizer/dues/other",
+      "/organizer/dues/access/other",
+      "/organizer/dues?session=2026/2027",
       "//evil.example",
       "https://evil.example/portal",
       "/portal/../login",
@@ -63,14 +70,24 @@ describe("organizerToolsFor", () => {
     expect(hrefs(["golden_ink_editor"])).toEqual(["/organizer/golden-ink"]);
     expect(hrefs(["dawrah_organizer"])).toEqual(["/organizer/dawrah"]);
     expect(hrefs(["library_reviewer"])).toEqual(["/organizer/library"]);
+    expect(hrefs(["financial_secretary"])).toEqual(["/organizer/dues"]);
     expect(hrefs(["director_of_studies", "welfare"])).toEqual(["/organizer/dawrah", "/organizer/library"]);
   });
 
   it("offers both to the offices that run both, and nothing to anyone else", () => {
     for (const role of ["pro", "general_secretary"]) expect(hrefs([role]), role).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
-    expect(hrefs(["super_admin"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink", "/organizer/library"]);
+    expect(hrefs(["super_admin"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink", "/organizer/library", "/organizer/dues"]);
     expect(hrefs(["dawrah_organizer", "golden_ink_editor"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
     expect(hrefs([])).toEqual([]);
-    expect(hrefs(["welfare", "financial_secretary"])).toEqual([]);
+    expect(hrefs(["welfare", "madrasah_coordinator"])).toEqual(["/organizer/dawrah"]);
+    expect(hrefs(["welfare"])).toEqual([]);
+  });
+
+  it("shows the dues ledger to the backend's LEDGER_ROLES only", () => {
+    // backend/src/routes/payments.ts: LEDGER_ROLES = ["financial_secretary", "super_admin"].
+    for (const role of ["financial_secretary", "super_admin"]) expect(hrefs([role]), role).toContain("/organizer/dues");
+    const others = ["pro", "general_secretary", "director_of_studies", "madrasah_coordinator", "welfare", "dawrah_organizer", "golden_ink_editor"];
+    for (const role of [...others, "library_reviewer"]) expect(hrefs([role]), role).not.toContain("/organizer/dues");
+    expect(hrefs(["financial_secretary", "library_reviewer"])).toEqual(["/organizer/library", "/organizer/dues"]);
   });
 });
