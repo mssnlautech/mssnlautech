@@ -141,6 +141,13 @@
       "when": 1798366543540,
       "tag": "0019_golden_ink_files_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798367137275,
+      "tag": "0020_owner_created_tables",
+      "breakpoints": true
     }
   ]
 }
