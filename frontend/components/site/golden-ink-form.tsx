@@ -171,7 +171,16 @@ const GoldenInkForm = memo(function GoldenInkForm() {
 
       <div className="grid gap-6 sm:grid-cols-2">
         <TextField name="fullName" label="Full name" state={state} autoComplete="name" maxLength={120} required />
-        <TextField name="matricNumber" label="Matric number" state={state} autoComplete="off" autoCapitalize="characters" maxLength={24} required />
+        <TextField
+          name="matricNumber"
+          label="Matric number"
+          state={state}
+          autoComplete="off"
+          autoCapitalize="characters"
+          maxLength={24}
+          description="Freshers without one yet can leave this blank: your acceptance fee receipt is enough."
+          required={category !== "freshers"}
+        />
       </div>
       <TextField
         name="email"

@@ -55,10 +55,14 @@ export const normaliseMatric = (matric: string) => matric.replace(/\s+/g, "").to
 export const goldenInkSubmissionSchema = z.object({
   fullName: profileFields.fullName,
   // Looser than member registration: ODL and fresh students' numbers do not all follow the 10-digit form.
+  // Freshers may leave it out, since many have none yet and their acceptance fee receipt shows they
+  // are students (requireMatricNumber); blank becomes null.
   matricNumber: z
     .string()
-    .transform(normaliseMatric)
-    .pipe(z.string().regex(/^[A-Z0-9/-]{6,20}$/, "Enter your matric number.")),
+    .optional()
+    .transform((v) => normaliseMatric(v ?? ""))
+    .pipe(z.string().regex(/^(?:[A-Z0-9/-]{6,20})?$/, "Enter your matric number."))
+    .transform((v) => v || null),
   email: emailSchema,
   category: z.enum(GOLDEN_INK_CATEGORIES, "Choose your category."),
   question: z.union([z.literal(1), z.literal(2), z.literal(3)], "Choose the question you answered."),
@@ -95,6 +99,13 @@ export function requireFreshersReceipt(entry: { category: string; admissionLette
   }
 }
 
+/** 200 Level and above enter with their matric number; for Freshers it is optional. */
+export function requireMatricNumber(entry: { category: string; matricNumber: string | null }, ctx: z.RefinementCtx) {
+  if (entry.category !== "freshers" && !entry.matricNumber) {
+    ctx.addIssue({ code: "custom", path: ["matricNumber"], message: "Enter your matric number." });
+  }
+}
+
 export type GoldenInkSubmissionInput = z.output<typeof goldenInkSubmissionSchema>;
 
 /**
@@ -102,13 +113,22 @@ export type GoldenInkSubmissionInput = z.output<typeof goldenInkSubmissionSchema
  * matric number; the acceptance fee receipt sits next to the essay with "-acceptance-receipt" added
  * (older entries' admission letters end in "-admission-letter").
  */
-export function essayObjectKey(p: { category: string; matricNumber: string; fullName: string; extension: string; random: string; suffix?: "acceptance-receipt" }) {
-  const name = p.fullName
+export function essayObjectKey(p: { category: string; matricNumber: string | null; fullName: string; extension: string; random: string; suffix?: "acceptance-receipt" }) {
+  const matric = p.matricNumber ? `${p.matricNumber.replace(/[^A-Z0-9]/g, "-")}-` : "";
+  return `golden-ink/2026/${p.category}/${matric}${nameSlug(p.fullName) || "entrant"}-${p.random}${p.suffix ? `-${p.suffix}` : ""}.${p.extension}`;
+}
+
+/** "Aishat Ọlá" -> "aishat-ola": letters and digits only, for file names. */
+function nameSlug(fullName: string) {
+  return fullName
     .normalize("NFKD")
     .replace(/[^A-Za-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60)
     .toLowerCase();
-  const matric = p.matricNumber.replace(/[^A-Z0-9]/g, "-");
-  return `golden-ink/2026/${p.category}/${matric}-${name || "entrant"}-${p.random}${p.suffix ? `-${p.suffix}` : ""}.${p.extension}`;
+}
+
+/** What an entry's downloaded files start with: the matric number, or the name for a Fresher without one. */
+export function entrantLabel(p: { matricNumber: string | null; name: string }) {
+  return p.matricNumber ? p.matricNumber.replace(/[^A-Z0-9]/g, "-") : nameSlug(p.name) || "entrant";
 }

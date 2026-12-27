@@ -68,7 +68,7 @@ export const goldenInk = {
     "One submission per person.",
     "Deadline: 31st December, 2026.",
     "Submit through the form on this page only.",
-    "Freshers (100 Level): attach a screenshot or photo of your LAUTECH acceptance fee receipt with your essay. 200 Level and above: your matric number is enough.",
+    "Freshers (100 Level): attach a screenshot or photo of your LAUTECH acceptance fee receipt with your essay; the matric number is optional if you don't have one yet. 200 Level and above: your matric number is enough.",
   ],
 
   aiPolicy: [

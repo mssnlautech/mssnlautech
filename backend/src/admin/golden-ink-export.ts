@@ -4,7 +4,7 @@ import { and, asc, eq, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "../db";
 import { goldenInkFiles, goldenInkSubmissions, isAdmissionLetter } from "../db/schema";
-import { GOLDEN_INK_CATEGORY_LABELS } from "../domain/golden-ink";
+import { GOLDEN_INK_CATEGORY_LABELS, entrantLabel } from "../domain/golden-ink";
 import type { ObjectStore } from "../storage/r2";
 
 // The Golden Ink entries for organisers: the list the staff routes serve, the CSV they and the
@@ -76,7 +76,7 @@ export function goldenInkCsv(rows: GoldenInkEntry[], links?: GoldenInkLinks) {
   const lines = rows.map((r) => {
     const cells: (string | number)[] = [
       r.name,
-      r.matricNumber,
+      r.matricNumber ?? "",
       r.email,
       GOLDEN_INK_CATEGORY_LABELS[r.category],
       r.question,
@@ -103,7 +103,7 @@ export async function essayLinks(store: ObjectStore, rows: GoldenInkEntry[], now
   const byId = new Map<string, string>();
   const letterById = new Map<string, string>();
   for (const r of rows) {
-    const matric = r.matricNumber.replace(/[^A-Z0-9]/g, "-");
+    const matric = entrantLabel(r);
     byId.set(r.id, await store.presignDownload(r.objectKey, { filename: `${matric}-${r.filename}`, expiresInSec: LINK_TTL_SEC }));
     if (r.letterObjectKey && r.letterFilename) {
       letterById.set(r.id, await store.presignDownload(r.letterObjectKey, { filename: `${matric}-acceptance-receipt-${r.letterFilename}`, expiresInSec: LINK_TTL_SEC }));

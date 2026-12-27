@@ -16,10 +16,12 @@ import {
   GOLDEN_INK_FILE_TYPES,
   GOLDEN_INK_LETTER_TYPES,
   GOLDEN_INK_MAX_FILE_BYTES,
+  entrantLabel,
   essayObjectKey,
   fileExtension,
   goldenInkSubmissionSchema,
   requireFreshersReceipt,
+  requireMatricNumber,
   type GoldenInkExtension,
   type GoldenInkLetterExtension,
 } from "../domain/golden-ink";
@@ -47,7 +49,7 @@ export const GOLDEN_INK_STAFF_ROLES = ["super_admin", "pro", "general_secretary"
 const UPLOAD_URL_TTL_SEC = 10 * 60;
 const DOWNLOAD_URL_TTL_SEC = 5 * 60;
 
-const startBody = goldenInkSubmissionSchema.extend({ turnstileToken: z.string().max(2048).optional() }).superRefine(requireFreshersReceipt);
+const startBody = goldenInkSubmissionSchema.extend({ turnstileToken: z.string().max(2048).optional() }).superRefine(requireFreshersReceipt).superRefine(requireMatricNumber);
 const idParams = z.object({ id: z.uuid() });
 const fileQuery = z.object({ kind: z.enum(["essay", "admission_letter"]).default("essay") });
 
@@ -119,7 +121,11 @@ export function goldenInkRoutes(deps: GoldenInkRouteDeps): FastifyPluginAsync {
           const existing = await tx
             .select({ id: goldenInkSubmissions.id, status: goldenInkSubmissions.status })
             .from(goldenInkSubmissions)
-            .where(or(eq(goldenInkSubmissions.email, body.email), eq(goldenInkSubmissions.matricNumber, body.matricNumber)))
+            .where(
+              body.matricNumber
+                ? or(eq(goldenInkSubmissions.email, body.email), eq(goldenInkSubmissions.matricNumber, body.matricNumber))
+                : eq(goldenInkSubmissions.email, body.email),
+            )
             .for("update");
           // One entry per person. An entry whose upload never finished is not an entry yet, so it is reused.
           if (existing.some((s) => s.status !== "pending_upload")) throw alreadySubmitted();
@@ -259,12 +265,18 @@ export function goldenInkAdminRoutes(deps: Pick<GoldenInkRouteDeps, "db" | "stor
       const { id } = parseInput(idParams, request.params);
       const { kind } = parseInput(fileQuery, request.query);
       const [row] = await db
-        .select({ objectKey: goldenInkFiles.objectKey, filename: goldenInkFiles.originalFilename, matricNumber: goldenInkSubmissions.matricNumber, status: goldenInkSubmissions.status })
+        .select({
+          objectKey: goldenInkFiles.objectKey,
+          filename: goldenInkFiles.originalFilename,
+          matricNumber: goldenInkSubmissions.matricNumber,
+          name: goldenInkSubmissions.name,
+          status: goldenInkSubmissions.status,
+        })
         .from(goldenInkFiles)
         .innerJoin(goldenInkSubmissions, eq(goldenInkSubmissions.id, goldenInkFiles.submissionId))
         .where(and(eq(goldenInkFiles.submissionId, id), kind === "essay" ? eq(goldenInkFiles.kind, "essay") : isAdmissionLetter(goldenInkFiles.kind)));
       if (!row || row.status === "pending_upload") throw notFound();
-      const filename = `${row.matricNumber.replace(/[^A-Z0-9]/g, "-")}-${row.filename}`;
+      const filename = `${entrantLabel(row)}-${row.filename}`;
       return { url: await store.presignDownload(row.objectKey, { filename, expiresInSec: DOWNLOAD_URL_TTL_SEC }), expiresInSec: DOWNLOAD_URL_TTL_SEC };
     });
   };

@@ -6,7 +6,8 @@ import { formatDate } from "@/lib/format";
 export type GoldenInkSubmission = {
   id: string;
   name: string;
-  matricNumber: string;
+  /** Null for a Fresher who has no matric number yet. */
+  matricNumber: string | null;
   email: string;
   category: string;
   question: number;
@@ -64,7 +65,7 @@ export function GoldenInkSubmissions({ submissions }: { submissions: GoldenInkSu
                     {rows.map((s) => (
                       <tr key={s.id} className="border-t">
                         <td className="px-4 py-3 font-medium">{s.name}</td>
-                        <td className="px-4 py-3 font-mono">{s.matricNumber}</td>
+                        <td className="px-4 py-3 font-mono">{s.matricNumber ?? <span className="font-sans text-muted-foreground">None yet</span>}</td>
                         <td className="px-4 py-3">{s.email}</td>
                         <td className="px-4 py-3">{s.question}</td>
                         <td className="px-4 py-3 whitespace-nowrap">{formatDate(s.submittedAt)}</td>
