@@ -12,6 +12,8 @@ export class AppError extends Error {
     message: string,
     /** For 429s: seconds until the client may retry (sent as Retry-After). */
     public readonly retryAfterSec?: number,
+    /** Facts the client may show beside the code, sent as error.details. Never secrets or echoed input. */
+    public readonly details?: ErrorDetails,
   ) {
     super(message);
     this.name = "AppError";
@@ -33,12 +35,15 @@ const statusText: Record<number, { code: string; message: string }> = {
   429: { code: "rate_limited", message: "Too many requests. Please slow down." },
 };
 
+export type ErrorDetails = Record<string, string | number | boolean | null>;
+
 export type PublicError = {
   statusCode: number;
   code: string;
   message: string;
   issues?: { path: string; message: string }[];
   retryAfterSec?: number;
+  details?: ErrorDetails;
 };
 
 /** Maps any thrown value to what the client may see. Pure, so it is easy to test. */
@@ -49,6 +54,7 @@ export function toPublicError(error: unknown): PublicError {
       code: error.code,
       message: error.message,
       ...(error.retryAfterSec ? { retryAfterSec: error.retryAfterSec } : {}),
+      ...(error.details ? { details: error.details } : {}),
     };
   }
   if (error instanceof ZodError) {

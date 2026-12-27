@@ -158,7 +158,7 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
     }
     if (pub.retryAfterSec) void reply.header("retry-after", String(pub.retryAfterSec));
     void reply.status(pub.statusCode).send({
-      error: { code: pub.code, message: pub.message, ...(pub.issues ? { issues: pub.issues } : {}) },
+      error: { code: pub.code, message: pub.message, ...(pub.issues ? { issues: pub.issues } : {}), ...(pub.details ? { details: pub.details } : {}) },
       requestId: request.id,
     });
   });
