@@ -2,9 +2,9 @@
 // given a role by a super admin. The role lists only decide which links to show; the backend
 // checks every request itself (DAWRAH_ADMIN_ROLES in backend/src/routes/dawrah.ts,
 // GOLDEN_INK_STAFF_ROLES in backend/src/routes/golden-ink.ts, LIBRARY_REVIEW_ROLES in
-// backend/src/routes/library.ts, LEDGER_ROLES in backend/src/routes/payments.ts, and
-// VERIFIER_ROLES and the super-admin-only role grants in backend/src/routes/admin.ts). Keep them
-// in step.
+// backend/src/routes/library.ts, LEDGER_ROLES in backend/src/routes/payments.ts, CBT_STAFF_ROLES
+// in backend/src/domain/cbt.ts, and VERIFIER_ROLES and the super-admin-only role grants in
+// backend/src/routes/admin.ts). Keep them in step.
 
 import { canPreviewPortal } from "@/lib/auth/portal-gate";
 
@@ -20,6 +20,8 @@ export const DUES_ORGANIZER_PATH = "/organizer/dues";
 export const DUES_ORGANIZER_ACCESS_PATH = "/organizer/dues/access";
 export const MEMBERS_ORGANIZER_PATH = "/organizer/members";
 export const PORTAL_ORGANIZER_ACCESS_PATH = "/organizer/portal/access";
+export const CBT_ORGANIZER_PATH = "/organizer/cbt";
+export const CBT_ORGANIZER_ACCESS_PATH = "/organizer/cbt/access";
 
 const ORGANIZER_PATHS: readonly string[] = [
   ORGANIZER_HOME_PATH,
@@ -34,6 +36,8 @@ const ORGANIZER_PATHS: readonly string[] = [
   DUES_ORGANIZER_ACCESS_PATH,
   MEMBERS_ORGANIZER_PATH,
   PORTAL_ORGANIZER_ACCESS_PATH,
+  CBT_ORGANIZER_PATH,
+  CBT_ORGANIZER_ACCESS_PATH,
 ];
 
 /** Exactly one of the organizer pages (no prefixes, queries or anything else). */
@@ -43,6 +47,7 @@ const DAWRAH_ROLES = ["super_admin", "pro", "general_secretary", "director_of_st
 const GOLDEN_INK_ROLES = ["super_admin", "pro", "general_secretary", "golden_ink_editor"];
 const LIBRARY_ROLES = ["super_admin", "director_of_studies", "library_reviewer"];
 const DUES_ROLES = ["financial_secretary", "super_admin"];
+const CBT_ROLES = ["super_admin", "director_of_studies", "madrasah_coordinator", "cbt_editor"];
 const VERIFIER_ROLES = ["super_admin"];
 const ROLE_GRANT_ROLES = ["super_admin"];
 
@@ -72,6 +77,12 @@ const TOOLS: (OrganizerTool & { roles: readonly string[] })[] = [
     title: "Dues and payments",
     description: "Who has paid each session's dues, every payment made online, and a CSV of either.",
     roles: DUES_ROLES,
+  },
+  {
+    href: CBT_ORGANIZER_PATH,
+    title: "CBT tests",
+    description: "Set practice tests and mock exams for members, add the questions and see the scores.",
+    roles: CBT_ROLES,
   },
   {
     href: MEMBERS_ORGANIZER_PATH,

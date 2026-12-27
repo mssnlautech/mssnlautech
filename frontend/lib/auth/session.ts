@@ -9,6 +9,8 @@ import { PATHNAME_HEADER } from "@/lib/backend-headers";
 import { features } from "@/lib/features";
 
 export {
+  CBT_ORGANIZER_ACCESS_PATH,
+  CBT_ORGANIZER_PATH,
   DAWRAH_ORGANIZER_ACCESS_PATH,
   DAWRAH_ORGANIZER_EXAM_PATH,
   DAWRAH_ORGANIZER_PATH,

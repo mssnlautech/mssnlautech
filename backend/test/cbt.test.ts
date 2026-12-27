@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isCorrect, seededShuffle } from "../src/domain/cbt";
+import { CBT_MANAGERS, CBT_STAFF_ROLES, isCorrect, seededShuffle } from "../src/domain/cbt";
 import { call, createSignedInUser, createVerifiedMember, giveRole, makeApp, nextId, schema, type TestApp } from "./helpers";
 
 let t: TestApp;
@@ -76,6 +76,29 @@ describe("staff: building tests", () => {
 
     const member = await createVerifiedMember(t);
     expect((await call(t, "GET", "/api/admin/cbt/tests", undefined, { cookie: member.cookie })).statusCode).toBe(403);
+  });
+
+  it("lets a CBT editor build tutorial tests only", async () => {
+    const editor = await createSignedInUser(t);
+    await giveRole(t.db, editor.body.matricNumber as string, "cbt_editor");
+    const slug = `editor-${nextId()}`;
+    const created = await call(t, "POST", "/api/admin/cbt/tests", { slug, kind: "tutorial", title: "Mock", description: "x", durationMinutes: 5, questionCount: 1 }, { cookie: editor.cookie });
+    expect(created.statusCode).toBe(201);
+    expect((await call(t, "POST", `/api/admin/cbt/tests/${slug}/questions`, { questions: [questions[0]] }, { cookie: editor.cookie })).statusCode).toBe(201);
+    expect((await call(t, "PATCH", `/api/admin/cbt/tests/${slug}`, { isPublished: true }, { cookie: editor.cookie })).statusCode).toBe(200);
+    expect((await call(t, "GET", `/api/admin/cbt/tests/${slug}/attempts`, undefined, { cookie: editor.cookie })).statusCode).toBe(200);
+
+    const madrasah = `fiqh-${nextId()}`;
+    const body = { slug: madrasah, kind: "madrasah", title: "Fiqh", description: "Quiz.", durationMinutes: 10, questionCount: 1 };
+    expect((await call(t, "POST", "/api/admin/cbt/tests", body, { cookie: editor.cookie })).statusCode).toBe(403);
+    expect((await call(t, "POST", "/api/admin/cbt/tests", body, { cookie: coordinator.cookie })).statusCode).toBe(201);
+    expect((await call(t, "GET", `/api/admin/cbt/tests/${madrasah}`, undefined, { cookie: editor.cookie })).statusCode).toBe(404);
+  });
+
+  it("lets every staff role manage some kind of test, and only staff roles", () => {
+    const managers = new Set(Object.values(CBT_MANAGERS).flat());
+    expect([...managers].sort()).toEqual([...CBT_STAFF_ROLES].sort());
+    expect(CBT_STAFF_ROLES).toContain("cbt_editor");
   });
 
   it("won't publish a test without enough questions, and validates questions", async () => {

@@ -27,6 +27,8 @@ describe("safeNextPath", () => {
       "/organizer/dues/access",
       "/organizer/members",
       "/organizer/portal/access",
+      "/organizer/cbt",
+      "/organizer/cbt/access",
     ])
       expect(safeNextPath(ok), ok).toBe(ok);
     for (const bad of [
@@ -47,6 +49,8 @@ describe("safeNextPath", () => {
       "/organizer/portal",
       "/organizer/members/2023000202",
       "/organizer/members?status=all",
+      "/organizer/cbt/mth101-mock",
+      "/organizer/cbt?test=mth101-mock",
       "//evil.example",
       "https://evil.example/portal",
       "/portal/../login",
@@ -67,14 +71,16 @@ describe("organizerToolsFor", () => {
     expect(hrefs(["dawrah_organizer"])).toEqual(["/organizer/dawrah"]);
     expect(hrefs(["library_reviewer"])).toEqual(["/organizer/library"]);
     expect(hrefs(["financial_secretary"])).toEqual(["/organizer/dues"]);
-    expect(hrefs(["director_of_studies", "welfare"])).toEqual(["/organizer/dawrah", "/organizer/library"]);
+    expect(hrefs(["cbt_editor"])).toEqual(["/organizer/cbt"]);
+    expect(hrefs(["director_of_studies", "welfare"])).toEqual(["/organizer/dawrah", "/organizer/library", "/organizer/cbt"]);
+    expect(hrefs(["madrasah_coordinator"])).toEqual(["/organizer/dawrah", "/organizer/cbt"]);
   });
 
   it("offers both to the offices that run both, and nothing to anyone else", () => {
     for (const role of ["pro", "general_secretary"]) expect(hrefs([role]), role).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
     expect(hrefs(["dawrah_organizer", "golden_ink_editor"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
     expect(hrefs([])).toEqual([]);
-    expect(hrefs(["welfare", "madrasah_coordinator"])).toEqual(["/organizer/dawrah"]);
+    expect(hrefs(["welfare", "madrasah_coordinator"])).toEqual(["/organizer/dawrah", "/organizer/cbt"]);
     expect(hrefs(["welfare"])).toEqual([]);
   });
 
@@ -92,6 +98,7 @@ describe("organizerToolsFor", () => {
       "/organizer/golden-ink",
       "/organizer/library",
       "/organizer/dues",
+      "/organizer/cbt",
       "/organizer/members",
       "/organizer/portal/access",
     ]);
@@ -111,6 +118,7 @@ describe("organizerHomeFor", () => {
       "/organizer/golden-ink",
       "/organizer/library",
       "/organizer/dues",
+      "/organizer/cbt",
       "/organizer/members",
       "/organizer/portal/access",
     ]);
