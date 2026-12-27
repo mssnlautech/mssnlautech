@@ -6,6 +6,8 @@
 
 export type FieldErrors = Partial<Record<string, string[]>>;
 
+export type ErrorDetails = Record<string, string | number | boolean | null>;
+
 export type ApiFailure = {
   /** HTTP status, or 0 when the request never got an answer. */
   status: number;
@@ -14,6 +16,8 @@ export type ApiFailure = {
   /** Safe to show. */
   message: string;
   fieldErrors?: FieldErrors;
+  /** Flat facts a few errors carry (when a ticket was used, say), for the page to show its own way. */
+  details?: ErrorDetails;
   /** From Retry-After, on 429. */
   retryAfterSec?: number;
   /** Quote this when reporting a problem. */
@@ -66,6 +70,10 @@ const MESSAGES: Record<string, string> = {
   attempt_closed: "Time is up for this attempt.",
   event_full: "Sorry, this event is full.",
   registration_closed: "Registration for this event has closed.",
+  capacity_below_tickets: "More tickets are already issued than that. Set the capacity at least as high as the tickets issued.",
+  wrong_event: "This ticket is for another event.",
+  already_checked_in: "This ticket has already been checked in.",
+  ticket_cancelled: "This ticket was cancelled.",
   request_open: "You already have an open hostel request.",
   // Golden Ink
   already_submitted: "An essay has already been submitted with this email address or matric number. Each person may enter once.",
@@ -120,7 +128,17 @@ export function parseRetryAfter(value: string | null, now = Date.now()): number 
   return Number.isNaN(at) ? undefined : Math.max(0, Math.round((at - now) / 1000));
 }
 
-type ErrorBody = { error?: { code?: unknown; issues?: unknown }; requestId?: unknown };
+type ErrorBody = { error?: { code?: unknown; issues?: unknown; details?: unknown }; requestId?: unknown };
+
+/** Only flat values, and no long text: details are facts to show, not messages. */
+function detailsFrom(details: unknown): ErrorDetails | undefined {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return undefined;
+  const out: ErrorDetails = {};
+  for (const [key, value] of Object.entries(details)) {
+    if (value === null || typeof value === "number" || typeof value === "boolean" || (typeof value === "string" && value.length <= 300)) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
 
 function fieldErrorsFrom(issues: unknown): FieldErrors | undefined {
   if (!Array.isArray(issues)) return undefined;
@@ -148,6 +166,7 @@ export async function parseResponse<T>(res: Response): Promise<ApiResult<T>> {
       code,
       message: friendlyMessage(code, retryAfterSec),
       fieldErrors: code === "validation_error" ? fieldErrorsFrom(error?.issues) : undefined,
+      details: detailsFrom(error?.details),
       retryAfterSec,
       requestId: typeof requestId === "string" ? requestId : (res.headers.get("x-request-id") ?? undefined),
     },

@@ -29,6 +29,10 @@ describe("safeNextPath", () => {
       "/organizer/portal/access",
       "/organizer/cbt",
       "/organizer/cbt/access",
+      "/organizer/events",
+      "/organizer/events/tickets",
+      "/organizer/events/check-in",
+      "/organizer/events/access",
     ])
       expect(safeNextPath(ok), ok).toBe(ok);
     for (const bad of [
@@ -51,6 +55,10 @@ describe("safeNextPath", () => {
       "/organizer/members?status=all",
       "/organizer/cbt/mth101-mock",
       "/organizer/cbt?test=mth101-mock",
+      "/organizer/events/",
+      "/organizer/events/other",
+      "/organizer/events/tickets?event=friday-lecture",
+      "/organizer/events/check-in/other",
       "//evil.example",
       "https://evil.example/portal",
       "/portal/../login",
@@ -76,8 +84,14 @@ describe("organizerToolsFor", () => {
     expect(hrefs(["madrasah_coordinator"])).toEqual(["/organizer/dawrah", "/organizer/cbt"]);
   });
 
+  it("gives door volunteers the check-in page only, and the PRO events as well", () => {
+    expect(hrefs(["ticket_checker"])).toEqual(["/organizer/events/check-in"]);
+    expect(hrefs(["pro"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink", "/organizer/events", "/organizer/events/check-in"]);
+    expect(hrefs(["ticket_checker", "library_reviewer"])).toEqual(["/organizer/library", "/organizer/events/check-in"]);
+  });
+
   it("offers both to the offices that run both, and nothing to anyone else", () => {
-    for (const role of ["pro", "general_secretary"]) expect(hrefs([role]), role).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
+    expect(hrefs(["general_secretary"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
     expect(hrefs(["dawrah_organizer", "golden_ink_editor"])).toEqual(["/organizer/dawrah", "/organizer/golden-ink"]);
     expect(hrefs([])).toEqual([]);
     expect(hrefs(["welfare", "madrasah_coordinator"])).toEqual(["/organizer/dawrah", "/organizer/cbt"]);
@@ -99,6 +113,8 @@ describe("organizerToolsFor", () => {
       "/organizer/library",
       "/organizer/dues",
       "/organizer/cbt",
+      "/organizer/events",
+      "/organizer/events/check-in",
       "/organizer/members",
       "/organizer/portal/access",
     ]);
@@ -119,6 +135,8 @@ describe("organizerHomeFor", () => {
       "/organizer/library",
       "/organizer/dues",
       "/organizer/cbt",
+      "/organizer/events",
+      "/organizer/events/check-in",
       "/organizer/members",
       "/organizer/portal/access",
     ]);

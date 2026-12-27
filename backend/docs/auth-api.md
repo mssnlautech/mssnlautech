@@ -77,7 +77,7 @@ Every error has this shape, with a stable `code` to branch on and a `message` sa
 }
 ```
 
-`issues` appears only for `validation_error`; `path` is the field name (`password`, `matricNumber`, ...). `requestId` is also returned as the `x-request-id` header: quote it when reporting a problem.
+`issues` appears only for `validation_error`; `path` is the field name (`password`, `matricNumber`, ...). A few errors also carry `details`, flat facts to show beside the code (each one is listed with its endpoint). `requestId` is also returned as the `x-request-id` header: quote it when reporting a problem.
 
 | HTTP | `code` | Meaning |
 | --- | --- | --- |

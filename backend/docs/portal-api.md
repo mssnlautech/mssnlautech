@@ -116,7 +116,7 @@ The caller's live tickets (soonest first), or one of them:
 { "ticket": { "code": "T-...", "status": "valid", "checkedInAt": null, "eventSlug": "...", "eventTitle": "...", "startsAt": "...", "venue": "..." } }
 ```
 
-Codes are case-insensitive. Someone else's code answers `404`, the same as a code that doesn't exist. The QR code should carry just the ticket code.
+Codes are case-insensitive. Someone else's code answers `404`, the same as a code that doesn't exist. The QR code carries `MSSNLAUTECH:TICKET:` and the code (`frontend/lib/ticketing.ts`), which the door's scanner reads back.
 
 ## CBT
 
@@ -225,11 +225,11 @@ Each section's roles live in one constant in the route file, so widening access 
 | `GET /api/admin/hostel/requests?status=open\|all\|submitted\|reviewing\|matched\|closed&limit&offset` | welfare, super admin | Open requests oldest first (others newest first), each with `whatsapp`, `updatedAt` and the member's name, matric, gender, level and department; plus `counts` per status |
 | `GET /api/admin/hostel/requests/:reference` | welfare, super admin | One request, as in the list. `404` if there is none |
 | `PATCH /api/admin/hostel/requests/:reference` | welfare, super admin | `{ status: "reviewing" }`, `{ status: "matched", match: { hostelName, area, contact } }` or `{ status: "closed" }`. A match emails the member. `closed` is final (`409 invalid_transition`). Audited |
-| `GET /api/admin/events` | PRO, super admin | Every event with ticketing, newest first, with `registrationOpen`, `ticketsIssued` (valid + checked in) and `checkedIn` |
+| `GET /api/admin/events` | PRO, super admin, ticket checker | Every event with ticketing, newest first, with `registrationOpen`, `ticketsIssued` (valid + checked in) and `checkedIn`. Ticket checkers read it to pick the event at their door |
 | `PATCH /api/admin/events/:slug/registration` | PRO, super admin | `{ open: boolean }`: close registration early, or reopen it. Tickets already issued are kept. Saving ticketing details doesn't change it. Members see `registrationOpen: false` and get `409 registration_closed`. Audited |
 | `PUT /api/admin/events/:slug` | PRO, super admin | `{ title, startsAt, venue, capacity? }`: create or update an event's ticketing details. `409 capacity_below_tickets` if capacity would drop below the tickets already issued. Audited |
 | `GET /api/admin/events/:slug/tickets` | PRO, super admin | Attendee list |
-| `POST /api/admin/tickets/:code/check-in` | PRO, super admin (`CHECKIN_ROLES`) | Optional `{ eventSlug }`: the event at this door. Marks a ticket used and answers who holds it. `409 wrong_event` (the ticket stays valid) / `already_checked_in` / `ticket_cancelled`. Audited |
+| `POST /api/admin/tickets/:code/check-in` | PRO, super admin, ticket checker (`CHECKIN_ROLES`) | Optional `{ eventSlug }`: the event at this door. Marks a ticket used and answers who holds it. `409 wrong_event` (the ticket stays valid; `details: { eventSlug, eventTitle }` of the ticket's own event) / `already_checked_in` (`details: { checkedInAt, fullName }`) / `ticket_cancelled`. Audited |
 | `GET /api/admin/cbt/tests` | director of studies, madrasah coordinator, CBT editor, super admin (`CBT_STAFF_ROLES`) | Tests of the kinds the caller manages, with `bankSize` and `attempts` |
 | `POST /api/admin/cbt/tests` | as above, per kind | `{ slug, kind, title, courseCode?, description, opensAt?, closesAt?, durationMinutes, questionCount, singleAttempt? }`. Created unpublished |
 | `PATCH /api/admin/cbt/tests/:id` | as above | Any of those fields (not `slug`/`kind`), plus `isPublished`. `409 bank_too_small` if publishing without enough questions |
@@ -256,6 +256,8 @@ The portal reads these routes; there is no sample data left. Server components r
 | `components/portal/profile-forms.tsx` | `PATCH /api/me/profile` |
 | `components/events/event-registration.tsx` | `GET /api/events/:slug`, `POST .../registration` on event pages |
 | `components/portal/dues-organizer.tsx` | `/organizer/dues`, the treasury's page: `GET /api/admin/dues` (search and filters run in the browser), `GET /api/admin/payments` with a CSV built from every page, and `POST /api/admin/dues/sessions` for super admins. A super admin grants `financial_secretary` at `/organizer/dues/access` |
+| `components/portal/events-admin.tsx` | `PUT /api/admin/events/:slug`, `PATCH .../registration` at `/organizer/events` |
+| `components/portal/ticket-check-in.tsx` | `POST /api/admin/tickets/:code/check-in` at `/organizer/events/check-in` (camera via `BarcodeDetector` where the browser has it, or a typed code) |
 
 The hostel page is still a written brief with dummy data; only the dashboard's hostel card reads `GET /api/hostel/requests`.
 

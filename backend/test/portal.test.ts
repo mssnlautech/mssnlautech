@@ -352,12 +352,15 @@ describe("events and tickets", () => {
     const wrongDoor = await call(t, "POST", url, { eventSlug: "some-other-event" }, { cookie: a.cookie });
     expect(wrongDoor.statusCode).toBe(409);
     expect(wrongDoor.json().error.code).toBe("wrong_event");
+    expect(wrongDoor.json().error.details).toEqual({ eventSlug: "door-test", eventTitle: "Door Test" });
     const ok = await call(t, "POST", url, { eventSlug: "door-test" }, { cookie: a.cookie });
     expect(ok.statusCode).toBe(200);
     expect(ok.json().holder.matricNumber).toBe(matric(u));
     const twice = await call(t, "POST", url, undefined, { cookie: a.cookie });
     expect(twice.statusCode).toBe(409);
     expect(twice.json().error.code).toBe("already_checked_in");
+    // The door is told when, and whose, so it can ask the person in front of it.
+    expect(twice.json().error.details).toEqual({ checkedInAt: ok.json().ticket.checkedInAt, fullName: ok.json().holder.fullName });
 
     // A used ticket can't be cancelled.
     expect((await call(t, "DELETE", "/api/events/door-test/registration", undefined, { cookie: u.cookie })).statusCode).toBe(404);
@@ -366,5 +369,36 @@ describe("events and tickets", () => {
     expect(list[0]).toMatchObject({ status: "checked_in", matricNumber: matric(u) });
     const [row] = await t.db.select().from(schema.tickets).where(eq(schema.tickets.code, ticket.code));
     expect(row!.checkedInAt).not.toBeNull();
+  });
+
+  it("lets a ticket checker work the door, and nothing else", async () => {
+    // Its own app: the shared one is near the per-IP limit on email confirmations.
+    const f = await makeApp();
+    try {
+      const pro = await createSignedInUser(f);
+      await giveRole(f.db, matric(pro), "pro");
+      const checker = await createSignedInUser(f);
+      await giveRole(f.db, matric(checker), "ticket_checker");
+      const event = { title: "Checker Door", startsAt: soon(), venue: "Hall" };
+      await call(f, "PUT", "/api/admin/events/checker-door", event, { cookie: pro.cookie });
+      const u = await createSignedInUser(f);
+      const { ticket } = (await call(f, "POST", "/api/events/checker-door/registration", undefined, { cookie: u.cookie })).json();
+
+      // The door picks its event from the list, then checks the ticket in.
+      const listed = await call(f, "GET", "/api/admin/events", undefined, { cookie: checker.cookie });
+      expect(listed.statusCode).toBe(200);
+      expect(listed.json().events.find((e: { slug: string }) => e.slug === "checker-door")).toMatchObject({ ticketsIssued: 1, checkedIn: 0 });
+      const ok = await call(f, "POST", `/api/admin/tickets/${ticket.code}/check-in`, { eventSlug: "checker-door" }, { cookie: checker.cookie });
+      expect(ok.statusCode).toBe(200);
+      expect(ok.json().holder.matricNumber).toBe(matric(u));
+
+      // No editing events, opening or closing registration, or reading the attendee list.
+      expect((await call(f, "PUT", "/api/admin/events/checker-door", event, { cookie: checker.cookie })).statusCode).toBe(403);
+      expect((await call(f, "PUT", "/api/admin/events/checker-new", event, { cookie: checker.cookie })).statusCode).toBe(403);
+      expect((await call(f, "PATCH", "/api/admin/events/checker-door/registration", { open: false }, { cookie: checker.cookie })).statusCode).toBe(403);
+      expect((await call(f, "GET", "/api/admin/events/checker-door/tickets", undefined, { cookie: checker.cookie })).statusCode).toBe(403);
+    } finally {
+      await f.close();
+    }
   });
 });

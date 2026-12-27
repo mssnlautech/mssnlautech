@@ -312,6 +312,14 @@ describe("error mapping", () => {
     expect(toPublicError({ statusCode: 413, message: "body is too large: 123456 bytes" }).message).toBe("The request is too large.");
     expect(toPublicError(new AppError(409, "conflict", "Nope.")).message).toBe("Nope.");
   });
+
+  it("passes our own details on, and only when there are some", () => {
+    expect(toPublicError(new AppError(409, "conflict", "Nope.", undefined, { at: "2026-12-27T10:00:00.000Z" })).details).toEqual({
+      at: "2026-12-27T10:00:00.000Z",
+    });
+    expect(toPublicError(new AppError(409, "conflict", "Nope."))).not.toHaveProperty("details");
+    expect(toPublicError({ statusCode: 409, details: { leaked: true } })).not.toHaveProperty("details");
+  });
 });
 
 describe("test setup", () => {

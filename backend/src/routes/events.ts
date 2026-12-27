@@ -14,8 +14,11 @@ import { formatWhen } from "../lib/format";
 /** Who may publish event details and see attendee lists: the PRO, who runs Events on the dashboard. */
 export const EVENT_ADMIN_ROLES = ["pro", "super_admin"] as const;
 
-/** Who may check tickets in at the door. Add a role key here to widen it. */
-export const CHECKIN_ROLES: readonly string[] = ["pro", "super_admin"];
+/** Who may check tickets in at the door: the PRO, and door volunteers who can't edit events. Add a role key here to widen it. */
+export const CHECKIN_ROLES: readonly string[] = ["pro", "super_admin", "ticket_checker"];
+
+/** Who may list the events: the door picks the event it is checking people into from this list. */
+const EVENT_LIST_ROLES = [...new Set([...EVENT_ADMIN_ROLES, ...CHECKIN_ROLES])];
 
 const slugParam = z.object({ slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Invalid event.").max(100) });
 // Codes are stored upper-case; scanners and people type them however they like.
@@ -169,7 +172,7 @@ export function eventRoutes({ auditSecret, db, mailer, background, appUrl }: Dep
     });
 
     // Every event with ticketing, newest first, with seats taken and how many came through the door.
-    app.get("/api/admin/events", { preHandler: requireRole(...EVENT_ADMIN_ROLES) }, async () => {
+    app.get("/api/admin/events", { preHandler: requireRole(...EVENT_LIST_ROLES) }, async () => {
       const rows = await db
         .select({
           slug: events.slug,
@@ -275,10 +278,16 @@ export function eventRoutes({ auditSecret, db, mailer, background, appUrl }: Dep
           .for("update", { of: tickets });
         if (!row) throw notFound();
         // The door says which event it is for, so a ticket for another event is turned away.
-        if (eventSlug && row.e.slug !== eventSlug) throw new AppError(409, "wrong_event", `This ticket is for ${row.e.title}.`);
+        if (eventSlug && row.e.slug !== eventSlug) {
+          throw new AppError(409, "wrong_event", `This ticket is for ${row.e.title}.`, undefined, { eventSlug: row.e.slug, eventTitle: row.e.title });
+        }
         if (row.t.status === "cancelled") throw new AppError(409, "ticket_cancelled", "This ticket was cancelled.");
+        // When, and whose, so the steward can ask the person in front of them.
         if (row.t.status === "checked_in") {
-          throw new AppError(409, "already_checked_in", `Already checked in at ${formatWhen(row.t.checkedInAt!)}.`);
+          throw new AppError(409, "already_checked_in", `Already checked in at ${formatWhen(row.t.checkedInAt!)}.`, undefined, {
+            checkedInAt: row.t.checkedInAt!.toISOString(),
+            fullName: row.holder.fullName,
+          });
         }
         const [updated] = await tx
           .update(tickets)
