@@ -22,6 +22,9 @@ export const ROLE_KEYS = [
   "dawrah_organizer",
   "golden_ink_editor",
   "library_reviewer",
+  "portal_tester",
+  "cbt_editor",
+  "ticket_checker",
 ] as const;
 
 /**
