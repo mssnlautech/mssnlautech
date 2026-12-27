@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { getPosts, pressCategories } from "@/lib/content/press";
 import { dateTile, formatDate, formatEventWhen } from "@/lib/format";
 import { LOCKED, getDashboard, type Dues, type Locked, type Ticket, type UpcomingTest } from "@/lib/portal/data";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 import { formatGpa } from "@/lib/portal/gpa";
 import { comingSoonNav } from "@/lib/portal/nav";
 
@@ -30,7 +30,7 @@ const naira = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN
 const shortDay = new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short", timeZone: "Africa/Lagos" });
 
 export default async function DashboardPage() {
-  const member = await requireMember("/portal");
+  const member = await requirePortalMember("/portal");
   const { dues, tests, tickets, gpa, hostel } = await getDashboard();
   const news = (await getPosts()).slice(0, 2);
   const nextTest = tests[0];

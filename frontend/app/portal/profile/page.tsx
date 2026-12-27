@@ -3,12 +3,12 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { LockIcon } from "@hugeicons/core-free-icons";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { ChangePasswordForm, ProfileForm, SignOutEverywhere } from "@/components/portal/profile-forms";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
-  const member = await requireMember("/portal/profile");
+  const member = await requirePortalMember("/portal/profile");
 
   return (
     <>

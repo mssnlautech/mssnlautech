@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { DawrahAdminClient, type DawrahAdminOverview } from "@/components/portal/dawrah-admin";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { DAWRAH_ORGANIZER_EXAM_PATH, redirectToLogin, requireMember } from "@/lib/auth/session";
+import { DAWRAH_ORGANIZER_EXAM_PATH, redirectToLogin, requirePortalMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Dawrah attendance", robots: { index:
  * The backend enforces DAWRAH_ADMIN_ROLES; everyone else gets a 404.
  */
 export default async function PortalDawrahPage() {
-  await requireMember("/portal/dawrah");
+  await requirePortalMember("/portal/dawrah");
   const res = await backendGet<DawrahAdminOverview>("/api/admin/dawrah");
   if (!res.ok) {
     if (res.status === 401) return redirectToLogin("/portal/dawrah");

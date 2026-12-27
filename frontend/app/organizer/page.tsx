@@ -5,20 +5,21 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { SessionRefresh } from "@/components/portal/session-refresh";
 import { buttonVariants } from "@/components/ui/button";
-import { organizerToolsFor } from "@/lib/auth/organizer-tools";
+import { organizerHomeFor } from "@/lib/auth/organizer-tools";
 import { ORGANIZER_HOME_PATH, requireMember } from "@/lib/auth/session";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Organizer tools", robots: { index: false, follow: false } };
 
 /**
  * Where organizers land after signing in while the member portal is off. Someone with access to
- * one tool goes straight to it; someone with several picks one here. The roles only choose the
- * links: each page asks the backend, which decides.
+ * one tool goes straight to it (a portal tester, to the portal); someone with several picks one
+ * here. The roles only choose the links: each page asks the backend, which decides.
  */
 export default async function OrganizerHomePage() {
   const member = await requireMember(ORGANIZER_HOME_PATH);
-  const tools = organizerToolsFor(member.roles);
+  const tools = organizerHomeFor(member.roles, features.memberPortal);
   if (tools.length === 1) redirect(tools[0]!.href);
 
   if (tools.length === 0) {

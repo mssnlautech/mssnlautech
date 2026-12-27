@@ -5,10 +5,11 @@ import { SessionRefresh } from "@/components/portal/session-refresh";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { organizerToolsFor } from "@/lib/auth/organizer-tools";
+import { organizerHomeFor } from "@/lib/auth/organizer-tools";
 import { DAWRAH_ORGANIZER_ACCESS_PATH, DAWRAH_ORGANIZER_EXAM_PATH, DAWRAH_ORGANIZER_PATH, ORGANIZER_HOME_PATH, redirectToLogin, requireMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
 import { dawrahPath } from "@/lib/content/dawrah";
+import { features } from "@/lib/features";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dawrah organizer", robots: { index: false, follow: false } };
@@ -65,7 +66,7 @@ export default async function DawrahOrganizerPage() {
           >
             Export all CSV
           </a>
-          {organizerToolsFor(member.roles).length > 1 && (
+          {organizerHomeFor(member.roles, features.memberPortal).length > 1 && (
             <Link href={ORGANIZER_HOME_PATH} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 px-4")}>
               All organizer tools
             </Link>

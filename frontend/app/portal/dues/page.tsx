@@ -6,7 +6,7 @@ import { PayDuesButton, PaymentReturn, SadaqahForm } from "@/components/portal/p
 import { HeroBackdrop } from "@/components/site/hero-backdrop";
 import { formatDate } from "@/lib/format";
 import { LOCKED, getDues, getPayments } from "@/lib/portal/data";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Dues & payments" };
 
@@ -16,7 +16,7 @@ const naira = new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN
 const REFERENCE = /^MSSN-[0-9A-F]{20}$/;
 
 export default async function DuesPage({ searchParams }: PageProps<"/portal/dues">) {
-  const member = await requireMember("/portal/dues");
+  const member = await requirePortalMember("/portal/dues");
   const { reference } = await searchParams;
   const returning = typeof reference === "string" && REFERENCE.test(reference) ? reference : null;
 

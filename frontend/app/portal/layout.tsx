@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
 import { PortalBottomNav, PortalMobileMenu, PortalSidebar } from "@/components/portal/portal-nav";
 import { Logo } from "@/components/site/logo";
-import { features } from "@/lib/features";
 import { SessionRefresh } from "@/components/portal/session-refresh";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: { default: "Member portal", template: "%s · Member portal" },
@@ -15,9 +13,9 @@ export const metadata: Metadata = {
 };
 
 export default async function PortalLayout({ children }: LayoutProps<"/portal">) {
-  if (!features.memberPortal) notFound();
-  // Signed out: to /login. Every page checks again, since layouts don't re-render on navigation.
-  const member = await requireMember();
+  // Before launch, a 404 for all but the preview group. Signed out after launch: to /login. Every
+  // page checks again, since layouts don't re-render on navigation.
+  const member = await requirePortalMember();
   const initials = member.fullName
     .split(" ")
     .map((w) => w[0])

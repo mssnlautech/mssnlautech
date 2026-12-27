@@ -6,13 +6,13 @@ import { PortalPageHeader } from "@/components/portal/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { formatEventWhen } from "@/lib/format";
 import { getTickets } from "@/lib/portal/data";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Events & tickets" };
 
 export default async function TicketsPage() {
-  await requireMember("/portal/tickets");
+  await requirePortalMember("/portal/tickets");
   const tickets = await getTickets();
 
   return (

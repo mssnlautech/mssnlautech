@@ -5,9 +5,10 @@ import { LibraryReview } from "@/components/portal/library-review";
 import { PortalPageHeader } from "@/components/portal/page-header";
 import { SessionRefresh } from "@/components/portal/session-refresh";
 import { buttonVariants } from "@/components/ui/button";
-import { organizerToolsFor } from "@/lib/auth/organizer-tools";
+import { organizerHomeFor } from "@/lib/auth/organizer-tools";
 import { LIBRARY_ORGANIZER_ACCESS_PATH, LIBRARY_ORGANIZER_PATH, ORGANIZER_HOME_PATH, redirectToLogin, requireMember } from "@/lib/auth/session";
 import { backendGet } from "@/lib/backend";
+import { features } from "@/lib/features";
 import type { ReviewPage } from "@/lib/library";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export default async function LibraryOrganizerPage() {
     }
     throw new Error("The member service is unavailable right now.");
   }
-  const otherTools = organizerToolsFor(member.roles).length > 1;
+  const otherTools = organizerHomeFor(member.roles, features.memberPortal).length > 1;
 
   return (
     <main className="mx-auto min-h-dvh max-w-6xl px-4 py-8 sm:px-8">

@@ -6,7 +6,7 @@ import { PortalPageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import type { AttemptSummary, CbtTestSummary } from "@/lib/cbt/types";
 import { formatDate, formatEventWhen } from "@/lib/format";
-import { requireMember } from "@/lib/auth/session";
+import { requirePortalMember } from "@/lib/auth/session";
 import { LOCKED, getCbtAttempts, getCbtTests } from "@/lib/portal/data";
 
 export const metadata: Metadata = { title: "CBT tests" };
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "CBT tests" };
 const testTitle = (t: { courseCode?: string | null; title: string }) => (t.courseCode ? `${t.courseCode} ${t.title}` : t.title);
 
 export default async function CbtListPage() {
-  await requireMember("/portal/cbt");
+  await requirePortalMember("/portal/cbt");
   const [tests, attempts] = await Promise.all([getCbtTests(), getCbtAttempts()]);
 
   if (tests === LOCKED || attempts === LOCKED) {
