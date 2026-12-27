@@ -254,6 +254,7 @@ The portal reads these routes; there is no sample data left. Server components r
 | `components/portal/gpa-planner.tsx` | `PUT /api/gpa`, debounced |
 | `components/portal/profile-forms.tsx` | `PATCH /api/me/profile` |
 | `components/events/event-registration.tsx` | `GET /api/events/:slug`, `POST .../registration` on event pages |
+| `components/portal/dues-organizer.tsx` | `/organizer/dues`, the treasury's page: `GET /api/admin/dues` (search and filters run in the browser), `GET /api/admin/payments` with a CSV built from every page, and `POST /api/admin/dues/sessions` for super admins. A super admin grants `financial_secretary` at `/organizer/dues/access` |
 
 The hostel page is still a written brief with dummy data; only the dashboard's hostel card reads `GET /api/hostel/requests`.
 
