@@ -311,6 +311,7 @@ async function main() {
         level: "100",
         gender: a.gender,
         residentialArea: "Adenike",
+        verificationStatus: "verified",
       })
       .returning();
     const checkedIn = a.status === "checked_in" ? { checkedInAt: new Date(Date.now() - (i + 1) * 300_000), checkedInBy: member!.id } : {};
