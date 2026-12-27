@@ -9,7 +9,7 @@ describe("certificateGender", () => {
   });
 
   it("says her when any part of the name is a woman's name, whatever the order", () => {
-    for (const name of ["Abdulrahmon Aishat Temitope", "Aishat Temitope Abdulrahmon", "BALIKIS OLAMIDE", "Yusuf mariam", "Hamzah Aisha", "Kaosara Wuraola Adeniyi"]) {
+    for (const name of ["Abdulrahmon Aishat Temitope", "Aishat Temitope Abdulrahmon", "BALIKIS OLAMIDE", "Yusuf mariam", "Hamzah Aisha", "Kaosara Wuraola Adeniyi", "Olapade Eniola"]) {
       expect(certificateGender(name), name).toBe("female");
     }
   });
