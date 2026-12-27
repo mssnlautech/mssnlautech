@@ -19,6 +19,8 @@ expected_tables(tbl, want) AS (VALUES
   ('cbt_questions', 'SELECT,INSERT,UPDATE,DELETE'),
   ('dawrah_exam_questions', 'SELECT,INSERT,UPDATE,DELETE'),
   ('dawrah_exam_attempts', 'SELECT,INSERT,UPDATE,DELETE'),
+  ('golden_ink_files', 'SELECT,INSERT,UPDATE,DELETE'),
+  ('library_materials', 'SELECT,INSERT,UPDATE,DELETE'),
   ('roles',        'SELECT'),
   ('audit_log',    'SELECT,INSERT')
 ),

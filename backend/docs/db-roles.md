@@ -33,6 +33,7 @@ Worked out from what `src/` reads, writes and deletes. Nothing gets `TRUNCATE`, 
 | `rate_limits` | select, insert, update, delete | upsert per attempt; a bucket is deleted after a provider outage, stale ones by the cleanup |
 | `member_roles` | select, insert, update, delete | granting and revoking; the revoke takes a `FOR UPDATE` lock, which needs `UPDATE` |
 | `cbt_questions` | select, insert, update, delete | staff remove a question nobody has answered yet; its answer key follows by `ON DELETE CASCADE`, which runs as the table owner. Granted by migration `0004` too |
+| `golden_ink_files` | select, insert, update, delete | an entry without an acceptance fee receipt removes the receipt row an earlier, unfinished try left behind. Granted by migration `0019` |
 | `library_materials` | select, insert, update, delete | members delete their own uploads, reviewers take files down, and a file that isn't what its name says is deleted on arrival. Its `library_downloads` rows follow by `ON DELETE CASCADE`. Granted by migration `0018` |
 | `user`, `account`, `members` | select, insert, update | sign-up, email confirmation, password changes, verification status, profile edits. No account deletion exists, so no `DELETE` |
 | `roles` | select | reference data written only by migration `0001` |
