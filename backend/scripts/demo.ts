@@ -18,6 +18,7 @@ import type { Database } from "../src/db";
 import * as schema from "../src/db/schema";
 import { loadEnv } from "../src/env";
 import { createLogger } from "../src/logger";
+import { newPaymentReference, newReceiptReference } from "../src/payments/settle";
 import { inspectStream, type ObjectStore } from "../src/storage/r2";
 
 const PORT = 10000;
@@ -161,6 +162,84 @@ async function main() {
 
   // Dues for this session.
   await call("POST", "/api/admin/dues/sessions", { session: "2026/2027", amountNaira: 2000 }, staff);
+
+  // --- Dues and payments sample data, for the ledger at /organizer/dues -------------------------
+  // Last session's dues (most paid), this session's (some paid), a few Sadaqah gifts and payments
+  // that didn't go through. There is no Paystack here, so the rows are written directly. The extra
+  // members are confirmed but can't sign in: they only fill the ledger.
+  await call("POST", "/api/admin/dues/sessions", { session: "2025/2026", amountNaira: 1500 }, staff);
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 3600 * 1000);
+  const ledgerMembers = [
+    { fullName: "Abdulrahman Okunola", matricNumber: "2021000303", gender: "male", faculty: "Pure and Applied Sciences", department: "Biochemistry", level: "400" },
+    { fullName: "Fatimah Adeyemi", matricNumber: "2022000404", gender: "female", faculty: "Management Sciences", department: "Accounting", level: "300" },
+    { fullName: "Ibrahim Lawal", matricNumber: "2023000505", gender: "male", faculty: "Engineering and Technology", department: "Mechanical Engineering", level: "200" },
+    { fullName: "Khadijah Salami", matricNumber: "2025000606", gender: "female", faculty: "Computing and Informatics", department: "Computer Science", level: "100" },
+  ] as const;
+  // Index 0 is Aisha (demo@example.com), then the members above.
+  const payers = [member!.id];
+  for (const m of ledgerMembers) {
+    const userId = crypto.randomUUID();
+    await db.insert(schema.user).values({ id: userId, name: m.fullName, email: `${m.matricNumber}@example.com`, emailVerified: true });
+    const [row] = await db
+      .insert(schema.members)
+      .values({ ...m, userId, residentialArea: "Under G", verificationStatus: "verified" })
+      .returning({ id: schema.members.id });
+    payers.push(row!.id);
+  }
+  // [payer, session, days ago it was paid]. Aisha and Ibrahim still owe this session's dues.
+  const paidDues = [
+    [0, "2025/2026", 330],
+    [1, "2025/2026", 340],
+    [2, "2025/2026", 300],
+    [3, "2025/2026", 250],
+    [1, "2026/2027", 40],
+    [2, "2026/2027", 12],
+    [4, "2026/2027", 3],
+  ] as const;
+  for (const [who, session, days] of paidDues) {
+    const at = daysAgo(days);
+    const amountKobo = session === "2025/2026" ? 150_000 : 200_000;
+    const [due] = await db
+      .insert(schema.dues)
+      .values({ memberId: payers[who]!, session, amountKobo, status: "paid", paidAt: at, createdAt: at })
+      .returning({ id: schema.dues.id });
+    await db.insert(schema.payments).values({
+      memberId: payers[who]!,
+      duesId: due!.id,
+      kind: "dues",
+      description: `Annual dues ${session}`,
+      amountKobo,
+      provider: "paystack",
+      providerReference: newPaymentReference(),
+      status: "succeeded",
+      paidAt: at,
+      receiptReference: newReceiptReference(at),
+      createdAt: at,
+    });
+  }
+  // [payer, kind, naira, status, days ago]
+  const otherPayments = [
+    [0, "sadaqah", 5000, "succeeded", 30],
+    [3, "dues", 2000, "failed", 20],
+    [2, "sadaqah", 1000, "succeeded", 8],
+    [4, "sadaqah", 500, "abandoned", 2],
+    [1, "sadaqah", 2000, "pending", 0],
+  ] as const;
+  for (const [who, kind, naira, status, days] of otherPayments) {
+    const at = daysAgo(days);
+    await db.insert(schema.payments).values({
+      memberId: payers[who]!,
+      kind,
+      description: kind === "dues" ? "Annual dues 2026/2027" : "Sadaqah",
+      amountKobo: naira * 100,
+      provider: "paystack",
+      providerReference: newPaymentReference(),
+      status,
+      ...(status === "succeeded" ? { paidAt: at, receiptReference: newReceiptReference(at) } : {}),
+      createdAt: at,
+    });
+  }
+  // --- End of the dues and payments sample data -------------------------------------------------
 
   // CBT: one practice test open now, one scheduled for next week.
   const bank = [
