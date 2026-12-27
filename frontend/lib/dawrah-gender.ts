@@ -17,7 +17,7 @@ export function nameKey(word: string) {
 const WOMEN = new Set(
   [
     "Aisha", "Aishah", "Aishat", "Ashiat", "Asiat", "Aminat", "Aminah", "Aliyah", "Aliyat", "Amirah", "Asmau", "Asma",
-    "Azeezat", "Balikis", "Balqees", "Bilqis", "Bilkis", "Bareerah", "Basirat", "Faizah", "Fathia", "Fatimah", "Fatimat",
+    "Azeezat", "Balikis", "Balqees", "Bilqis", "Bilkis", "Bareerah", "Basirat", "Eniola", "Faizah", "Fathia", "Fatimah", "Fatimat",
     "Faatimatuz", "Fawazat", "Firdaus", "Fridaus", "Habeebah", "Habibah", "Hadizat", "Hafsat", "Hafsah", "Hafsoh",
     "Halimat", "Haleemat", "Halimah", "Hamidah", "Hauwa", "Hawwah", "Hikmat", "Islamiyah", "Islamiyat", "Jamilat",
     "Kafayat", "Kaosara", "Kaosarat", "Kauthar", "Kawthar", "Khadijah", "Khairat", "Kifayat", "Lateefat", "Latifat",
