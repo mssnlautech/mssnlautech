@@ -91,6 +91,23 @@ describe("granting and revoking roles", () => {
     expect((await call(t, "GET", "/api/admin/golden-ink/submissions", undefined, { cookie: editor.cookie })).statusCode).toBe(403);
   });
 
+  it("lets a super admin grant and remove the portal tester role, which opens no staff routes", async () => {
+    const admin = await makeAdmin();
+    const tester = await createSignedInUser(t);
+    const url = `/api/admin/members/${matric(tester)}/roles/portal_tester`;
+
+    expect((await call(t, "PUT", url, {}, { cookie: tester.cookie })).statusCode).toBe(403);
+    expect((await call(t, "PUT", url, {}, { cookie: admin.cookie })).statusCode).toBe(200);
+    // The frontend opens the portal preview on this role; here it unlocks nothing, not even self-verification.
+    expect((await me(tester.cookie)).roles).toEqual(["portal_tester"]);
+    expect((await call(t, "GET", "/api/admin/members?status=all", undefined, { cookie: tester.cookie })).statusCode).toBe(403);
+    const verify = await call(t, "PUT", `/api/admin/members/${matric(tester)}/verification`, { status: "verified" }, { cookie: tester.cookie });
+    expect(verify.statusCode).toBe(403);
+
+    expect((await call(t, "DELETE", url, undefined, { cookie: admin.cookie })).statusCode).toBe(200);
+    expect((await me(tester.cookie)).roles).toEqual([]);
+  });
+
   it("does not log a grant that changed nothing", async () => {
     const admin = await makeAdmin();
     const target = await createVerifiedUser(t);
