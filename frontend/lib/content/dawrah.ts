@@ -82,14 +82,38 @@ export type DawrahSignatory = {
   signature: StaticImageData | null;
 };
 
-/** Arabic lines on the certificate, from the society's printed certificates. */
-export const dawrahCertificateArabic = {
+/**
+ * The certificate's wording: each Arabic line with its English, as the Da'wah office gave it
+ * (Dec 2026). The attendee's name goes between `certifies` and `participated`. Lines that refer
+ * to the attendee come in a brother's and a sister's form (lib/dawrah-gender.ts picks one).
+ */
+export const dawrahCertificateText = {
   society: "جمعية طلبة المسلمين نيجيريا",
-  title: "شهادة المشاركة",
-  opening: "الحمد لله والصلاة والسلام على رسول الله",
-  openingEnglish: "Praise be to Allah, and peace and blessings be upon the Messenger of Allah",
-  /** "And Allah is the Granter of success." */
-  closing: "والله ولي التوفيق",
+  titleArabic: "شهادة المشاركة",
+  title: "Certificate of Participation",
+  opening: {
+    ar: "الحمد لله والصلاة والسلام على رسول الله",
+    en: "Praise be to Allah, and peace and blessings be upon His Messenger.",
+  },
+  certifies: {
+    ar: "تشهد إدارة الدعوة بجمعية طلبة المسلمين في نيجيريا، فرع لوتك، بأن:",
+    en: "This is to certify that:",
+  },
+  participated: {
+    ar: {
+      male: "قد شارك في دورة علمية حول فضل القرآن الكريم، ودوام مراجعته، وآداب حملته.",
+      female: "قد شاركت في دورة علمية حول فضل القرآن الكريم، ودوام مراجعته، وآداب حملته.",
+    },
+    en: "Participated in an Islamic Dawrah on The Virtues of the Noble Qur’an, Regular Revision, and the Etiquettes of Its Bearers.",
+  },
+  held: {
+    ar: "وذلك في الفترة من ٢٨ جمادى الآخرة إلى ١ رجب ١٤٤٨هـ، الموافق ٨–١٠ ديسمبر ٢٠٢٦م.",
+    en: "Held from 8th–10th December, 2026 (28th Jumada al-Akhirah – 1st Rajab, 1448 AH).",
+  },
+  closing: {
+    ar: { male: "نسأل الله له التوفيق والسداد.", female: "نسأل الله لها التوفيق والسداد." },
+    en: { male: "May Allah grant him success and guidance.", female: "May Allah grant her success and guidance." },
+  },
 };
 
 /** Printed at the foot of every Dawrah certificate, in this order. */

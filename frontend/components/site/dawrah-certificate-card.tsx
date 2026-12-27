@@ -10,7 +10,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkBadge01Icon, PrinterIcon } from "@hugeicons/core-free-icons";
 import { DawrahCertificateArt } from "@/components/site/dawrah-certificate-art";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { dawrah, dawrahCertificateArabic, dawrahSignatories, dawrahVerifyPath, dawrahVerifyUrl } from "@/lib/content/dawrah";
+import { dawrahCertificateText as text, dawrahSignatories, dawrahVerifyPath, dawrahVerifyUrl } from "@/lib/content/dawrah";
+import { certificateGender } from "@/lib/dawrah-gender";
 import { formatDate } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -109,6 +110,10 @@ const noopSubscribe = () => () => {};
  */
 function CertificateFrame({ certificate, qrSvg, forPrint = false }: { certificate: DawrahCertificateData; qrSvg: string; forPrint?: boolean }) {
   const loading = forPrint ? "eager" : undefined;
+  const gender = certificateGender(certificate.officialName);
+  // Long names step down so they stay on one line, or two at most, and the signatures still fit.
+  const nameLength = certificate.officialName.trim().length;
+  const nameSize = nameLength <= 22 ? "text-[3.3cqw]" : nameLength <= 28 ? "text-[2.8cqw]" : "text-[2.2cqw]";
   return (
     <article
       aria-label="Dawrah Certificate of Participation"
@@ -136,7 +141,7 @@ function CertificateFrame({ certificate, qrSvg, forPrint = false }: { certificat
         <Image src={crests} alt="MSSN and LAUTECH crests" preload={!forPrint} loading={loading} sizes="12vw" className="-my-[1cqw] h-[8.5cqw] w-[8.5cqw]" />
 
         <p lang="ar" dir="rtl" className="text-[2.1cqw] leading-[1.5] font-bold text-brand-deep" style={{ fontFamily: arabicFont }}>
-          {dawrahCertificateArabic.society}
+          {text.society}
         </p>
         <p className="font-heading text-[2cqw] leading-tight font-bold tracking-[0.02em] text-brand-green uppercase">
           Muslim Students&apos; Society of Nigeria
@@ -144,42 +149,39 @@ function CertificateFrame({ certificate, qrSvg, forPrint = false }: { certificat
         <p className="mt-[0.2cqw] text-[1.2cqw] font-semibold text-brand-deep">Ladoke Akintola University of Technology Branch</p>
 
         <p lang="ar" dir="rtl" className="mt-[0.6cqw] text-[4.4cqw] leading-[1.25] text-[#b8892a]" style={{ fontFamily: titleFont }}>
-          {dawrahCertificateArabic.title}
+          {text.titleArabic}
         </p>
         <p className="rounded-[0.3cqw] bg-gradient-to-r from-[#b8892a] via-[#e9c867] to-[#b8892a] px-[2.2cqw] py-[0.35cqw] font-heading text-[1.45cqw] font-bold tracking-[0.12em] text-brand-deep uppercase">
-          Certificate of Participation
+          {text.title}
         </p>
 
-        <p lang="ar" dir="rtl" className="mt-[1.8cqw] text-[1.6cqw] leading-[1.5] font-bold" style={{ fontFamily: arabicFont }}>
-          {dawrahCertificateArabic.opening}
+        <p lang="ar" dir="rtl" className="mt-[1.3cqw] text-[1.55cqw] leading-[1.5] font-bold" style={{ fontFamily: arabicFont }}>
+          {text.opening.ar}
         </p>
-        <p className="text-[1cqw] text-[#5b6b62] italic">{dawrahCertificateArabic.openingEnglish}</p>
+        <p className="text-[1cqw] text-[#5b6b62] italic">{text.opening.en}</p>
 
-        <p className="mt-[2cqw] text-[1.1cqw] tracking-[0.18em] text-[#5b6b62] uppercase">This is to certify that</p>
-        <p className="mt-[0.3cqw] max-w-[62cqw] border-b-[0.15cqw] border-[#c99a2e] px-[3cqw] pb-[0.4cqw] font-heading text-[3.8cqw] leading-tight font-semibold text-brand-deep">
+        <p lang="ar" dir="rtl" className="mt-[1.2cqw] text-[1.45cqw] leading-[1.5]" style={{ fontFamily: arabicFont }}>
+          {text.certifies.ar}
+        </p>
+        <p className="text-[1cqw] tracking-[0.18em] text-[#5b6b62] uppercase">{text.certifies.en}</p>
+        <p className={cn("mt-[0.3cqw] max-w-[62cqw] border-b-[0.15cqw] border-[#c99a2e] px-[3cqw] pb-[0.4cqw] font-heading leading-tight font-semibold text-brand-deep uppercase", nameSize)}>
           {certificate.officialName}
         </p>
 
-        <p className="mt-[1.4cqw] max-w-[60cqw] text-[1.35cqw] leading-[1.6] text-[#34433b]">
-          has successfully participated in the <strong className="font-semibold text-brand-deep">{dawrah.name}</strong>, organised by the
-          Da&apos;wah Office of the Muslim Students&apos; Society of Nigeria, LAUTECH Branch, attending{" "}
-          <strong className="font-semibold text-brand-deep">
-            {certificate.attendedDays} of {certificate.totalDays} days
-          </strong>
-          {certificate.examScore != null && certificate.examTotal ? (
-            <>
-              , and scored{" "}
-              <strong className="font-semibold text-brand-deep">
-                {certificate.examScore}/{certificate.examTotal}
-              </strong>{" "}
-              in the Dawrah examination
-            </>
-          ) : null}
-          .
+        <p lang="ar" dir="rtl" className="mt-[1cqw] max-w-[62cqw] text-[1.45cqw] leading-[1.5]" style={{ fontFamily: arabicFont }}>
+          {text.participated.ar[gender]}
         </p>
-        <p lang="ar" dir="rtl" className="mt-[0.9cqw] text-[1.7cqw] leading-[1.5] font-bold text-[#b8892a]" style={{ fontFamily: arabicFont }}>
-          {dawrahCertificateArabic.closing}
+        <p className="max-w-[58cqw] text-[1.2cqw] leading-[1.45] text-[#34433b]">{text.participated.en}</p>
+
+        <p lang="ar" dir="rtl" className="mt-[0.7cqw] text-[1.3cqw] leading-[1.5]" style={{ fontFamily: arabicFont }}>
+          {text.held.ar}
         </p>
+        <p className="text-[1.1cqw] leading-[1.45] text-[#34433b]">{text.held.en}</p>
+
+        <p lang="ar" dir="rtl" className="mt-[0.7cqw] text-[1.5cqw] leading-[1.5] font-bold text-[#b8892a]" style={{ fontFamily: arabicFont }}>
+          {text.closing.ar[gender]}
+        </p>
+        <p className="text-[1cqw] text-[#5b6b62] italic">{text.closing.en[gender]}</p>
 
         <div className="mt-auto grid w-full grid-cols-[1fr_auto_1fr] items-end gap-[3cqw]">
           {dawrahSignatories.map((person, i) => (
