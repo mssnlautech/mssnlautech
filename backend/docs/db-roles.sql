@@ -167,8 +167,10 @@ GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO mssn_app;
 --                  goes with it through ON DELETE CASCADE, which runs as the table owner
 --   dawrah_exam_questions  replacing or removing Dawrah exam questions before anyone starts (routes/dawrah-exam.ts)
 --   dawrah_exam_attempts   resetting one student's Dawrah exam attempt so they can retake it (routes/dawrah-exam.ts)
+--   golden_ink_files       an entry without a receipt clears one left by an unfinished try (routes/golden-ink.ts; migration 0019)
+--   library_materials      members removing uploads, reviewers taking files down (routes/library.ts; migration 0018)
 GRANT DELETE ON public.session, public.verification, public.rate_limits, public.member_roles, public.cbt_questions,
-  public.dawrah_exam_questions, public.dawrah_exam_attempts TO mssn_app;
+  public.dawrah_exam_questions, public.dawrah_exam_attempts, public.golden_ink_files, public.library_materials TO mssn_app;
 
 -- Reference data: written only by migration 0001 (as the migrator). The app only looks roles up.
 REVOKE INSERT, UPDATE ON public.roles FROM mssn_app;

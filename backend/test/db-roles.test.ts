@@ -99,6 +99,9 @@ describe("db-roles.sql", () => {
       dawrah_exam: ["SELECT", "INSERT", "UPDATE"],
       dawrah_exam_questions: ["SELECT", "INSERT", "UPDATE", "DELETE"],
       dawrah_exam_attempts: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      golden_ink_files: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      library_materials: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      library_downloads: ["SELECT", "INSERT", "UPDATE"],
     };
     for (const [table, want] of Object.entries(expected)) {
       const held = [];
