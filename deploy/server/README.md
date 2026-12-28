@@ -1,4 +1,4 @@
-# Hosting on our own server (DigitalOcean)
+# Hosting on our own server
 
 One small server runs the whole site:
 
@@ -9,7 +9,7 @@ visitor ── HTTPS ──► Caddy (ports 80/443, certificates)
 backend ──► Neon Postgres (Frankfurt) · Cloudflare R2 · Brevo · Turnstile · Paystack
 ```
 
-- **Server:** a DigitalOcean droplet, Ubuntu 24.04, the $12/month Basic plan (2 GB memory, 1 CPU), in **Frankfurt** (`FRA1`), the same city as the Neon database. The GitHub Student Developer Pack's DigitalOcean credit pays for it for a year. Nothing here is DigitalOcean-specific: any Ubuntu 24.04 x86_64 server works (see [On AWS Lightsail instead](#on-aws-lightsail-instead)).
+- **Server:** an Azure virtual machine on the Azure for Students subscription, in Belgium Central. Azure for Students needs no card. See [On Azure for Students (our server)](#on-azure-for-students-our-server). The steps below are written for a DigitalOcean droplet, but nothing here is tied to one provider: any Ubuntu 24.04 x86_64 server works, and the Azure section lists what differs.
 - **Deploys:** every merge to `main` that touches `frontend/`, `backend/` or `deploy/server/` runs [.github/workflows/server-deploy.yml](../../.github/workflows/server-deploy.yml). It runs the checks, builds both halves, uploads one archive and switches to it. If the new release doesn't come up, the server switches back to the previous one by itself.
 - **Not on the server:** the database (Neon), files (R2), email (Brevo). Nothing on the server needs a backup except `/etc/mssn/backend.env`, and Render already holds the same values; keep them in a password manager too.
 
@@ -142,6 +142,39 @@ All of these run in the droplet console (DigitalOcean → `mssn-web` → Access 
 - **Site down after a server problem:** DigitalOcean → `mssn-web` → Power → Power cycle. The services and Caddy start by themselves.
 - **The server is gone or broken beyond repair:** create a new droplet as in step 3 (with the same SSH key), point DNS (or the reserved IP) at it, update `SERVER_HOST` and `SERVER_SSH_KNOWN_HOSTS`, run the workflow, and fill in `backend.env` again (step 7). Nothing else lives on the server.
 - **The student credit ends** after a year: the card on the account is charged from then on ($12/month), or move the droplet to another account.
+
+## On Azure for Students (our server)
+
+The server was created on 28 December 2026 in the Azure portal (Virtual machines → Create → Azure virtual machine):
+
+| Setting | Value |
+| --- | --- |
+| Subscription | Azure for Students |
+| Resource group | `mssn-lautech` |
+| Virtual machine | `mssn-lautech-web`, Ubuntu Server 24.04 LTS, x64 Gen2, Trusted launch |
+| Region | **Belgium Central**. The size below wasn't available in Germany West Central, West Europe or North Europe. |
+| Size | **Standard_B2ats_v2**: 2 vCPUs, **1 GB memory**. `setup.sh` adds 2 GB of swap, and the site is built on GitHub, so the server only runs it. |
+| Disk | 64 GiB Premium SSD, deleted with the VM |
+| Login | user `azureuser`, SSH key pair `mssn-lautech-deploy` (Azure kept only the public half) |
+| Inbound ports | 22, 80, 443 |
+| Other | Not Spot, auto-shutdown off, backup off. The public IP and network card are deleted with the VM. |
+
+How it differs from the DigitalOcean steps above:
+
+- **Steps 1–3:** replaced by creating the VM above. Under "SSH public key source", choose **Generate new key pair**. The private key downloads once, as `mssn-lautech-deploy.pem`; keep a copy in a password manager. You don't need to make your own key as in step 2.
+- **Static IP:** the public IP is the Standard kind, which is always static. It's on the VM's Overview page.
+- **GitHub settings (step 5):** `SERVER_SSH_USER` is `azureuser`. `SERVER_SSH_KEY` is the whole content of `mssn-lautech-deploy.pem`. The workflow uses `sudo`, which `azureuser` can use without a password.
+- **A terminal on the server:** Azure has no free root console like DigitalOcean's. From a laptop that holds the key: `ssh -i ~/.ssh/mssn-lautech-deploy.pem azureuser@<IP>`. Then put `sudo` in front of the commands in this guide, e.g. `sudo nano /etc/mssn/backend.env` or `sudo systemctl restart mssn-backend`. Without the key, use the portal: VM → Operations → **Run command** → RunShellScript, which runs a command as root.
+- **Lost key, or a new laptop:**
+  1. On the laptop: `ssh-keygen -t ed25519 -f ~/.ssh/mssn-lautech-2`.
+  2. In the portal: VM → Help → **Reset password** → *Reset SSH public key*, username `azureuser`, paste the content of `~/.ssh/mssn-lautech-2.pub`.
+  3. After the next deploy, check it still logs in. If it doesn't, put the new private key in `SERVER_SSH_KEY`.
+- **Restart the server:** VM → Restart.
+- **Money:**
+  - The subscription has a yearly credit and needs no card. When the credit runs out, Azure stops the VM instead of charging, so the site goes down.
+  - A budget called `mssn-monthly` ($10, alerts at 50% and 90%) emails a warning. Subscriptions → Azure for Students → Cost analysis shows the real charge.
+  - Renew Azure for Students each year while the account holder is a student. Before they graduate, move the server to another account.
+- **Not one person's server:** resource group `mssn-lautech` → Access control (IAM) → Add role assignment → Owner gives a second officer access.
 
 ## On AWS Lightsail instead
 
