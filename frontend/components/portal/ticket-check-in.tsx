@@ -10,16 +10,50 @@ import { formatEventWhen } from "@/lib/format";
 import { checkInOutcome, parseTicketCode, type AdminEvent, type CheckInOutcome, type CheckInResponse } from "@/lib/ticketing";
 import { cn } from "@/lib/utils";
 
-// The browser's own QR reader: in Chrome on Android and some desktops, not yet in Safari or
-// Firefox, and not in TypeScript's DOM types. Without it the door types codes instead.
+// Reading QR codes from the camera. The browser's own reader where it has one (Chrome on Android
+// and some desktops; not in TypeScript's DOM types). Elsewhere, iPhones and Firefox above all,
+// jsQR reads frames drawn to a canvas; it is loaded only then. With no camera, the door types codes.
 type QrDetector = { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> };
 type QrDetectorClass = { new (options: { formats: string[] }): QrDetector; getSupportedFormats(): Promise<string[]> };
 
 async function qrDetector(): Promise<QrDetector | null> {
+  if (!navigator.mediaDevices?.getUserMedia) return null;
+  return (await browserDetector()) ?? (await jsQrDetector());
+}
+
+async function browserDetector(): Promise<QrDetector | null> {
   const Detector = (globalThis as { BarcodeDetector?: QrDetectorClass }).BarcodeDetector;
-  if (!Detector || !navigator.mediaDevices?.getUserMedia) return null;
+  if (!Detector) return null;
   try {
     return (await Detector.getSupportedFormats()).includes("qr_code") ? new Detector({ formats: ["qr_code"] }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Frames are read at most this many pixels on their long side: plenty for a ticket held up to the camera, and quick on a phone. */
+const JSQR_MAX_SIDE = 640;
+
+async function jsQrDetector(): Promise<QrDetector | null> {
+  try {
+    const { default: jsQR } = await import("jsqr");
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    return {
+      async detect(video) {
+        const scale = Math.min(1, JSQR_MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
+        const width = Math.round(video.videoWidth * scale);
+        const height = Math.round(video.videoHeight * scale);
+        if (!width || !height) return [];
+        canvas.width = width;
+        canvas.height = height;
+        context.drawImage(video, 0, 0, width, height);
+        // Tickets are dark on light (lib/portal/qr.ts), so inverted codes needn't be tried.
+        const found = jsQR(context.getImageData(0, 0, width, height).data, width, height, { inversionAttempts: "dontInvert" });
+        return found?.data ? [{ rawValue: found.data }] : [];
+      },
+    };
   } catch {
     return null;
   }
@@ -195,7 +229,7 @@ export function TicketCheckIn({ events, initialSlug }: { events: AdminEvent[]; i
           <div className="flex max-w-sm flex-col items-center gap-3 p-6 text-center">
             <HugeiconsIcon icon={QrCodeScanIcon} size={48} className="text-brand-lime" />
             {detector === null ? (
-              <p className="text-white/85">This browser can&apos;t read QR codes. Type the code printed under each QR code below, or open this page in Chrome.</p>
+              <p className="text-white/85">This browser can&apos;t use the camera here. Type the code printed under each QR code below.</p>
             ) : (
               <>
                 <p className="text-white/85">Use the phone&apos;s camera to scan each ticket.</p>
