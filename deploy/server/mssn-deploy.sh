@@ -33,11 +33,22 @@ restart_services() {
   systemctl restart mssn-frontend.service
 }
 
-# Both must answer: the backend's /ready (which also reaches the database) and the home page.
+# The backend's /ready also reaches the database, so like every path but /health it only answers
+# requests that carry the proxy secret (setup.sh's /etc/mssn/proxy-secret.env). The header goes to
+# curl on stdin, so the secret never shows up in the process list.
+backend_ready() {
+  local secret
+  secret="$(sed -n 's/^BACKEND_PROXY_SECRET=//p' /etc/mssn/proxy-secret.env)"
+  [ -n "$secret" ] || return 1
+  printf 'X-Mssn-Proxy-Secret: %s\n' "$secret" |
+    curl -fsS -o /dev/null --max-time 5 -H @- http://127.0.0.1:10000/ready
+}
+
+# Both must answer: the backend's /ready and the home page.
 healthy() {
   local i
   for i in $(seq 1 45); do
-    if curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:10000/ready &&
+    if backend_ready &&
       curl -fsS -o /dev/null --max-time 15 http://127.0.0.1:3000/; then
       return 0
     fi
