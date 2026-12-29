@@ -73,6 +73,21 @@ if ! swapon --show=NAME --noheadings | grep -q .; then
   grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 
+# ── Unused system services ──────────────────────────────────────────────────────────────────
+# Stock Ubuntu runs a few services a one-disk cloud server never uses; on a 1 GB server their
+# ~60 MB is better left to the site. They are masked, not just disabled, because D-Bus or a timer
+# would otherwise start them again on demand. Sockets and timers come before their services so
+# nothing restarts a service that was just stopped. To bring one back: systemctl unmask --now <unit>
+#   ModemManager  mobile-broadband modems          multipathd  disks reached by several paths (SAN)
+#   fwupd         firmware for physical hardware   udisks2     desktop disk mounting
+for unit in ModemManager.service multipathd.socket multipathd.service fwupd-refresh.timer fwupd.service udisks2.service; do
+  case "$(systemctl is-enabled "$unit" 2>/dev/null || true)" in
+    "" | not-found | masked*) continue ;;
+  esac
+  echo "Turning off an unused service: $unit"
+  systemctl mask --now "$unit" >/dev/null 2>&1 || echo "setup: could not turn off $unit; left as it was" >&2
+done
+
 # ── Node.js ─────────────────────────────────────────────────────────────────────────────────
 # The latest Node 22 release from nodejs.org, checked against its published SHA-256.
 # To update Node later: sudo MSSN_UPDATE_NODE=1 bash setup.sh "<hosts>", then redeploy.

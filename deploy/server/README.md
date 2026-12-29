@@ -153,7 +153,7 @@ The server was created on 28 December 2026 in the Azure portal (Virtual machines
 | Resource group | `mssn-lautech` |
 | Virtual machine | `mssn-lautech-web`, Ubuntu Server 24.04 LTS, x64 Gen2, Trusted launch |
 | Region | **Belgium Central**. The size below wasn't available in Germany West Central, West Europe or North Europe. |
-| Size | **Standard_B2ats_v2**: 2 vCPUs, **1 GB memory**. `setup.sh` adds 2 GB of swap, and the site is built on GitHub, so the server only runs it. |
+| Size | **Standard_B2ats_v2**: 2 vCPUs, **1 GB memory**. `setup.sh` adds 2 GB of swap and turns off four stock Ubuntu services the server never uses (ModemManager, multipathd, fwupd, udisks2; about 60 MB). The site is built on GitHub, so the server only runs it. |
 | Disk | 64 GiB Premium SSD, deleted with the VM |
 | Login | user `azureuser`, SSH key pair `mssn-lautech-deploy` (Azure kept only the public half) |
 | Inbound ports | 22, 80, 443 |
