@@ -1,5 +1,7 @@
 # Caddy in front of the site: HTTPS (certificates from Let's Encrypt, renewed automatically),
-# compression, and the client address. setup.sh appends one block per host after this file.
+# compression, and the client address. setup.sh appends one block per host after this file:
+#   production hosts  import mssn_site 3000 10000
+#   staging hosts     import mssn_site 3100 10100   (plus an X-Robots-Tag: noindex header)
 
 {
 	servers {
@@ -11,6 +13,7 @@
 	}
 }
 
+# {args[0]}: the frontend's port. {args[1]}: the backend's port, for the Paystack webhook.
 (mssn_site) {
 	encode zstd gzip
 
@@ -31,14 +34,14 @@
 	# Paystack calls the backend directly. It is believed only for its HMAC signature
 	# (backend/src/routes/payments.ts), and needs no proxy secret.
 	handle /api/payments/paystack/webhook {
-		reverse_proxy 127.0.0.1:10000 {
+		reverse_proxy 127.0.0.1:{args[1]} {
 			header_up X-Forwarded-For {remote_host}
 		}
 	}
 
 	# Everything else goes to Next.js, which forwards /api/* to the backend with the proxy secret.
 	handle {
-		reverse_proxy 127.0.0.1:3000 {
+		reverse_proxy 127.0.0.1:{args[0]} {
 			header_up X-Forwarded-For {remote_host}
 		}
 	}

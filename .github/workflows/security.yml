@@ -2,9 +2,9 @@ name: Security Automation Pipeline
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, staging]
   pull_request:
-    branches: [main, master]
+    branches: [main, staging]
 
 permissions:
   contents: read

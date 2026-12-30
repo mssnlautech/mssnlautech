@@ -1,16 +1,20 @@
 # Hosting on our own server
 
-One small server runs the whole site:
+One small server runs the whole site, and next to it a test copy, [staging](#staging):
 
 ```text
 visitor ── HTTPS ──► Caddy (ports 80/443, certificates)
-                       ├─► Next.js frontend   127.0.0.1:3000 ──► backend (with the proxy secret)
+   mssnlautech.org     ├─► Next.js frontend   127.0.0.1:3000 ──► backend (with the proxy secret)
                        └─► backend            127.0.0.1:10000   (Paystack's webhook only)
+   staging.mssnlautech.org
+                       ├─► staging frontend   127.0.0.1:3100 ──► staging backend
+                       └─► staging backend    127.0.0.1:10100
 backend ──► Neon Postgres (Frankfurt) · Cloudflare R2 · Brevo · Turnstile · Paystack
+staging backend ──► its own Neon branch (demo data only); nothing else
 ```
 
 - **Server:** an Azure virtual machine on the Azure for Students subscription, in Belgium Central. Azure for Students needs no card. See [On Azure for Students (our server)](#on-azure-for-students-our-server). The steps below are written for a DigitalOcean droplet, but nothing here is tied to one provider: any Ubuntu 24.04 x86_64 server works, and the Azure section lists what differs.
-- **Deploys:** every merge to `main` that touches `frontend/`, `backend/` or `deploy/server/` runs [.github/workflows/server-deploy.yml](../../.github/workflows/server-deploy.yml). It runs the checks, builds both halves, uploads one archive and switches to it. If the new release doesn't come up, the server switches back to the previous one by itself.
+- **Deploys:** every merge to `staging` or `main` that touches `frontend/`, `backend/` or `deploy/server/` runs [.github/workflows/server-deploy.yml](../../.github/workflows/server-deploy.yml). It runs the checks, builds both halves, uploads one archive and switches to it. `staging` goes live on staging straight away; `main` waits until an admin approves the run (the `production` environment). If the new release doesn't come up, the server switches back to the previous one by itself. How a change gets from a branch to production: [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - **Not on the server:** the database (Neon), files (R2), email (Brevo). Nothing on the server needs a backup except `/etc/mssn/backend.env`, and Render already holds the same values; keep them in a password manager too.
 
 The files here:
@@ -20,7 +24,8 @@ The files here:
 | `setup.sh` | Installs and updates everything on the server. The workflow runs it before every deploy; it only changes what is out of date. |
 | `mssn-deploy.sh` | Installed as `mssn-deploy`: switches releases, rolls back, shows status. |
 | `mssn-backend.service`, `mssn-frontend.service` | The two systemd services. |
-| `Caddyfile.base` | Caddy's settings. `setup.sh` adds one block per host name. |
+| `mssn-staging-backend.service`, `mssn-staging-frontend.service` | The same for staging: own user, ports and settings, capped so production always wins. |
+| `Caddyfile.base` | Caddy's settings. `setup.sh` adds one block per host name, production's and staging's. |
 | `backend.env.example` | Template for `/etc/mssn/backend.env`, the backend's settings. |
 
 ## One-time setup
@@ -125,20 +130,51 @@ All of these run in the droplet console (DigitalOcean → `mssn-web` → Access 
 
 | Task | How |
 | --- | --- |
-| Deploy | Merge to `main`. About 8 minutes. Actions → Server Deploy shows progress. |
-| Redeploy without a change | Actions → Server Deploy → Run workflow. |
+| Deploy to staging | Merge a pull request into `staging`. About 8 minutes. Actions → Server Deploy shows progress. |
+| Deploy to production | Merge the release pull request (`staging` → `main`), then Actions → Server Deploy → the waiting run → Review deployments → `production` → Approve. Any admin can approve. |
+| Redeploy without a change | Actions → Server Deploy → Run workflow, on `main` or `staging`. |
 | Database migrations | As before, from a laptop with `npm run db:migrate` in `backend/`, **before** merging code that needs them. |
-| Is it up? | `mssn-deploy --status` |
-| Go back one release | `mssn-deploy --rollback` (the next merge deploys again as normal) |
+| Is it up? | `mssn-deploy --status` (staging: `mssn-deploy --staging --status`) |
+| Go back one release | `mssn-deploy --rollback` (staging: `mssn-deploy --staging --rollback`); the next merge deploys again as normal |
 | Logs | `journalctl -u mssn-backend -f` or `-u mssn-frontend -f` or `-u caddy -f` (Ctrl+C to stop) |
 | Change a backend setting | `nano /etc/mssn/backend.env`, then `systemctl restart mssn-backend` |
 | Restart everything | `systemctl restart mssn-backend mssn-frontend` |
 | Operating system updates | Automatic every day. If one needs a reboot, the server reboots at 03:00 UTC (04:00 in Nigeria) and is back within about a minute. |
 | Update Node.js | Actions → Server Deploy → Run workflow, tick "Also update Node.js". |
 
+## Staging
+
+`staging.mssnlautech.org` is a full copy of the site for the team to try changes on before they reach production. The `staging` branch deploys there (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
+
+- **Demo data only.** It has its own Neon branch (`staging`, made from production's schema with no data in it), its own secrets and its own service user, `mssn-staging`, so it can't read production's settings or database. Every deploy applies the new migrations to it first (`dist/migrate.js`), and the first deploy fills it with the invented demo data (`dist/seed-staging.js`). Production's migrations are still applied by hand.
+- **No email.** Emails are written to its log with their links instead of being sent: `journalctl -u mssn-staging-backend | grep "staging: email"` shows a tester's confirmation link.
+- **No uploads or payments.** There is no R2 or Paystack on staging, so Golden Ink uploads, the library's files and online payment show as unavailable.
+- **Turnstile** uses Cloudflare's always-passes test key, so the check never blocks a tester.
+- **Not for search engines.** Every page says `noindex` (the page, robots.txt and an `X-Robots-Tag` header), and a yellow banner says it is a test site.
+- **Production comes first.** The staging services get a fifth of the CPU and disk time, are capped at about 400 MB of memory together, and are the first thing stopped if memory runs out.
+
+Sign in at `https://staging.mssnlautech.org/login` as `demo@example.com` (confirmed member, super admin) or `pending@example.com` (waiting for verification). The password is `STAGING_DEMO_PASSWORD` in `/etc/mssn/staging/seed.env`: `sudo cat /etc/mssn/staging/seed.env`. Dawrah lookups: `yourname@gmail.com`, `oneday@gmail.com`.
+
+| Task | How |
+| --- | --- |
+| Logs | `journalctl -u mssn-staging-backend -f` or `-u mssn-staging-frontend -f` |
+| Start again with fresh demo data | Make a new schema-only branch in Neon (below, steps 2–4) and delete the old one. |
+| Turn staging off (to free memory) | `sudo systemctl disable --now mssn-staging-backend mssn-staging-frontend`; `enable --now` brings it back. |
+
+### Setting staging up (once)
+
+Staging's database is a Neon **schema-only** branch of production: production's tables, grants and owners, without a single row of its data. It needs a one-time bootstrap, because a schema-only branch has no rows at all, not even the migration history or the roles list.
+
+1. **DNS:** at Namecheap, an `A` record `staging` → the server's IP.
+2. **Branch:** Neon → Branches → New branch, from `production`, named `staging`, with **Schema only**. Note its two host names (Connect, with and without "Connection pooling"): `ep-…-pooler.….neon.tech` and `ep-….neon.tech`.
+3. **Point staging at it**, on the server: `sudo mssn-deploy --staging --set-database <pooled host> <direct host>`. It writes both URLs with passwords it generates (and keeps them for later branches); nothing is printed.
+4. **Bootstrap:** `sudo mssn-deploy --staging --bootstrap-sql <newest migration production has>` (the newest file in `backend/src/db/migrations` on `main`, for example `0023_dawrah_certificate_every_attendee`). Paste what it prints into the Neon SQL Editor **on the `staging` branch** and run it. It gives `mssn_app` and `mssn_migrator` staging's own passwords (only their salted hashes are in it), restores the migration history and the rows migrations insert, and stops without changing anything on a database that has members.
+5. **GitHub:** the `staging` branch, and an environment `staging` (deployment branch: `staging` only) with the variables `SERVER_SITE_HOSTS` = `staging.mssnlautech.org`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = `1x00000000000000000000AA` (Cloudflare's test key) and `NEXT_PUBLIC_FEATURE_MEMBER_PORTAL` = `true`. The environment `production` allows `main` only and needs an admin's approval.
+6. **Deploy:** Actions → Server Deploy → Run workflow on `staging`. The first deploy applies any newer migrations, starts staging and adds the demo data. `mssn-deploy` refuses database URLs that lead to production's database.
+
 ## If something goes wrong
 
-- **The deploy failed:** open the failed run. The "Deploy" step prints the last log lines of both services. The live site is unaffected: the server stayed on (or went back to) the previous release.
+- **The deploy failed:** open the failed run. The "Deploy" step prints the last log lines of both services. The live site is unaffected: the server stayed on (or went back to) the previous release. On staging, a failed migration also leaves the old release live.
 - **Site down after a server problem:** DigitalOcean → `mssn-web` → Power → Power cycle. The services and Caddy start by themselves.
 - **The server is gone or broken beyond repair:** create a new droplet as in step 3 (with the same SSH key), point DNS (or the reserved IP) at it, update `SERVER_HOST` and `SERVER_SSH_KNOWN_HOSTS`, run the workflow, and fill in `backend.env` again (step 7). Nothing else lives on the server.
 - **The student credit ends** after a year: the card on the account is charged from then on ($12/month), or move the droplet to another account.

@@ -3,6 +3,13 @@
 /** Production origin, used for canonical URLs, the sitemap and share images. */
 export const siteUrl = "https://mssnlautech.org";
 export const siteName = "MSSN LAUTECH";
+
+/**
+ * The staging site (staging.mssnlautech.org): demo data only, for the team to test changes before
+ * they reach production. It shows a "Test site" banner and asks search engines to stay away.
+ * Fixed at build time from NEXT_PUBLIC_SITE_ENV, set by the staging deploy.
+ */
+export const isStaging = process.env.NEXT_PUBLIC_SITE_ENV === "staging";
 export const siteDescription =
   "The Muslim Students' Society of Nigeria, LAUTECH Branch — news, events, welfare and learning for Muslim students at LAUTECH, Ogbomoso.";
 

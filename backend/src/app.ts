@@ -10,7 +10,7 @@ import { createAuth, type Auth } from "./auth/auth";
 import { createOriginGuard } from "./auth/csrf";
 import { clientIpGetter, createProxyGuard } from "./auth/proxy";
 import { requireAuth } from "./auth/guards";
-import { Background, createBrevoMailer, type Mailer } from "./auth/mailer";
+import { Background, createBrevoMailer, createLogMailer, type Mailer } from "./auth/mailer";
 import { createTurnstileVerifier, type TurnstileVerifier } from "./auth/turnstile";
 import type { Database } from "./db";
 import type { Env } from "./env";
@@ -87,14 +87,21 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
   (app.server as Server).headersTimeout = 66_000;
 
   const background = new Background(log);
+  // Staging (demo data, staging.mssnlautech.org) never emails anyone and never touches the
+  // newsletter list: emails go to the log and the newsletter sign-up is answered as if it worked.
+  const staging = env.SITE_ENV === "staging";
+  if (staging) log.warn("SITE_ENV=staging: emails are written to the log, not sent");
+  const newsletterFetch = brevoFetch ?? (staging ? async () => new Response("{}", { status: 201 }) : undefined);
   const theMailer =
     mailer ??
-    createBrevoMailer({
-      apiKey: env.BREVO_API_KEY,
-      fromAddress: env.MAIL_FROM_ADDRESS,
-      fromName: env.MAIL_FROM_NAME,
-      replyTo: env.MAIL_REPLY_TO_ADDRESS,
-    });
+    (staging
+      ? createLogMailer(log)
+      : createBrevoMailer({
+          apiKey: env.BREVO_API_KEY,
+          fromAddress: env.MAIL_FROM_ADDRESS,
+          fromName: env.MAIL_FROM_NAME,
+          replyTo: env.MAIL_REPLY_TO_ADDRESS,
+        }));
   const auth = createAuth({ env, db, mailer: theMailer, background, log });
 
   app.decorate("config", env);
@@ -187,7 +194,7 @@ export async function buildApp({ env, log, db, close, mailer, verifyTurnstile, r
         listId: env.BREVO_LIST_ID,
         templateId: env.BREVO_DOI_TEMPLATE_ID,
         redirectionUrl: env.NEWSLETTER_CONFIRM_REDIRECT_URL,
-        fetchImpl: brevoFetch,
+        fetchImpl: newsletterFetch,
       }),
       // Longer than the auth floor: the real path waits on Turnstile and Brevo, the others on neither.
       responseFloorMs: responseFloorMs ?? 1_500,
