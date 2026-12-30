@@ -137,13 +137,16 @@ Confirmation and reset emails link to `APP_URL`, so with the settings above they
 
 | Script | What it does |
 | --- | --- |
-| `dev` | `next dev` (with webpack) on port 3000 |
-| `build` | the press content check, then `next build` |
+| `dev` | gets the font (below), then `next dev` (with webpack) on port 3000 |
+| `build` | gets the font, runs the press content check, then `next build` |
 | `start` | serves the build |
 | `lint` | ESLint |
 | `typecheck` | `next typegen` (route types such as `PageProps`), then `tsc --noEmit`. Use this, not a bare `tsc`. |
 | `test` | Vitest (the API client, error messages, the proxy's header handling, the session helper), then the press check tests on Node's test runner |
 | `check:content` | the press content check on its own |
+| `fonts` | gets the font on its own |
+
+**The font.** Clash Display's licence ([app/fonts/ClashDisplay-LICENSE.txt](app/fonts/ClashDisplay-LICENSE.txt)) lets us use it on our site but not share the file, so it is not in git. `scripts/fetch-fonts.mjs` downloads the official copy from Fontshare into `app/fonts/` the first time (and does nothing once it is there), and stops if the file differs from the pinned SHA-256. Offline, download it from [fontshare.com](https://www.fontshare.com/fonts/clash-display) and put `ClashDisplay-Variable.woff2` in `app/fonts/` yourself.
 
 ## Deployment
 
