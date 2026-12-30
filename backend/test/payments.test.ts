@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROXY_SECRET_HEADER } from "../src/auth/proxy";
 import { call, createSignedInUser, createVerifiedMember, fakeFetch, giveRole, makeApp, schema, type TestApp } from "./helpers";
 
-const SECRET = "sk_test_0123456789abcdefghijABCDEFGHIJ";
+const SECRET = "sk_test_0123456789abcdefghijABCDEFGHIJ"; // gitleaks:allow (invented; see .gitleaksignore)
 const PROXY_SECRET = "proxy-secret-for-payment-tests-0123456789";
 
 /** What our stub Paystack says about each reference when asked to verify it. */
