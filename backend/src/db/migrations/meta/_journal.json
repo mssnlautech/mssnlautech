@@ -162,6 +162,13 @@
       "when": 1798382260065,
       "tag": "0022_golden_ink_optional_matric",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798661830604,
+      "tag": "0023_dawrah_certificate_every_attendee",
+      "breakpoints": true
     }
   ]
 }

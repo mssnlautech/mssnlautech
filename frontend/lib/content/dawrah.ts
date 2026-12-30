@@ -10,15 +10,20 @@ export const dawrah = {
   name: "MSSN LAUTECH Dawrah",
   tagline: "Three days of sacred learning, reflection, and community.",
   summary:
-    "Mark your daily attendance across the three days of Dawrah using your official name, Gmail address, phone number, and the venue check-in code. Attendees who attend at least 2 of the 3 days and pass the Dawrah exam unlock their verifiable digital certificate.",
+    "Mark your daily attendance across the three days of Dawrah using your official name, Gmail address, phone number, and the venue check-in code. Every registered attendee gets a verifiable digital certificate.",
   totalDays: 3,
-  /** Days needed for a certificate. Must match DAWRAH_MIN_DAYS in the backend. */
-  minDays: 2,
+  /** Days needed for a certificate: one, so every registered attendee gets one. Must match DAWRAH_MIN_DAYS in the backend. */
+  minDays: 1,
+  /**
+   * The rule before every attendee got a certificate (2 of the 3 days). Certificates for fewer days
+   * say how many were attended ("Attendance: 1/3 days"); the rest stay as they were.
+   */
+  certificateShowsDaysBelow: 2,
   dayOneTransferNote:
     "Attended Day 1 using yesterday's attendance sheet? Check in with the exact same Gmail address on Day 2 and Day 3 so your attendance records combine automatically.",
   rules: [
     "Programme duration: 3 days (Day 1, Day 2, Day 3).",
-    "To unlock your certificate: attend at least 2 of the 3 days and pass the Dawrah exam.",
+    "Every registered attendee gets a certificate.",
     "The exam is taken on this website (CBT) with the Gmail you used for attendance.",
     "Use your official name as it should appear on your certificate.",
     "Use the same Gmail address on every day so all your days count together.",
@@ -29,7 +34,7 @@ export const dawrah = {
 export const dawrahExam = {
   heading: "Dawrah exam",
   intro:
-    "Take the Dawrah exam here on your phone. Passing it, together with attending at least 2 of the 3 days, unlocks your certificate.",
+    "Take the Dawrah exam here on your phone. You see your score as soon as you submit.",
   steps: [
     "Use the same Gmail address you used for Dawrah attendance.",
     "Enter the exam code announced in the hall.",
@@ -52,7 +57,7 @@ export const dawrahDataTerms = {
     },
     {
       title: "Why we collect it",
-      body: "Only to run this Dawrah: to record your attendance across the three days, mark your exam, check whether you attended at least 2 of the 3 days and passed the exam, and issue your certificate. Your Gmail links your days together and lets you check your status. Your phone number is used only by the Dawah office to reach you about your attendance or certificate.",
+      body: "Only to run this Dawrah: to record your attendance across the three days, mark your exam, and issue your certificate. Your Gmail links your days together and lets you check your status. Your phone number is used only by the Dawah office to reach you about your attendance or certificate.",
     },
     {
       title: "Who can see it",

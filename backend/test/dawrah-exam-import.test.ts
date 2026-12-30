@@ -153,7 +153,8 @@ describe("Google Forms exam import: into the site", () => {
     const admin2 = json<{ stats: { submitted: number; passed: number } }>(await call(t, "GET", "/api/admin/dawrah/exam", undefined, { cookie }));
     expect(admin2.stats).toEqual({ started: 3, submitted: 3, passed: 3 });
 
-    // Certificates: 2+ days AND the exam. One day, or no exam, gets none.
+    // Certificates: any attendance AND, while the exam is required, the exam. One day is enough;
+    // not sitting the required exam gets none.
     await call(t, "PUT", "/api/admin/dawrah/certificates/release", { released: true }, { cookie });
     const progress = async (email: string) =>
       json<{ progress: { eligible: boolean; certificate: null | { verificationCode: string; examScore: number | null; examTotal: number | null } } }>(
@@ -162,7 +163,7 @@ describe("Google Forms exam import: into the site", () => {
     const fullCert = (await progress(full)).certificate!;
     expect(fullCert).toMatchObject({ examScore: 3, examTotal: 3 });
     expect((await progress(low)).certificate).toMatchObject({ examScore: 0, examTotal: 3 });
-    expect(await progress(oneDay)).toMatchObject({ eligible: false, certificate: null });
+    expect(await progress(oneDay)).toMatchObject({ eligible: true, certificate: { examScore: 3, examTotal: 3 } });
     expect(await progress(absentFromExam)).toMatchObject({ eligible: false, certificate: null });
 
     // The verify page shows the same score.
@@ -201,7 +202,7 @@ describe("Google Forms exam import: not required for the certificate", () => {
 
   const json = <T = Record<string, unknown>>(res: { body: string }) => JSON.parse(res.body) as T;
 
-  it("gives everyone with enough attendance a certificate; the score shows only for those who sat it", async () => {
+  it("gives every attendee a certificate; the score shows only for those who sat it", async () => {
     const admin = await createSignedInUser(t);
     await giveRole(t.db, admin.body.matricNumber as string, "dawrah_organizer");
     const cookie = admin.cookie;
@@ -236,6 +237,6 @@ describe("Google Forms exam import: not required for the certificate", () => {
       ).progress.certificate;
     expect(await cert(sat)).toMatchObject({ examScore: 2, examTotal: 3 });
     expect(await cert(skipped)).toMatchObject({ examScore: null, examTotal: null });
-    expect(await cert(oneDay)).toBeNull();
+    expect(await cert(oneDay)).toMatchObject({ examScore: 3, examTotal: 3 });
   });
 });

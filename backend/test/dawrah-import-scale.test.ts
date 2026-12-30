@@ -48,7 +48,7 @@ describe("dawrah CSV import at scale", () => {
     }
   });
 
-  it("keeps existing profiles, skips rows already present, and unlocks certificates at 2 of 3 days", async () => {
+  it("keeps existing profiles, skips rows already present, and issues every attendee a certificate", async () => {
     const { client, db } = await setup();
     const now = new Date("2026-12-09T10:00:00Z");
     try {
@@ -65,10 +65,10 @@ describe("dawrah CSV import at scale", () => {
       const certs = await client.query<{ email: string; official_name: string; attended_days: number; is_active: boolean }>(
         "select a.email, c.official_name, c.attended_days, c.is_active from dawrah_certificates c join dawrah_attendees a on a.id = c.attendee_id order by a.email",
       );
-      // The ten who came on Day 2 now have at least 2 of 3 days; the ten Day 1-only people do not.
+      // Everyone has one, counting their days: five came on all three, five on Days 1 and 2, ten on Day 1 only.
       const days = Object.fromEntries(certs.rows.map((r) => [r.email, r.attended_days]));
       expect(days).toEqual(
-        Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`person${i}@gmail.com`, i < 5 ? 3 : 2])),
+        Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`person${i}@gmail.com`, i < 5 ? 3 : i < 10 ? 2 : 1])),
       );
       expect(certs.rows.every((r) => r.is_active)).toBe(true);
       expect(certs.rows.find((r) => r.email === "person0@gmail.com")?.official_name).toBe("Corrected Name");
@@ -117,6 +117,62 @@ describe("dawrah CSV import at scale", () => {
       expect(byEmail["three@gmail.com"]).toMatchObject({ verification_code: "DW-THREE000000", issued_on: "2026-12-01" });
       expect(byEmail["lapsed@gmail.com"]).toMatchObject({ verification_code: "DW-LAPSED00000", issued_on: "2026-12-02" });
       expect(byEmail["two@gmail.com"]?.verification_code).toMatch(/^DW-[0-9A-F]{12}$/);
+    } finally {
+      await client.close();
+    }
+  });
+  it("backfill migration issues a certificate to every attendee with a day; a required exam still counts", async () => {
+    const { client, db } = await setup();
+    const certs = async () =>
+      (
+        await client.query<{ email: string; attended_days: number; is_active: boolean; verification_code: string; issued_on: string }>(
+          "select a.email, c.attended_days, c.is_active, c.verification_code, c.issued_on::text from dawrah_certificates c join dawrah_attendees a on a.id = c.attendee_id order by a.email",
+        )
+      ).rows;
+    const backfill = () => client.exec(readFileSync("src/db/migrations/0023_dawrah_certificate_every_attendee.sql", "utf8"));
+    try {
+      const people = await db
+        .insert(schema.dawrahAttendees)
+        .values(["one", "two", "unmarked", "taker"].map((n) => ({ officialName: `Person ${n}`, email: `${n}@gmail.com` })))
+        .returning({ id: schema.dawrahAttendees.id, email: schema.dawrahAttendees.email });
+      const id = (n: string) => people.find((p) => p.email === `${n}@gmail.com`)!.id;
+      const days = (n: string, present: boolean[]) => present.map((p, i) => ({ attendeeId: id(n), dayNumber: i + 1, present: p }));
+      await db.insert(schema.dawrahAttendance).values([...days("one", [true]), ...days("two", [true, true]), ...days("unmarked", [false]), ...days("taker", [false, false, true])]);
+      // Under the old rule only "two" held a certificate.
+      await db.insert(schema.dawrahCertificates).values({ attendeeId: id("two"), officialName: "Person two", attendedDays: 2, totalDays: 3, issuedOn: "2026-12-10", verificationCode: "DW-TWO0000000" });
+
+      // While the exam is required, only those who passed it (or already qualified) get one.
+      const startedAt = new Date("2026-12-10T09:00:00Z");
+      await db.insert(schema.dawrahExam).values({ title: "Dawrah Exam", durationMinutes: 20, passPercent: 50, requiredForCertificate: true });
+      await db.insert(schema.dawrahExamAttempts).values({
+        attendeeId: id("taker"),
+        tokenHash: "x",
+        questionOrder: [],
+        startedAt,
+        deadlineAt: new Date(startedAt.getTime() + 60_000),
+        submittedAt: startedAt,
+        score: 1,
+        total: 1,
+        passed: true,
+      });
+      await backfill();
+      expect((await certs()).map((r) => [r.email, r.attended_days, r.is_active])).toEqual([
+        ["taker@gmail.com", 1, true],
+        ["two@gmail.com", 2, true],
+      ]);
+
+      // Not required (as at the December 2026 Dawrah): everyone with a day has one.
+      await client.exec("update dawrah_exam set required_for_certificate = false");
+      await backfill();
+      const rows = await certs();
+      expect(rows.map((r) => [r.email, r.attended_days, r.is_active])).toEqual([
+        ["one@gmail.com", 1, true],
+        ["taker@gmail.com", 1, true],
+        ["two@gmail.com", 2, true],
+      ]);
+      const byEmail = Object.fromEntries(rows.map((r) => [r.email, r]));
+      expect(byEmail["two@gmail.com"]).toMatchObject({ verification_code: "DW-TWO0000000", issued_on: "2026-12-10" });
+      expect(byEmail["one@gmail.com"]?.verification_code).toMatch(/^DW-[0-9A-F]{12}$/);
     } finally {
       await client.close();
     }

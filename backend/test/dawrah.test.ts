@@ -24,13 +24,13 @@ describe("dawrah domain helpers", () => {
     expect(normalisePhoneNumber("00447911123456")).toBe("+447911123456");
   });
 
-  it("unlocks certificates at 2 of the 3 days", () => {
+  it("gives every registered attendee a certificate: one day is enough", () => {
     expect(attendancePercent(0)).toBe(0);
     expect(attendancePercent(1)).toBe(33);
     expect(attendancePercent(2)).toBe(67);
     expect(attendancePercent(3)).toBe(100);
     expect(isCertificateEligible(0)).toBe(false);
-    expect(isCertificateEligible(1)).toBe(false);
+    expect(isCertificateEligible(1)).toBe(true);
     expect(isCertificateEligible(2)).toBe(true);
     expect(isCertificateEligible(3)).toBe(true);
   });
@@ -42,8 +42,8 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
     expect(pub.statusCode).toBe(200);
     const body = json<{ totalDays: number; thresholdPercent: number; days: Array<{ dayNumber: number; title: string; isOpen: boolean }> }>(pub);
     expect(body.totalDays).toBe(3);
-    expect(body.thresholdPercent).toBe(67);
-    expect((body as unknown as { minDays: number }).minDays).toBe(2);
+    expect(body.thresholdPercent).toBe(33);
+    expect((body as unknown as { minDays: number }).minDays).toBe(1);
     expect(body.days).toHaveLength(3);
     expect("checkInCode" in body.days[0]!).toBe(false);
 
@@ -61,7 +61,7 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
     expect((await call(t, "GET", "/api/admin/dawrah", undefined, { cookie: organizer.cookie })).statusCode).toBe(200);
   });
 
-  it("transfers Day 1 CSV, accepts Day 2 and Day 3 check-ins, and unlocks verifiable certificate at 2 of 3 days", async () => {
+  it("transfers Day 1 CSV, accepts Day 2 and Day 3 check-ins, and issues a verifiable certificate from the first day", async () => {
     const admin = await createSignedInUser(t);
     await giveRole(t.db, admin.body.matricNumber as string, "pro");
     // Certificates start hidden; this flow is about what attendees see once they are released.
@@ -144,7 +144,11 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
     expect(badCaptcha.statusCode).toBe(400);
     expect(errCode(badCaptcha)).toBe("captcha_failed");
 
-    // Valid Day 2 check-in -> 2 of 3 days unlocks the certificate.
+    // The Day 1 import already issued both attendees a certificate.
+    const afterImport = await call(t, "POST", "/api/dawrah/lookup", { email: email2, turnstileToken: GOOD_CAPTCHA });
+    expect(json(afterImport)).toMatchObject({ progress: { attendedDays: 1, eligible: true, certificate: { attendedDays: 1 } } });
+
+    // Valid Day 2 check-in -> 2 of 3 days keeps the certificate.
     const day2Res = await call(t, "POST", "/api/dawrah/check-in", {
       dayNumber: 2,
       officialName: "Aisha O. Bello",
@@ -221,7 +225,7 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
     expect(lookupRes.statusCode).toBe(200);
     expect(json<{ progress: { certificate: { verificationCode: string } } }>(lookupRes).progress.certificate.verificationCode).toBe(certCode);
 
-    // 7. Dropping to 2 days keeps the certificate; dropping to 1 deactivates it;
+    // 7. Dropping to 2 days, then 1, keeps the certificate; dropping to none deactivates it;
     //    re-marking restores the same code.
     const mark = (dayNumber: number, present: boolean) =>
       call(
@@ -241,15 +245,28 @@ describe("dawrah attendance, CSV import, and certificate unlocking", () => {
 
     const unmark2 = await mark(2, false);
     expect(unmark2.statusCode).toBe(200);
-    expect(json(unmark2)).toMatchObject({ attendedDays: 1, certificate: null });
+    expect(json(unmark2)).toMatchObject({ attendedDays: 1, certificate: { verificationCode: certCode, attendedDays: 1 } });
+    const unmark1 = await mark(1, false);
+    expect(unmark1.statusCode).toBe(200);
+    expect(json(unmark1)).toMatchObject({ attendedDays: 0, certificate: null });
     expect((await call(t, "GET", `/api/dawrah/certificates/${certCode}`)).statusCode).toBe(404);
 
+    expect(json<{ certificate: { verificationCode: string } }>(await mark(1, true)).certificate.verificationCode).toBe(certCode);
     expect((await mark(2, true)).statusCode).toBe(200);
     const remark = await mark(3, true);
     expect(remark.statusCode).toBe(200);
     expect(json<{ certificate: { verificationCode: string } }>(remark).certificate.verificationCode).toBe(certCode);
 
-    // 8. Export CSV filters eligible attendees properly (email1 is 3/3 eligible; email2 is 1/3 not eligible).
+    // 8. Export CSV filters eligible attendees properly (email1 is 3/3 eligible; email2, with their
+    //    only day unmarked, has none and is not).
+    const unmarkMusa = await call(
+      t,
+      "POST",
+      "/api/admin/dawrah/attendance",
+      { officialName: "Musa Ibrahim", email: email2, phoneNumber: "08123456789", dayNumber: 1, present: false },
+      { cookie: admin.cookie },
+    );
+    expect(json(unmarkMusa)).toMatchObject({ attendedDays: 0, certificate: null });
     const csvRes = await call(t, "GET", "/api/admin/dawrah/export.csv?filter=eligible", undefined, { cookie: admin.cookie });
     expect(csvRes.statusCode).toBe(200);
     expect(csvRes.body).toContain(email1);
