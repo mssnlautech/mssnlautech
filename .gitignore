@@ -26,6 +26,9 @@ dist/
 .DS_Store
 *.pem
 
+# licensed font, downloaded by frontend/scripts/fetch-fonts.mjs (its licence forbids sharing it)
+frontend/app/fonts/*.woff2
+
 # debug
 npm-debug.log*
 yarn-debug.log*

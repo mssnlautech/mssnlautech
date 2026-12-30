@@ -3,8 +3,9 @@ import localFont from "next/font/local";
 import { isStaging, siteDescription, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
 
-// Self-hosted under the ITF Free Font License (app/fonts/ClashDisplay-LICENSE.txt).
-// The license forbids redistributing the font file, e.g. via a public repository.
+// Self-hosted under the ITF Free Font License (app/fonts/ClashDisplay-LICENSE.txt), which forbids
+// sharing the font file, so it is not in git: `npm run dev` and `npm run build` download the
+// official copy from Fontshare first (scripts/fetch-fonts.mjs).
 const clashDisplay = localFont({
   src: "./fonts/ClashDisplay-Variable.woff2",
   weight: "200 700",
