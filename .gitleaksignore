@@ -1,0 +1,6 @@
+# Findings gitleaks reports that are not secrets. One fingerprint per line, as gitleaks prints it.
+#
+# backend/test/payments.test.ts: an invented Paystack test key ("sk_test_" + letters and digits in
+# order), needed because the backend only accepts keys of that shape. Matches gitleaks' Stripe rule.
+3471aa98a81697c9b20f7c5bba96ae7452a4f412:backend/test/payments.test.ts:stripe-access-token:7
+5928086eb769606536bccbda845a9c3f9d11547d:backend/test/payments.test.ts:stripe-access-token:7
