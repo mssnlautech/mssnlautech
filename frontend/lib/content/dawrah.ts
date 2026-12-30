@@ -14,6 +14,11 @@ export const dawrah = {
   totalDays: 3,
   /** Days needed for a certificate: one, so every registered attendee gets one. Must match DAWRAH_MIN_DAYS in the backend. */
   minDays: 1,
+  /**
+   * The rule before every attendee got a certificate (2 of the 3 days). Certificates for fewer days
+   * say how many were attended ("Attendance: 1/3 days"); the rest stay as they were.
+   */
+  certificateShowsDaysBelow: 2,
   dayOneTransferNote:
     "Attended Day 1 using yesterday's attendance sheet? Check in with the exact same Gmail address on Day 2 and Day 3 so your attendance records combine automatically.",
   rules: [

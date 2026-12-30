@@ -10,7 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkBadge01Icon, PrinterIcon } from "@hugeicons/core-free-icons";
 import { DawrahCertificateArt } from "@/components/site/dawrah-certificate-art";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { dawrahCertificateText as text, dawrahSignatories, dawrahVerifyPath, dawrahVerifyUrl } from "@/lib/content/dawrah";
+import { dawrah, dawrahCertificateText as text, dawrahSignatories, dawrahVerifyPath, dawrahVerifyUrl } from "@/lib/content/dawrah";
 import { certificateGender } from "@/lib/dawrah-gender";
 import { formatDate } from "@/lib/format";
 import { siteUrl } from "@/lib/site";
@@ -112,8 +112,11 @@ function CertificateFrame({ certificate, qrSvg, forPrint = false }: { certificat
   const loading = forPrint ? "eager" : undefined;
   const gender = certificateGender(certificate.officialName);
   // Long names step down so they stay on one line, or two at most, and the signatures still fit.
+  // The attendance line takes one more line, so very long names go a step smaller to make room.
+  const showsDays = certificate.attendedDays < dawrah.certificateShowsDaysBelow;
   const nameLength = certificate.officialName.trim().length;
-  const nameSize = nameLength <= 22 ? "text-[3.3cqw]" : nameLength <= 28 ? "text-[2.8cqw]" : "text-[2.2cqw]";
+  const nameSize =
+    nameLength <= 22 ? "text-[3.3cqw]" : nameLength <= 28 ? "text-[2.8cqw]" : showsDays && nameLength > 40 ? "text-[1.9cqw]" : "text-[2.2cqw]";
   return (
     <article
       aria-label="Dawrah Certificate of Participation"
@@ -177,6 +180,11 @@ function CertificateFrame({ certificate, qrSvg, forPrint = false }: { certificat
           {text.held.ar}
         </p>
         <p className="text-[1.1cqw] leading-[1.45] text-[#34433b]">{text.held.en}</p>
+        {showsDays && (
+          <p className="mt-[0.3cqw] text-[1.1cqw] leading-[1.45] font-semibold text-brand-deep">
+            Attendance: {certificate.attendedDays}/{certificate.totalDays} {certificate.totalDays === 1 ? "day" : "days"}
+          </p>
+        )}
 
         <p lang="ar" dir="rtl" className="mt-[0.7cqw] text-[1.5cqw] leading-[1.5] font-bold text-[#b8892a]" style={{ fontFamily: arabicFont }}>
           {text.closing.ar[gender]}
