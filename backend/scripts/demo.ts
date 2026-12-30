@@ -365,6 +365,9 @@ async function main() {
   for (const dayNumber of [1, 2, 3]) {
     await call("POST", "/api/admin/dawrah/attendance", { officialName: "Aisha Bello", email: DAWRAH_EMAIL, phoneNumber: "08012345678", dayNumber, present: true }, staff);
   }
+  // A second participant who came on one day only: their certificate shows "Attendance: 1/3 days".
+  const DAWRAH_ONE_DAY_EMAIL = "oneday@gmail.com";
+  await call("POST", "/api/admin/dawrah/attendance", { officialName: "Musa Ibrahim", email: DAWRAH_ONE_DAY_EMAIL, phoneNumber: "08087654321", dayNumber: 2, present: true }, staff);
   await call("PATCH", "/api/admin/dawrah/exam", { isOpen: true }, staff);
   const examAdmin = JSON.parse((await call("GET", "/api/admin/dawrah/exam", undefined, staff)).body) as {
     questions: Array<{ id: string; prompt: string; correctIndex: number }>;
@@ -398,6 +401,7 @@ in memory on http://localhost:${FILES_PORT}.
 
 Dawrah: /events/dawrah ("Check status & certificate") and /events/dawrah/exam ("Check my
 result"), with the Gmail ${DAWRAH_EMAIL}: three days attended, exam taken, certificate unlocked.
+${DAWRAH_ONE_DAY_EMAIL} came on one day only, so their certificate shows the days attended.
 
 Online payment is off (no Paystack). Press Ctrl+C to stop.
 `);
