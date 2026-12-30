@@ -19,8 +19,8 @@ export function DawrahCta({ className }: { className?: string }) {
         {dawrah.name}
       </h2>
       <p className="mt-4 max-w-2xl text-lg text-white/80">
-        {dawrah.tagline} Mark your daily attendance with your official name, Gmail, and phone number. Attending at least{" "}
-        {dawrah.minDays} of the {dawrah.totalDays} days and passing the Dawrah exam unlocks your verifiable certificate.
+        {dawrah.tagline} Mark your daily attendance with your official name, Gmail, and phone number. Every registered attendee
+        gets a verifiable certificate.
       </p>
 
       <ul className="mt-6 flex flex-wrap gap-2">
@@ -30,7 +30,7 @@ export function DawrahCta({ className }: { className?: string }) {
         </li>
         <li className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm">
           <HugeiconsIcon icon={Certificate01Icon} size={16} className="shrink-0 text-brand-lime" />
-          <span>At least {dawrah.minDays} of {dawrah.totalDays} days + the exam for certificate</span>
+          <span>A certificate for every registered attendee</span>
         </li>
       </ul>
 

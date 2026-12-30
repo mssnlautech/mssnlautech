@@ -8,7 +8,7 @@ import { dawrah, dawrahExamPath, dawrahPath, dawrahVerifyPath } from "@/lib/cont
 
 export const metadata: Metadata = {
   title: dawrah.name,
-  description: `Mark your attendance across the 3 days of ${dawrah.name} and unlock your certificate by attending at least ${dawrah.minDays} of the ${dawrah.totalDays} days and passing the Dawrah exam.`,
+  description: `Mark your attendance across the 3 days of ${dawrah.name}, take the Dawrah exam, and get your verifiable certificate.`,
   alternates: { canonical: dawrahPath },
 };
 
@@ -28,7 +28,7 @@ export default function DawrahPage() {
           </p>
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium">
             <HugeiconsIcon icon={Certificate01Icon} size={16} className="text-brand-lime" />
-            {dawrah.minDays} of {dawrah.totalDays} days + exam unlocks certificate
+            Certificate for every registered attendee
           </p>
         </div>
       </PageHero>

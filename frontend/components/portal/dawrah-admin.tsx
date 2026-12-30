@@ -517,7 +517,7 @@ function AttendeesTable({
               [
                 ["all", "All"],
                 ["eligible", `Eligible (${minDays}+ days)`],
-                ["incomplete", `Below ${minDays} days`],
+                ["incomplete", minDays === 1 ? "No days attended" : `Below ${minDays} days`],
               ] as const
             ).map(([value, label]) => (
               <button

@@ -6,11 +6,11 @@ import { emailSchema } from "./email";
 
 export const DAWRAH_TOTAL_DAYS = 3;
 /**
- * Certificates unlock at this many days attended. With three days, a percentage rule hid what it
- * meant (75% needed all three, as two days is 67%), so the rule is a count of days.
+ * Certificates unlock at this many days attended. Every registered attendee gets one: registering
+ * is checking in on a day, so one day is enough (the rule was 2 of 3 until December 2026).
  */
-export const DAWRAH_MIN_DAYS = 2;
-/** The same rule as a percentage (2 of 3 = 67%), still sent by the API for older pages. */
+export const DAWRAH_MIN_DAYS = 1;
+/** The same rule as a percentage (1 of 3 = 33%), still sent by the API for older pages. */
 export const DAWRAH_THRESHOLD_PERCENT = Math.round((DAWRAH_MIN_DAYS * 100) / DAWRAH_TOTAL_DAYS);
 export const DAWRAH_DAY_NUMBERS = [1, 2, 3] as const;
 

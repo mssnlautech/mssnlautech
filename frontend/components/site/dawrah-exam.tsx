@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { apiRequest, type ApiFailure } from "@/lib/api/client";
 import { failureState, type FormState } from "@/lib/auth/form-state";
 import { useFormSubmit } from "@/lib/auth/use-form-submit";
-import { dawrah, dawrahExam, dawrahPath } from "@/lib/content/dawrah";
+import { dawrahExam, dawrahPath } from "@/lib/content/dawrah";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
@@ -354,8 +354,7 @@ function StartForm({
             <li className="flex gap-2">
               <span aria-hidden>•</span>
               <span>
-                Your certificate needs {info.passPercent > 0 ? `a pass (${info.passPercent}% or more)` : "you to take the exam"} and at least{" "}
-                {dawrah.minDays} of the {dawrah.totalDays} days of attendance.
+                Your certificate needs {info.passPercent > 0 ? `a pass (${info.passPercent}% or more).` : "you to take the exam."}
               </span>
             </li>
           )}
@@ -684,11 +683,9 @@ export function ExamResultView({ result }: { result: DawrahExamResult }) {
           </p>
         </div>
         <p className="mt-4 text-sm text-muted-foreground">
-          {result.passPercent === 0
-            ? `Your certificate also needs at least ${dawrah.minDays} of the ${dawrah.totalDays} days of attendance.`
-            : result.passed
-              ? `You reached the pass mark of ${result.passPercent}%. Your certificate also needs at least ${dawrah.minDays} of the ${dawrah.totalDays} days of attendance.`
-              : `The pass mark is ${result.passPercent}%.`}{" "}
+          {result.passPercent > 0 && (
+            <>{result.passed ? `You reached the pass mark of ${result.passPercent}%.` : `The pass mark is ${result.passPercent}%.`} </>
+          )}
           <Link href={dawrahPath} className="font-medium text-primary underline-offset-4 hover:underline">
             Check your attendance and certificate
           </Link>
