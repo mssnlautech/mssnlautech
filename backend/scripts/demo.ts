@@ -340,6 +340,47 @@ async function main() {
     if (approve) await call("POST", `/api/admin/library/materials/${id}/review`, { decision: "approve" }, staff);
   }
 
+  // ---- Dawrah: one participant who attended all three days, took the exam and has a certificate.
+  // For /events/dawrah ("Check status & certificate") and /events/dawrah/exam ("Check my result"),
+  // looked up with the placeholder Gmail below. The Dawrah is over: days closed, exam closed,
+  // answers and certificates released. As at the real Dawrah, the exam has no pass mark and isn't needed
+  // for a certificate. 9 of 10 answers are right, so the review shows both colours.
+  const DAWRAH_EMAIL = "yourname@gmail.com";
+  const examQuestions = [
+    ["How many pillars of Islam are there?", "Three", "Four", "Five", "Six", "C"],
+    ["In which month do Muslims fast?", "Sha'ban", "Ramadan", "Shawwal", "Muharram", "B"],
+    ["How many obligatory prayers are there each day?", "Three", "Four", "Five", "Six", "C"],
+    ["What is the first pillar of Islam?", "The Shahadah", "Salah", "Zakah", "Hajj", "A"],
+    ["Which direction do Muslims face in prayer?", "The Ka'bah in Makkah", "Masjid an-Nabawi", "Masjid al-Aqsa", "Due east", "A"],
+    ["How many surahs are in the Qur'an?", "110", "112", "114", "120", "C"],
+    ["What is the first surah of the Qur'an?", "Al-Baqarah", "Al-Fatihah", "An-Nas", "Al-Ikhlas", "B"],
+    ["Which prayer is performed at dawn?", "Fajr", "Dhuhr", "Asr", "Isha", "A"],
+    ["In which city was the Prophet Muhammad ﷺ born?", "Makkah", "Madinah", "Ta'if", "Jerusalem", "A"],
+    ["What is the Prophet's ﷺ migration from Makkah to Madinah called?", "The Isra'", "The Hijrah", "The Mi'raj", "The Fath", "B"],
+  ];
+  const csvCell = (v: string) => `"${v.replaceAll('"', '""')}"`;
+  const examCsv = ["Question,Option A,Option B,Option C,Option D,Answer", ...examQuestions.map((row) => row.map(csvCell).join(","))].join("\n");
+  await call("PATCH", "/api/admin/dawrah/exam", { title: "Dawrah Exam", durationMinutes: 20, examCode: "DAWRAH-DEMO", passPercent: 0, requiredForCertificate: false }, staff);
+  await call("PUT", "/api/admin/dawrah/exam/questions", { csvText: examCsv }, staff);
+  for (const dayNumber of [1, 2, 3]) {
+    await call("POST", "/api/admin/dawrah/attendance", { officialName: "Aisha Bello", email: DAWRAH_EMAIL, phoneNumber: "08012345678", dayNumber, present: true }, staff);
+  }
+  await call("PATCH", "/api/admin/dawrah/exam", { isOpen: true }, staff);
+  const examAdmin = JSON.parse((await call("GET", "/api/admin/dawrah/exam", undefined, staff)).body) as {
+    questions: Array<{ id: string; prompt: string; correctIndex: number }>;
+  };
+  const started = JSON.parse((await call("POST", "/api/dawrah/exam/start", { email: DAWRAH_EMAIL, examCode: "DAWRAH-DEMO", turnstileToken: "demo" })).body) as {
+    attempt: { id: string; token: string };
+  };
+  // Right everywhere except the surahs question (112 instead of 114).
+  const examAnswers = Object.fromEntries(
+    examAdmin.questions.map((q) => [q.id, q.prompt.startsWith("How many surahs") ? 1 : q.correctIndex]),
+  );
+  await call("POST", "/api/dawrah/exam/submit", { attemptId: started.attempt.id, token: started.attempt.token, answers: examAnswers });
+  await call("PATCH", "/api/admin/dawrah/exam", { isOpen: false, answersReleased: true }, staff);
+  await call("PUT", "/api/admin/dawrah/certificates/release", { released: true }, staff);
+  // ---- end of the Dawrah sample ----
+
   await new Promise<void>((resolve) => fileServer.listen(FILES_PORT, "localhost", resolve));
   await app.listen({ port: PORT, host: "localhost" });
   process.stdout.write(`
@@ -354,6 +395,9 @@ is waiting in Members for verification).
 
 Library: /portal/library (members), /organizer/library (review queue). Uploaded files are kept
 in memory on http://localhost:${FILES_PORT}.
+
+Dawrah: /events/dawrah ("Check status & certificate") and /events/dawrah/exam ("Check my
+result"), with the Gmail ${DAWRAH_EMAIL}: three days attended, exam passed, certificate unlocked.
 
 Online payment is off (no Paystack). Press Ctrl+C to stop.
 `);
