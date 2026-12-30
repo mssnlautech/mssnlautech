@@ -397,7 +397,7 @@ Library: /portal/library (members), /organizer/library (review queue). Uploaded 
 in memory on http://localhost:${FILES_PORT}.
 
 Dawrah: /events/dawrah ("Check status & certificate") and /events/dawrah/exam ("Check my
-result"), with the Gmail ${DAWRAH_EMAIL}: three days attended, exam passed, certificate unlocked.
+result"), with the Gmail ${DAWRAH_EMAIL}: three days attended, exam taken, certificate unlocked.
 
 Online payment is off (no Paystack). Press Ctrl+C to stop.
 `);
