@@ -1,0 +1,49 @@
+# The staging frontend (staging.mssnlautech.org), on 127.0.0.1:3100 behind Caddy, talking to the
+# staging backend only. Installed by deploy/server/setup.sh. Logs: journalctl -u mssn-staging-frontend
+#
+# Capped like the staging backend, so production always wins.
+
+[Unit]
+Description=MSSN LAUTECH staging frontend (demo data)
+After=network-online.target mssn-staging-backend.service
+Wants=network-online.target
+# Skipped (not failed) until the first staging release is deployed.
+ConditionPathExists=/srv/mssn-staging/current/frontend/server.js
+
+[Service]
+Type=simple
+User=mssn-staging
+Group=mssn-staging
+WorkingDirectory=/srv/mssn-staging/current/frontend
+# The staging proxy secret, the same value the staging backend gets (not production's).
+EnvironmentFile=/etc/mssn/staging/proxy-secret.env
+# The NEXT_PUBLIC_* values are baked in at build time (the staging environment's variables).
+Environment=LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+ExecStart=/usr/bin/env NODE_ENV=production HOSTNAME=127.0.0.1 PORT=3100 BACKEND_URL=http://127.0.0.1:10100 NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=128 /usr/local/bin/node server.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+CPUWeight=20
+IOWeight=20
+Nice=10
+MemoryHigh=150M
+MemoryMax=220M
+MemorySwapMax=256M
+OOMScoreAdjust=600
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+# Not "strict": Next writes under its own .next folder (made writable by mssn-deploy).
+ProtectSystem=full
+ProtectHome=true
+ProtectProc=invisible
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

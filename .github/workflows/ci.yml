@@ -1,9 +1,9 @@
 name: CI
 
 on:
-  # Pushes to main only re-run when code changed; pull requests have already been checked.
+  # Pushes to main and staging only re-run when code changed; pull requests have already been checked.
   push:
-    branches: [main]
+    branches: [main, staging]
     paths:
       - "backend/**"
       - "frontend/**"
@@ -19,6 +19,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Production only takes releases: a pull request into main must come from staging (after the
+  # team has tried it on staging.mssnlautech.org) or from a hotfix/* branch. See CONTRIBUTING.md.
+  # Into any other branch it passes. Required on main by the branch rules.
+  release-source:
+    name: Release source
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check where the pull request comes from
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [ "$EVENT" != pull_request ] || [ "$BASE" != main ]; then
+            echo "Not a pull request into main: nothing to check."
+            exit 0
+          fi
+          if [ "$SAME_REPO" = true ] && { [ "$HEAD" = staging ] || [[ $HEAD == hotfix/* ]]; }; then
+            echo "Into main from $HEAD: allowed."
+            exit 0
+          fi
+          echo "::error::Pull requests into main come from staging (or a hotfix/* branch of this repository), not from $HEAD. Point this one at staging instead (Edit, next to the title). See CONTRIBUTING.md."
+          exit 1
+
   backend:
     name: Backend checks
     runs-on: ubuntu-latest

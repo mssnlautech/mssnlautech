@@ -82,6 +82,13 @@ function parseTrustProxy(value: string): boolean | number | string[] {
 const runtimeEnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    /**
+     * Which copy of the site this is. "staging" (staging.mssnlautech.org, demo data) runs as
+     * production otherwise, but writes emails to the log instead of sending them, fakes the
+     * newsletter sign-up, and accepts Cloudflare's test Turnstile keys. Set by the server's
+     * service file, never in backend.env.
+     */
+    SITE_ENV: z.enum(["production", "staging"]).default("production"),
     HOST: z.string().min(1).default("0.0.0.0"),
     PORT: z.coerce.number().int().min(1).max(65535).default(10000),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
@@ -191,7 +198,8 @@ const runtimeEnvSchema = z
       }
     }
     // Cloudflare's published test secrets (1x always passes, 2x always fails, 3x "already spent").
-    if (env.NODE_ENV === "production" && /^[123]x0{31}AA$/.test(env.TURNSTILE_SECRET_KEY)) {
+    // Staging holds only demo data and uses them on purpose.
+    if (env.NODE_ENV === "production" && env.SITE_ENV !== "staging" && /^[123]x0{31}AA$/.test(env.TURNSTILE_SECRET_KEY)) {
       ctx.addIssue({ code: "custom", path: ["TURNSTILE_SECRET_KEY"], message: "is a Cloudflare test key; production needs the real secret" });
     }
     if (env.NODE_ENV === "production" && env.BACKEND_PROXY_SECRET === undefined) {

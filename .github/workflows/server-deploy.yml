@@ -1,15 +1,20 @@
 name: Server Deploy
 
-# Production deploys of the whole site (frontend and backend) to its own server: a DigitalOcean
-# droplet, or any Ubuntu 24.04 x86_64 server. Server layout, first-time setup and the switch-over
-# are in deploy/server/README.md.
+# Deploys of the whole site (frontend and backend) to our server (deploy/server/README.md):
+#   main     → production  (mssnlautech.org), after an admin approves the run in the
+#                          "production" environment
+#   staging  → staging     (staging.mssnlautech.org, demo data), straight away
+# Each branch deploys through the GitHub environment of the same purpose, whose branch rule allows
+# only that branch, so nothing else can reach either copy. How changes travel: CONTRIBUTING.md.
 #
 # Off until the repository variable SERVER_DEPLOY_ENABLED is "true"; until then every run is skipped.
 #
-# Repository variables (Settings → Secrets and variables → Actions → Variables):
+# Variables, set on the repository and overridden per environment where they differ
+# (Settings → Environments → staging sets SERVER_SITE_HOSTS, NEXT_PUBLIC_TURNSTILE_SITE_KEY and
+# NEXT_PUBLIC_FEATURE_MEMBER_PORTAL):
 #   SERVER_DEPLOY_ENABLED           "true" to deploy
 #   SERVER_HOST                     the server's public IP address
-#   SERVER_SSH_USER                 the login user: "root" on DigitalOcean, "ubuntu" on Lightsail
+#   SERVER_SSH_USER                 the login user ("azureuser" on our Azure server)
 #   SERVER_SSH_KNOWN_HOSTS          the server's SSH host key line(s), from ssh-keyscan
 #   SERVER_SITE_HOSTS               space-separated host names Caddy serves, e.g.
 #                                   "mssnlautech.org www.mssnlautech.org" (www.* redirects)
@@ -18,11 +23,11 @@ name: Server Deploy
 # Repository secret:
 #   SERVER_SSH_KEY                  the private SSH key that logs in as SERVER_SSH_USER
 # The backend's own secrets never come through GitHub: they live only on the server, in
-# /etc/mssn/backend.env, and the proxy secret is generated there.
+# /etc/mssn/backend.env (staging: /etc/mssn/staging/), and the proxy secrets are generated there.
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging]
     paths:
       - "backend/**"
       - "frontend/**"
@@ -38,21 +43,27 @@ on:
 permissions:
   contents: read
 
-# One deploy at a time. A newer run waits for the current one instead of cancelling it half way.
+# One deploy at a time per copy of the site. A newer run waits for the current one instead of
+# cancelling it half way.
 concurrency:
-  group: server-production
+  group: server-${{ github.ref_name == 'main' && 'production' || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     name: Build and deploy to the server
-    if: vars.SERVER_DEPLOY_ENABLED == 'true'
+    # main and staging only (a manual run from any other branch does nothing).
+    if: vars.SERVER_DEPLOY_ENABLED == 'true' && (github.ref_name == 'main' || github.ref_name == 'staging')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: https://${{ github.ref_name == 'main' && 'mssnlautech.org' || 'staging.mssnlautech.org' }}/
     defaults:
       run:
         shell: bash
     env:
+      TARGET: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
       SERVER_HOST: ${{ vars.SERVER_HOST }}
       SERVER_SSH_USER: ${{ vars.SERVER_SSH_USER }}
       SERVER_SITE_HOSTS: ${{ vars.SERVER_SITE_HOSTS }}
@@ -109,6 +120,9 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
           NEXT_PUBLIC_FEATURE_MEMBER_PORTAL: ${{ vars.NEXT_PUBLIC_FEATURE_MEMBER_PORTAL }}
+          # From the branch, never from a variable: only a staging build shows the "Test site"
+          # banner and asks search engines to stay away.
+          NEXT_PUBLIC_SITE_ENV: ${{ env.TARGET }}
         run: |
           npm ci
           npm run lint
@@ -124,6 +138,8 @@ jobs:
           rm -rf "$stage"
           mkdir -p "$stage/backend" "$stage/frontend/.next"
           cp -R backend/dist backend/package.json backend/package-lock.json "$stage/backend/"
+          # The SQL migrations, for dist/migrate.js (applied automatically on staging only).
+          cp -R backend/src/db/migrations "$stage/backend/migrations"
           (cd "$stage/backend" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
           cp -R frontend/.next/standalone/. "$stage/frontend/"
           cp -R frontend/.next/static "$stage/frontend/.next/"
@@ -152,14 +168,17 @@ jobs:
           # setup.sh brings the server up to date (packages, services, Caddy's hosts), then
           # mssn-deploy switches to the new release, or back to the old one if it doesn't come up.
           # The host names were checked above, so they are plain words here.
-          ssh "${ssh_opts[@]}" "$remote" bash -s -- "$GITHUB_SHA" "$UPDATE_NODE" $SERVER_SITE_HOSTS <<'REMOTE'
+          ssh "${ssh_opts[@]}" "$remote" bash -s -- "$GITHUB_SHA" "$UPDATE_NODE" "$TARGET" $SERVER_SITE_HOSTS <<'REMOTE'
           set -uo pipefail
           sha=$1
           update_node=$2
-          shift 2
+          target=$3
+          shift 3
+          flags=()
+          [ "$target" = staging ] && flags=(--staging)
           status=0
-          sudo env MSSN_UPDATE_NODE="$update_node" bash "$HOME/mssn-upload/server/setup.sh" "$*" &&
-            sudo /usr/local/sbin/mssn-deploy "$HOME/mssn-upload/release.tgz" "$sha" || status=$?
+          sudo env MSSN_UPDATE_NODE="$update_node" bash "$HOME/mssn-upload/server/setup.sh" "$*" "$target" &&
+            sudo /usr/local/sbin/mssn-deploy "${flags[@]}" "$HOME/mssn-upload/release.tgz" "$sha" || status=$?
           rm -rf "$HOME/mssn-upload"
           exit "$status"
           REMOTE
@@ -178,8 +197,12 @@ jobs:
           [ "$status" = 200 ] || { echo "::error::https://$site/ answered $status, expected 200."; exit 1; }
           grep -q '>Subscribe</button>' "$RUNNER_TEMP/home.html" ||
             { echo "::error::The newsletter form is disabled, so NEXT_PUBLIC_TURNSTILE_SITE_KEY was missing at build time."; exit 1; }
+          # The "Test site" banner: on staging always, on production never.
+          if grep -q 'Test site: demo data only' "$RUNNER_TEMP/home.html"; then banner=yes; else banner=no; fi
+          [ "$TARGET:$banner" = staging:yes ] || [ "$TARGET:$banner" = production:no ] ||
+            { echo "::error::$TARGET build, but the Test site banner is: $banner."; exit 1; }
           {
-            echo "### Server deploy"
+            echo "### Server deploy ($TARGET)"
             echo "- Revision: \`${GITHUB_SHA::7}\`"
             echo "- Site: https://$site/"
           } >> "$GITHUB_STEP_SUMMARY"

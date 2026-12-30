@@ -69,6 +69,19 @@ export function createBrevoMailer(opts: BrevoMailerOptions): Mailer {
   };
 }
 
+/**
+ * Staging (SITE_ENV=staging): nothing is sent. Each email goes to the log instead, with its links,
+ * so the team can still follow a sign-up or password reset on the test site.
+ */
+export function createLogMailer(log: Logger): Mailer {
+  return {
+    async send(mail) {
+      const links = mail.text.match(/https?:\/\/\S+/g) ?? [];
+      log.info({ to: mail.to, subject: mail.subject, links }, "staging: email written to the log, not sent");
+    },
+  };
+}
+
 /** Runs promises off the request path and lets shutdown and tests wait for them. */
 export class Background {
   private pending = new Set<Promise<unknown>>();

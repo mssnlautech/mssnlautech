@@ -1,8 +1,14 @@
 import { defineConfig } from "tsup";
 
-// One bundled file keeps cold starts short. Dependencies stay external (installed by npm ci).
+// One bundled file per entry keeps cold starts short. Dependencies stay external (installed by
+// npm ci). server.js is the API; the others are run on the server for staging (mssn-deploy).
 export default defineConfig({
-  entry: ["src/server.ts"],
+  entry: {
+    server: "src/server.ts",
+    migrate: "src/migrate.ts",
+    "seed-staging": "src/seed-staging.ts",
+    "staging-bootstrap": "src/staging-bootstrap.ts",
+  },
   format: ["esm"],
   target: "node22",
   platform: "node",
