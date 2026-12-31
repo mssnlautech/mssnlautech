@@ -303,6 +303,44 @@ describe("database guarantees", () => {
     await expect(t.db.insert(schema.user).values({ id: "x1", name: "X", email: "Upper@Example.com" })).rejects.toThrow();
   });
 
+  it("serves the audit log to super admins, without members' own activity or IP hashes", async () => {
+    // Its own app: the shared one is close to its per-IP sign-up limit by now.
+    const own = await makeApp();
+    try {
+      const admin = await createSignedInUser(own);
+      await giveRole(own.db, matric(admin), "super_admin");
+      const finance = await createSignedInUser(own);
+      await giveRole(own.db, matric(finance), "financial_secretary");
+      const plain = await createSignedInUser(own);
+      const event = { action: "Exported dues ledger", target: "2026/2027 (3 rows)" };
+
+      expect((await call(own, "POST", "/api/admin/audit", event)).statusCode).toBe(401);
+      expect((await call(own, "POST", "/api/admin/audit", event, { cookie: plain.cookie })).statusCode).toBe(403);
+      expect((await call(own, "POST", "/api/admin/audit", { action: "x" }, { cookie: finance.cookie })).statusCode).toBe(400);
+      expect((await call(own, "POST", "/api/admin/audit", event, { cookie: finance.cookie })).statusCode).toBe(201);
+
+      // Recording is for every staff role; reading is not.
+      expect((await call(own, "GET", "/api/admin/audit", undefined, { cookie: finance.cookie })).statusCode).toBe(403);
+      const res = await call(own, "GET", "/api/admin/audit?limit=100", undefined, { cookie: admin.cookie });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).not.toContain("ipHash");
+      const { entries } = res.json();
+      expect(entries[0]).toMatchObject({ action: "dashboard.event", detail: event, actor: { matricNumber: matric(finance), roles: ["financial_secretary"] } });
+      expect(entries.some((e: { action: string }) => e.action.startsWith("auth."))).toBe(false);
+
+      const all = (await call(own, "GET", "/api/admin/audit?scope=all&limit=100", undefined, { cookie: admin.cookie })).json();
+      expect(all.entries.some((e: { action: string }) => e.action.startsWith("auth."))).toBe(true);
+
+      const byRole = (await call(own, "GET", "/api/admin/audit?role=financial_secretary", undefined, { cookie: admin.cookie })).json();
+      expect(byRole.count).toBe(1);
+      const byText = (await call(own, "GET", "/api/admin/audit?q=dues%20ledger", undefined, { cookie: admin.cookie })).json();
+      expect(byText.count).toBe(1);
+      expect((await call(own, "GET", "/api/admin/audit?to=2020-01-01", undefined, { cookie: admin.cookie })).json().count).toBe(0);
+    } finally {
+      await own.close();
+    }
+  });
+
   it("seeds every role in ROLE_KEYS in the migrations", async () => {
     const keys = (await t.db.select({ key: schema.roles.key }).from(schema.roles)).map((r) => r.key).sort();
     expect(keys).toEqual([...ROLE_KEYS].sort());

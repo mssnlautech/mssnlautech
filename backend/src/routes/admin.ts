@@ -1,10 +1,10 @@
-import { and, asc, count, desc, eq, ilike, inArray, like, max, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, like, lt, max, notInArray, notLike, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { AuditAction, writeAudit } from "../auth/audit";
 import { requireRole } from "../auth/guards";
 import type { Database } from "../db";
-import { memberRoles, members, roles, session, user } from "../db/schema";
+import { auditLog, memberRoles, members, roles, session, user } from "../db/schema";
 import { AppError, parseInput } from "../lib/errors";
 
 /**
@@ -37,6 +37,31 @@ const matricParam = z.string().regex(/^\d{10}$/, "Invalid matric number.");
 const roleParams = z.object({ matric: matricParam, role: z.enum(ROLE_KEYS) });
 const verificationParams = z.object({ matric: matricParam });
 const verificationBody = z.object({ status: z.enum(["unverified", "verified"]) });
+
+/** Midnight at the start of a day in Lagos (WAT, UTC+1 all year). */
+const lagosDayStart = (day: string) => new Date(`${day}T00:00:00+01:00`);
+
+const auditQuery = z.object({
+  /** Entries by actors who hold this role now (role history isn't kept). */
+  role: z.enum(ROLE_KEYS).optional(),
+  /** Part of the actor's name, a matric prefix, or part of the action or its detail. */
+  q: z.string().trim().max(80).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  /** "staff" leaves out what members do themselves: sign-ins, own profile edits, payments. */
+  scope: z.enum(["staff", "all"]).default("staff"),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
+
+/**
+ * An event the admin dashboard records on an admin's behalf, e.g. an export of personal data.
+ * Writes the backend audits itself (roles, hostel, events, CBT, ...) must NOT also be sent here.
+ */
+const auditEventBody = z.object({
+  action: z.string().trim().min(3, "Say what happened.").max(80, "Keep the action under 80 characters."),
+  target: z.string().trim().min(1, "Say what it affected.").max(200, "Keep the target under 200 characters."),
+});
 
 const memberListQuery = z.object({
   status: z.enum(["unverified", "verified", "all"]).default("unverified"),
@@ -242,6 +267,80 @@ export function adminRoutes(opts: { auditSecret: string; db: Database }): Fastif
         }
       });
       return reply.send({ status: "ok" });
+    });
+
+    // The audit log, for the ICT/Media Chairman. Newest first. IP hashes stay out of the response.
+    app.get("/api/admin/audit", { preHandler: requireRole("super_admin") }, async (request) => {
+      const q = parseInput(auditQuery, request.query);
+      const filters: SQL[] = [];
+      if (q.scope === "staff") {
+        filters.push(notLike(auditLog.action, "auth.%"), notInArray(auditLog.action, [AuditAction.profileUpdated, AuditAction.paymentSucceeded]));
+      }
+      if (q.from) filters.push(gte(auditLog.createdAt, lagosDayStart(q.from)));
+      if (q.to) filters.push(lt(auditLog.createdAt, new Date(lagosDayStart(q.to).getTime() + 86_400_000)));
+      if (q.role) {
+        const holders = db
+          .select({ id: memberRoles.memberId })
+          .from(memberRoles)
+          .innerJoin(roles, eq(roles.id, memberRoles.roleId))
+          .where(eq(roles.key, q.role));
+        filters.push(inArray(auditLog.actorMemberId, holders));
+      }
+      if (q.q) {
+        const text = `%${likeEscape(q.q)}%`;
+        const match = /^\d+$/.test(q.q)
+          ? like(members.matricNumber, `${likeEscape(q.q)}%`)
+          : or(ilike(members.fullName, text), ilike(auditLog.action, text), sql`${auditLog.detail}::text ilike ${text}`)!;
+        filters.push(match);
+      }
+      const where = filters.length > 0 ? and(...filters) : undefined;
+      const base = () => db.select({ id: auditLog.id }).from(auditLog).leftJoin(members, eq(members.id, auditLog.actorMemberId)).where(where);
+      const [rows, [total]] = await Promise.all([
+        db
+          .select({
+            entry: {
+              action: auditLog.action,
+              targetType: auditLog.targetType,
+              targetId: auditLog.targetId,
+              detail: auditLog.detail,
+              createdAt: auditLog.createdAt,
+            },
+            actor: { id: members.id, fullName: members.fullName, matricNumber: members.matricNumber },
+          })
+          .from(auditLog)
+          .leftJoin(members, eq(members.id, auditLog.actorMemberId))
+          .where(where)
+          .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+          .limit(q.limit)
+          .offset(q.offset),
+        db.select({ count: count() }).from(base().as("matching")),
+      ]);
+      const held = await rolesFor(db, [...new Set(rows.flatMap((r) => (r.actor?.id ? [r.actor.id] : [])))]);
+      return {
+        entries: rows.map(({ entry, actor }) => ({
+          timestamp: entry.createdAt.toISOString(),
+          action: entry.action,
+          targetType: entry.targetType,
+          targetId: entry.targetId,
+          detail: entry.detail,
+          actor: actor?.id
+            ? { name: actor.fullName, matricNumber: actor.matricNumber, roles: (held.get(actor.id) ?? []).map((r) => r.key) }
+            : null,
+        })),
+        count: total?.count ?? 0,
+      };
+    });
+
+    // The admin dashboard records an event the backend can't see itself, e.g. an export of
+    // personal data. Stored as dashboard.event; writes the backend audits itself don't go here.
+    app.post("/api/admin/audit", { preHandler: requireRole(...ROLE_KEYS) }, async (request, reply) => {
+      const { action, target } = parseInput(auditEventBody, request.body);
+      await writeAudit(db, auditSecret, request.clientIp, {
+        actorMemberId: request.auth!.memberId,
+        action: AuditAction.dashboardEvent,
+        detail: { action, target },
+      });
+      return reply.status(201).send({ status: "ok" });
     });
 
     // Confirm (or withdraw confirmation of) a member's matric number.

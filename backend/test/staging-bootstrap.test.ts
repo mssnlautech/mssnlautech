@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 // pg's own SCRAM client (untyped): what the app uses to sign in to Neon.
@@ -60,7 +61,7 @@ describe("SCRAM verifiers", () => {
 describe("the bootstrap SQL", () => {
   it("finds every INSERT and UPDATE the migrations run", () => {
     for (const m of migrations) {
-      const lines = m.sql.split("\n").filter((l) => /^(insert|update)\s/i.test(l));
+      const lines = m.sql.split(/\r?\n/).filter((l) => /^(insert|update)\s/i.test(l));
       const found = dataStatements(m.sql).join("\n");
       for (const line of lines) expect(found, m.tag).toContain(line);
     }
@@ -105,10 +106,13 @@ describe("the bootstrap SQL", () => {
   });
 
   it("leaves newer migrations for the next deploy", async () => {
-    const { client } = await createTestDb();
+    // The schema up to the migration before the newest, so the newest really is still to come.
+    const client = new PGlite();
+    for (const m of migrations.slice(0, -1)) await client.exec(m.sql);
+    await client.exec("create schema drizzle; create table drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint);");
     await client.exec(readFileSync("docs/db-roles.sql", "utf8").replace("REPLACE_WITH_MIGRATOR_PASSWORD", "x".repeat(24)).replace("REPLACE_WITH_APP_PASSWORD", "y".repeat(24)));
     const tables = (await client.query<{ t: string }>("select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname = 'public' and tablename <> 'audit_log'")).rows.map((r) => r.t);
-    await client.exec(`truncate ${tables.join(", ")} cascade; truncate drizzle.__drizzle_migrations;`);
+    await client.exec(`truncate ${tables.join(", ")} cascade;`);
     const previous = migrations.at(-2)!.tag;
     await client.exec(bootstrapSql({ migrations, through: previous, roles: ROLES }));
     expect((await client.query("select 1 from drizzle.__drizzle_migrations")).rows).toHaveLength(migrations.length - 1);

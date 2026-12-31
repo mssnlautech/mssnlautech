@@ -154,6 +154,50 @@ export async function getHostelRequest(): Promise<HostelRequest | null> {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Emergency assistance
+
+export type EmergencyRequest = {
+  reference: string;
+  submittedAt: string;
+  type: string;
+  details: string;
+  amountRequestedNaira: number | null;
+  status: "pending" | "approved" | "declined";
+  /** Welfare's reply, once decided. */
+  decision?: { note: string; amountApprovedNaira: number | null; decidedAt: string };
+};
+
+/** The member's emergency requests, newest first. The first is the current one. */
+export async function getEmergencyRequests(): Promise<EmergencyRequest[]> {
+  return (await read(await backendGet<{ requests: EmergencyRequest[] }>("/api/emergency/requests"), {})).requests;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Counseling (anonymous to Welfare: see backend/src/domain/counseling.ts)
+
+export type CounselingThread = {
+  reference: string;
+  topic: string;
+  counselorPreference: "brother" | "sister" | null;
+  status: "open" | "responded" | "closed";
+  openedAt: string;
+  updatedAt: string;
+  messages: { from: "member" | "welfare"; text: string; at: string }[];
+};
+
+/** The member's conversations, most recently active first. */
+export async function getCounselingThreads(): Promise<CounselingThread[]> {
+  return (await read(await backendGet<{ threads: CounselingThread[] }>("/api/counseling/threads"), {})).threads;
+}
+
+export async function getCounselingThread(reference: string): Promise<CounselingThread | null> {
+  const res = await backendGet<{ thread: CounselingThread }>(`/api/counseling/threads/${encodeURIComponent(reference)}`);
+  // 400: not even a valid reference, so no such thread either.
+  if (!res.ok && (res.status === 404 || res.status === 400)) return null;
+  return (await read(res, {})).thread;
+}
+
+// ---------------------------------------------------------------------------------------------
 // CBT (verified members only)
 
 /** Published tests: scheduled ones soonest first, practice tests last. */

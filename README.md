@@ -144,7 +144,7 @@ Found a vulnerability? Please don't open an issue. See [SECURITY.md](SECURITY.md
 | [backend/README.md](backend/README.md) | Structure, routes, environment validation, migrations, tests, the first super admin |
 | [deploy/server/README.md](deploy/server/README.md) | The server, deploys, staging, everyday operations and recovery |
 | [backend/docs/auth-api.md](backend/docs/auth-api.md) | Auth endpoints, errors, cookies, CSRF and rate limits |
-| [backend/docs/portal-api.md](backend/docs/portal-api.md) | Member portal endpoints: dues, payments, CBT, tickets, GPA, hostel |
+| [backend/docs/portal-api.md](backend/docs/portal-api.md) | Member portal endpoints: dues, payments, CBT, tickets, GPA, hostel, emergency help, counseling |
 | [backend/docs/golden-ink-api.md](backend/docs/golden-ink-api.md) · [library-api.md](backend/docs/library-api.md) · [newsletter-api.md](backend/docs/newsletter-api.md) | The Golden Ink, library and newsletter APIs |
 | [backend/docs/db-roles.md](backend/docs/db-roles.md) | Database roles: setup, verification, rollback, password rotation |
 | [backend/docs/production-checklist.md](backend/docs/production-checklist.md) | What must be true before production traffic |

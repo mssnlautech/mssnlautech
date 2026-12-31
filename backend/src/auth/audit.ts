@@ -42,6 +42,11 @@ export const AuditAction = {
   verificationChanged: "member.verification_changed",
   profileUpdated: "member.profile_updated",
   hostelRequestUpdated: "hostel.request_updated",
+  emergencyRequestDecided: "emergency.request_decided",
+  counselorSaved: "counseling.counselor_saved",
+  counselingThreadRouted: "counseling.thread_routed",
+  counselingThreadReplied: "counseling.thread_replied",
+  counselingThreadStatusChanged: "counseling.thread_status_changed",
   eventSaved: "event.saved",
   eventRegistrationChanged: "event.registration_changed",
   ticketCheckedIn: "ticket.checked_in",
@@ -59,4 +64,6 @@ export const AuditAction = {
   dawrahExamAttemptReset: "dawrah.exam_attempt_reset",
   libraryMaterialReviewed: "library.material_reviewed",
   libraryMaterialRemoved: "library.material_removed",
+  /** Recorded by the admin dashboard, e.g. an export of members' data. detail: { action, target }. */
+  dashboardEvent: "dashboard.event",
 } as const;
