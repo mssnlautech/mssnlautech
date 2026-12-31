@@ -61,7 +61,7 @@ export default async function HostelPage() {
           )}
         </section>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <section aria-labelledby="how-heading" className="rounded-xl bg-brand-deep p-5 text-white sm:p-6">
             <h2 id="how-heading" className="font-heading text-lg font-semibold">
               How it works

@@ -29,7 +29,7 @@ export default async function EmergencyPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <section aria-labelledby="emergency-heading" className={card}>
             {pending ? (
               <PendingRequest request={pending} />
@@ -100,7 +100,7 @@ function PendingRequest({ request }: { request: EmergencyRequest }) {
         Sent {formatDate(request.submittedAt)} · {emergencyTypeLabel(request.type)}
         {request.amountRequestedNaira !== null && <> · asked for {naira.format(request.amountRequestedNaira)}</>}
       </p>
-      <p className="mt-4 rounded-lg bg-muted p-4 text-sm whitespace-pre-line">{request.details}</p>
+      <p className="mt-4 rounded-lg bg-muted p-4 text-sm wrap-anywhere whitespace-pre-line">{request.details}</p>
       <p className="mt-4 flex items-start gap-2 rounded-lg bg-brand-tint p-4 text-sm text-primary">
         <HugeiconsIcon icon={Call02Icon} size={18} className="mt-0.5 shrink-0" />
         The Welfare Directorate is reviewing it. An officer will call you, usually within 2 working days.
@@ -127,7 +127,7 @@ function DecidedRequest({ request }: { request: EmergencyRequest }) {
               Approved: <strong className="font-semibold">{naira.format(request.decision.amountApprovedNaira)}</strong>
             </p>
           )}
-          <p className="mt-1 rounded-lg bg-muted p-3 whitespace-pre-line text-muted-foreground">{request.decision.note}</p>
+          <p className="mt-1 rounded-lg bg-muted p-3 wrap-anywhere whitespace-pre-line text-muted-foreground">{request.decision.note}</p>
         </div>
       )}
     </li>

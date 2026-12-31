@@ -38,7 +38,7 @@ export default async function CounselingPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)]">
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {threads.length > 0 && (
             <section aria-labelledby="threads-heading" className={card}>
               <h2 id="threads-heading" className="font-heading text-lg font-semibold text-primary">

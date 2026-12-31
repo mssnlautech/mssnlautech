@@ -46,7 +46,7 @@ export default async function CounselingThreadPage({ params }: PageProps<"/porta
                 <p className="mb-1 text-xs text-muted-foreground">
                   {m.from === "member" ? "You" : "Welfare Directorate"} · {formatDateTime(m.at)}
                 </p>
-                <p className="whitespace-pre-line" dir="auto">
+                <p className="wrap-anywhere whitespace-pre-line" dir="auto">
                   {m.text}
                 </p>
               </li>
