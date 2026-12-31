@@ -169,6 +169,13 @@
       "when": 1798661830604,
       "tag": "0023_dawrah_certificate_every_attendee",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798701763848,
+      "tag": "0024_welfare_emergency_counseling",
+      "breakpoints": true
     }
   ]
 }

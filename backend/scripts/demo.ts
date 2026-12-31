@@ -128,7 +128,7 @@ async function main() {
 Demo API running on http://localhost:${PORT} (in-memory data, reset on every start)
 
 Open http://localhost:3000/login and sign in with:
-  ${DEMO_ACCOUNTS.verified.email}   / ${PASSWORD}   confirmed member (dues, CBT, tickets, GPA)
+  ${DEMO_ACCOUNTS.verified.email}   / ${PASSWORD}   confirmed member (dues, CBT, tickets, GPA, welfare)
   ${DEMO_ACCOUNTS.pending.email}  / ${PASSWORD}   awaiting confirmation (locked screens)
 
 Admin dashboard: http://localhost:3001/login, same accounts (demo@ is a super admin; pending@

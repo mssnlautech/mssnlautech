@@ -242,6 +242,27 @@ export async function seedDemoData(o: DemoSeedOptions) {
   }
   // ---- end of events and tickets ----
 
+  // Welfare: counselors, an emergency request and a counseling thread for the admin inbox.
+  for (const c of [
+    { name: "Ustadh Abdulhakeem Bello", focus: "Faith & spirituality, family" },
+    { name: "Dr Hafsat Oyelade", focus: "Mental health (licensed psychologist)" },
+    { name: "Mallam Ishaq Raji", focus: "Financial worries, family", available: false },
+  ]) {
+    await call("POST", "/api/admin/counselors", c, staff);
+  }
+  await call(
+    "POST",
+    "/api/emergency/requests",
+    { type: "medical", details: "Admitted at the health centre for malaria and need help with the drug bill before discharge.", amountNaira: 12000, phone: "0803 123 4567" },
+    staff,
+  );
+  await call(
+    "POST",
+    "/api/counseling/threads",
+    { topic: "academic_stress", counselorPreference: "sister", message: "I failed two courses last semester and I'm scared of telling my parents. I can't concentrate on anything." },
+    staff,
+  );
+
   // GPA so the dashboard has numbers.
   await call("PUT", "/api/gpa", { cgpa: 3.62, target: 4, unitsCompleted: 96, planner: null }, staff);
 

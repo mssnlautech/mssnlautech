@@ -97,6 +97,24 @@ export function hostelMatchedEmail(p: { to: string; name: string; reference: str
   };
 }
 
+/**
+ * Deliberately says nothing about the request or the decision: an inbox is not a private place,
+ * and the details stay in the portal.
+ */
+export function emergencyDecidedEmail(p: { to: string; name: string; reference: string; url: string }): Mail {
+  const greeting = `Assalamu alaikum ${firstName(p.name)},`;
+  return {
+    to: p.to,
+    subject: `Emergency request ${p.reference}: there's an update`,
+    text: `${greeting}\n\nThe Welfare Directorate has reviewed your emergency request ${p.reference}. Sign in to your portal to read their reply: ${p.url}`,
+    html: layout(
+      "Your emergency request has an update",
+      [escapeHtml(greeting), `The Welfare Directorate has reviewed your emergency request ${escapeHtml(p.reference)}. Sign in to your portal to read their reply.`],
+      { label: "Open your portal", url: p.url },
+    ),
+  };
+}
+
 export function ticketEmail(p: { to: string; name: string; eventTitle: string; when: string; venue: string; code: string; url: string }): Mail {
   const greeting = `Assalamu alaikum ${firstName(p.name)},`;
   return {

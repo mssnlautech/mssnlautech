@@ -3,9 +3,11 @@
 // javascript: link, an image that isn't a local file under public/, or a bad originalUrl.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { findUnsafeContent, originalUrlIn, validateOriginalUrl } from "../lib/content/press-checks.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+// fileURLToPath, not URL.pathname: the latter gives "/C:/..." on Windows, which breaks path.join.
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pressDir = path.join(root, "content", "press");
 const publicDir = path.join(root, "public");
 const fileExists = (publicPath) => fs.existsSync(path.join(publicDir, publicPath));

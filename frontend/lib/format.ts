@@ -10,6 +10,17 @@ export function formatDate(iso: string) {
   }).format(new Date(iso));
 }
 
+export function formatDateTime(iso: string) {
+  return new Intl.DateTimeFormat("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: TIME_ZONE,
+  }).format(new Date(iso));
+}
+
 export function formatTime(date: Date) {
   return new Intl.DateTimeFormat("en-NG", {
     hour: "numeric",

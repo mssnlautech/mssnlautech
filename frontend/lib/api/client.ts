@@ -74,7 +74,8 @@ const MESSAGES: Record<string, string> = {
   wrong_event: "This ticket is for another event.",
   already_checked_in: "This ticket has already been checked in.",
   ticket_cancelled: "This ticket was cancelled.",
-  request_open: "You already have an open hostel request.",
+  request_open: "You already have a request in progress. Welfare will be in touch about it.",
+  too_many_open_threads: "You already have three conversations open. Please carry on in one of those.",
   // Golden Ink
   already_submitted: "An essay has already been submitted with this email address or matric number. Each person may enter once.",
   submissions_closed: "Submissions have closed.",

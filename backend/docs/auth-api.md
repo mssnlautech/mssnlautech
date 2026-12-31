@@ -297,3 +297,8 @@ Call `GET /api/me` from the browser when the portal loads. `401` → `/login`. T
 - Roles (one per admin-dashboard office: `super_admin`, `pro`, `general_secretary`, `financial_secretary`, `director_of_studies`, `madrasah_coordinator`, `welfare`) are granted and revoked only by a super admin. The first super admin is created from the command line with `npm run admin:create -- --email <address>` (the person registers and confirms their email first); there is no HTTP route for it.
 - `portal_tester` opens no route here. While the member portal is still closed to the public, the frontend opens it for members holding `portal_tester` or `super_admin` (`frontend/lib/auth/portal-gate.ts`); everyone else gets a 404. Super admins grant it at `/organizer/portal/access`.
 - What to do when two people claim one matric number: [matric-conflicts.md](matric-conflicts.md).
+
+### The audit log
+
+- `GET /api/admin/audit?scope&role&q&from&to&limit&offset` (super admin): newest first, `{ entries: [{ timestamp, action, targetType, targetId, detail, actor: { name, matricNumber, roles } | null }], count }`. `from`/`to` are Lagos days, inclusive. `scope=staff` (the default) leaves out what members do themselves (sign-ins, profile edits, payments); `scope=all` includes it. IP hashes are never returned.
+- `POST /api/admin/audit` (any staff role): `{ action, target }`, for the admin dashboard to record something the backend can't see, such as a CSV export. Stored as `dashboard.event`. Changes the backend makes are audited by their own routes and must not be sent here.

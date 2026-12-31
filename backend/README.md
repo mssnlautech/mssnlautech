@@ -14,10 +14,10 @@ src/
   admin/           the one-off admin:create, mail:test and golden-ink:export CLIs
   newsletter/      Brevo double opt-in client
   payments/        Paystack client and webhook signature check, payment settlement
-  routes/          health, auth (public + account), me, admin, newsletter, gpa, hostel, events,
-                   cbt, cbt-admin, payments
+  routes/          health, auth (public + account), me, admin, newsletter, gpa, hostel, emergency,
+                   counseling, events, cbt, cbt-admin, payments
   lib/             errors (AppError, public error mapping), unique-violation lookup, cookie defaults, email formatting
-  domain/          rules used by validation: academics lists, passwords, email, registration, gpa, hostel, cbt
+  domain/          rules used by validation: academics lists, passwords, email, registration, gpa, hostel, emergency, counseling, cbt
   db/
     index.ts       pg Pool + Drizzle client
     schema/        one file per domain (auth tables included)
@@ -54,6 +54,8 @@ drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 | `POST /api/newsletter/subscribe` | public | Start the Brevo double opt-in. |
 | `GET`, `PUT /api/gpa` | signed in | The member's saved CGPA, target and planner draft. |
 | `GET`, `POST /api/hostel/requests` | signed in; posting needs a verified member | Their hostel requests; submit one (one open at a time). |
+| `GET`, `POST /api/emergency/requests` | signed in; posting needs a verified member | Their emergency requests and Welfare's decisions; ask for help (one pending at a time). |
+| `/api/counseling/threads/...` | signed in; posting needs a verified member | Their counseling threads; start one (up to three open); write back. Anonymous to staff (see below). |
 | `GET /api/events/:slug`, `POST`/`DELETE /api/events/:slug/registration` | signed in | Seats left and their ticket; register (ticket emailed); cancel. |
 | `GET /api/tickets`, `GET /api/tickets/:code` | signed in | Their tickets. |
 | `/api/cbt/...` | verified member | List tests; start or resume an attempt; save answers; submit and get the result. |
@@ -61,6 +63,8 @@ drizzle.config.ts  drizzle-kit config (uses the unpooled URL)
 | `POST /api/payments/sadaqah/checkout`, `GET /api/payments`, `GET /api/payments/:reference` | signed in | Give Sadaqah; payment history; check a payment on return from Paystack. |
 | `POST /api/payments/paystack/webhook` | Paystack only (signature) | Records how a payment ended. No proxy secret. |
 | `/api/admin/hostel/...` | welfare, super admin | The hostel queue; review, match, close. |
+| `/api/admin/emergency/...` | welfare, super admin | Emergency requests; approve or decline with a note. |
+| `/api/admin/counseling/...`, `/api/admin/counselors` | welfare, super admin | The counseling inbox; route, reply, close; the counselor list. |
 | `/api/admin/events/...`, `/api/admin/tickets/:code/check-in` | PRO, super admin | Ticketing details, attendee lists, door check-in. |
 | `/api/admin/cbt/...` | director of studies (tutorial), madrasah coordinator (madrasah), super admin | Tests, question banks with answer keys, results. |
 | `/api/admin/dues/sessions` | super admin | Set a session's dues. |
@@ -187,6 +191,8 @@ Conventions: uuid keys from `gen_random_uuid()` (core Postgres, no extension); `
 - **events / tickets**: `tickets.event_slug` references `events.slug` (as requested), with `ON UPDATE CASCADE` and `ON DELETE RESTRICT`. Ticket codes default in the database to `T-` plus 16 hex characters from `gen_random_uuid()` (about 60 random bits), so a code is never sequential even if the app forgets to set one. One ticket per member per event.
 - **gpa_records**: one per member. CGPA and target are `numeric(3,2)` (returned as strings by `pg`). The planner draft is `jsonb`, size-capped to 20 KB because the client supplies it.
 - **hostel_requests**: reference defaults to `HR-` plus random hex. A `matched` request must carry the match details.
+- **emergency_requests**: reference `EMG-` plus random hex. One `pending` request per member (partial unique index). A decided request must carry its note and time, and only an approved one may carry an amount (check constraints). The audit log records the decision, never the member's circumstances.
+- **counseling_threads / counseling_messages / counselors**: anonymous at the database level. A thread has no `member_id`; `member_key` is an HMAC of the member's id (keyed by `AUDIT_HMAC_SECRET`, see `domain/counseling.ts`), so the member can find their own threads but the tables, staff routes and audit log never say who asked. Rotating `AUDIT_HMAC_SECRET` detaches members from their existing threads (Welfare still sees them). A Welfare reply records which staff member posted it. Counselors don't sign in and are never deleted, only marked unavailable.
 - **CBT**:
   - Correct answers live in their own table, `cbt_answer_keys`, so no query that lists or draws questions can leak them by accident.
   - `expires_at` is set by the server when the attempt starts and is the only deadline the grader honours.
@@ -204,5 +210,6 @@ Conventions: uuid keys from `gen_random_uuid()` (core Postgres, no extension); `
 - `0002_audit_log_append_only.sql`: the append-only triggers.
 - `0003_auth_tables.sql`: Better Auth's four tables, `rate_limits`, `members.verification_status`, and the foreign key from `members.user_id` to the auth user.
 - `0004_portal_features.sql`: `dues_sessions`; `hostel_requests.move_in` and `contact_phone` (nullable only for older rows) and a partial unique index allowing one open request per member; and, by hand, `DELETE` on `cbt_questions` for `mssn_app` where that role exists. On a dev branch with several open hostel requests for one member, the index fails: close the extras first.
+- `0007_welfare_emergency_counseling.sql`: `emergency_requests`, `counselors`, `counseling_threads` and `counseling_messages`. New tables only. `mssn_app` gets select, insert and update through the default privileges, which is all these routes use.
 
 The test suite applies every migration to an in-process Postgres on each run. Before migrating a Neon dev branch for the first time, review the SQL and clear any old dev seed rows (see the note under Local setup).
